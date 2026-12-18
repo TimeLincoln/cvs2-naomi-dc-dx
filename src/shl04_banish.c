@@ -1,6 +1,7 @@
 /* Zangief's Banishing Flat: a shot held at his hand while his move's frame lasts, which wipes
    out the opponent's shots. */
-#include "player.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl04_move( PLAYER_WORK *ew ) ;

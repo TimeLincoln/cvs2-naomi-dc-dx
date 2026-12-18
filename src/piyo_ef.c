@@ -1,6 +1,7 @@
 /* The stars of a dizzy fighter: four pictures that circle over its head while it is dizzy, nearer or
    further as they go round. */
-#include "player.h"
+#include "work.h"
+#include "pl_act.h"
 
 /* each star's picture and where it starts round the circle */
 typedef struct PIYO_DATA {

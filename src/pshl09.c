@@ -1,6 +1,9 @@
 /* Sagat's shots: the Tiger Shot (0), the Ground Tiger Shot (1) and the Tiger Cannon's (2 to 7,
    high and low by strength), which take hits and pause between theirs. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl09_00_move( PLAYER_WORK *ew ) ;

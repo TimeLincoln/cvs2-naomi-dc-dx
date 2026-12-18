@@ -2,7 +2,6 @@
    defaults and leave; its works, run by adj_mode_move. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 #include "key.h"
 
 extern void AdjustScreen( void ) ;

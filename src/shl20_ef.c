@@ -2,7 +2,9 @@
    behind her and in front, the one behind ending in picture 22. Nothing in either program sets
    them; they sit between Terry's effects and Geese's, and hers is the only move 7 there that is
    a special move. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "effect.h"
 
 static void ef20_set( PLAYER_WORK *w, Uint8 no ) ;
 static void ef20_main( PLAYER_WORK *ew ) ;

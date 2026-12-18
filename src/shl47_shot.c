@@ -1,7 +1,13 @@
 /* Rolento's shots: his grenades (0), by their kind, thrown and bursting on his floor or under
    the other fighter's attack; the mines of the Mine Sweeper (1), rolled out and blown up; and a
    blast's hit (2), kept on the effect that set it. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
+#include "hit.h"
 #include "ef_char.h"
 
 static void pshl2f_move( PLAYER_WORK *ew ) ;

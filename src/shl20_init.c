@@ -1,6 +1,8 @@
 /* Mai's effects: her loose parts, works drawn twice her size from pictures her frames name, one
    behind her and one in front, and one behind another of her works, each following its own. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void free14_move( PLAYER_WORK *ew ) ;
 static void free14_ps_move( PLAYER_WORK *ew ) ;

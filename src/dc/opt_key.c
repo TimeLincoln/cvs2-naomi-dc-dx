@@ -2,7 +2,6 @@
    or off, and the defaults; its works, run by bt_mode_move. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 #include "key.h"
 
 extern int joy_ok_ck_each( Sint8 id ) ;	/* decide pressed on side's pad */

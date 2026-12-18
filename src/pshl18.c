@@ -1,6 +1,9 @@
 /* Raiden's mist: the Dokugiri's (0) and the super combo's (1), which hits again and again while
    his move goes on. His unk_14 holds it while it is out. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 #include "pl18_def.h"
 

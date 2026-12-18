@@ -1,6 +1,6 @@
 /* Values read from a table of points by their key: on the line between two points, or the last
    point's. */
-#include "player.h"
+#include "work.h"
 
 /****************************************************************/
 /*			The value at key x, on the line between the points	*/

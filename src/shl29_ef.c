@@ -1,7 +1,10 @@
 /* King's effects: works drawn from her pictures, each kind by its own routines, set off by her
    frame's cg_prm: one thrown up in three win poses that falls to the floor, one thrown off the
    screen in her entrance, and one held by her in super combo 7. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 no, Uint8 kind, Uint8 pos ) ;
 static void pls1d_int( PLAYER_WORK *ew ) ;

@@ -2,7 +2,6 @@
    over. Nothing in the game starts it. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
 #include "scr.h"
 
 #ifdef TARGET_DC

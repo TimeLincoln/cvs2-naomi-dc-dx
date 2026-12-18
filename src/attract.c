@@ -1,6 +1,7 @@
 /* Task 1, the attract: the ranking, the opening and a computer-played fight in turn, and with
    credits in the title, until a player starts. Its coin, credit and copyright messages. */
-#include "player.h"
+#include "work.h"
+#include "o_sub1.h"
 #include "naomi.h"
 #include "scr.h"
 #include "op.h"

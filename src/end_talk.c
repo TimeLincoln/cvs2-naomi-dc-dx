@@ -6,7 +6,6 @@
 #include "work.h"
 #include "scr.h"
 #include "font.h"
-#include "player.h"
 
 /* a key of the camera: its frames, its place, the point it looks at, the narrator's line (-1
    none); set at once or moved to from the key before; a step past keys for the team (1: those of

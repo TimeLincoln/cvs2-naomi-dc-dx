@@ -2,7 +2,6 @@
    replay, with each side's team: the menus to go on, save the replay, or leave. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 
 extern int joy_ok_ck_each( Sint8 id ) ;	/* the side pressed its decide button */
 extern int joy_cancel_ck_each( Sint8 id ) ;	/* and its cancel button */

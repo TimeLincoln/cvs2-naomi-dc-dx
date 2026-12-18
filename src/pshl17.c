@@ -1,5 +1,8 @@
 /* Yamazaki's shot: the one the Baigaeshi sends back, its speed and place by strength. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 #include "pl17_def.h"
 

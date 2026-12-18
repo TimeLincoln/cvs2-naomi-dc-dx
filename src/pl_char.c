@@ -1,6 +1,9 @@
 /* The palette lines the game keeps and sends, the works' animation, the fighters hidden and shown,
    and the round's end. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "effect.h"
+#include "se_req.h"
 #include "ef_char.h"
 #include "scr.h"
 #include "font.h"

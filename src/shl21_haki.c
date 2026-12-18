@@ -1,6 +1,7 @@
 /* Kim's Haki Kyaku: the crack in the floor under his heel, which hits for a few frames while
    his kick goes on and then is seen to its end. */
-#include "player.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 #include "pl15_def.h"
 

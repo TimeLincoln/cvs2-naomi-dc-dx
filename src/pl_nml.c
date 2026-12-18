@@ -1,7 +1,20 @@
 /* A fighter's debug screens, the counts it makes each frame, and its free moves (routine_1 0):
    standing, walking, crouching, the jumps and dashes, and the checks each step makes for what
    the stick and buttons start next. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "pl_com.h"
+#include "effect.h"
+#include "se_req.h"
+#include "hit.h"
+#include "pl_main.h"
+#include "pl_nml.h"
+#include "pl_sub.h"
+#include "cpu.h"
+#include "cpu_level.h"
+#include "chrmove.h"
 #include "pl05_def.h"
 #include "pl08_def.h"
 

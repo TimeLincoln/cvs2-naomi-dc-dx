@@ -1,7 +1,10 @@
 /* Rock's effects: works drawn from his pictures at his size and colour, each kind by its own steps,
    among them his shadows in the Hard Edge, the Shine Knuckle's, and one thrown at the opponent from
    behind his head in a win pose; and one at his shot's place. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "effect.h"
 #include "pl29_def.h"
 
 static void pls29_move( PLAYER_WORK *ew ) ;

@@ -1,6 +1,10 @@
 /* Ryo's shots: the Ko-Ou Ken (0) and it from the air (1), and the Haoh Shoukou Ken (2), which
    grows as it goes and can beat shots of its own strength. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 #include "ef_char.h"
 
 static void pshl13_00_move( PLAYER_WORK *ew ) ;

@@ -2,7 +2,6 @@
    board that carries them, the continuing side's mark), and where the game goes after it. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
 #include "scr.h"
 
 #ifdef CVS2_REV2

@@ -2,7 +2,11 @@
    Wave (1), the Dark Barrier (2), special move 5's (3), special move 6's from the air (4), the
    Gigantic Pressure's blast (5) and the level 3 super combo's hits (6). His unk_14 holds the one
    that is out. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 #include "ef_char.h"
 #include "pl2e_def.h"
 

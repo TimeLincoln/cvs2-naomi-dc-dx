@@ -1,6 +1,10 @@
 /* Yun's shots: the kick super combo's, thrown ahead to fall and kick off the floor, the level 3
    dive's throw, kept beyond the one he holds, and the stamping palm's, kept on him in the move. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 #include "ef_char.h"
 
 static void pshl2c_move( PLAYER_WORK *ew ) ;

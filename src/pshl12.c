@@ -1,6 +1,9 @@
 /* Terry's shots: the Power Geyser's blasts (0 to 2), each one further before him, and the Power
    Wave (6 to 8), which runs along the floor. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 #include "pl12_def.h"
 

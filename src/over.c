@@ -2,7 +2,6 @@
    name entry's board of letters for a side whose score is ranked. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
 #include "scr.h"
 #include "nl.h"
 

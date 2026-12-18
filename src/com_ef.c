@@ -1,6 +1,10 @@
 /* The common effects of the fighters' system moves: a throw's escape, the parry, and others, each a few
    pictures of the scene's models that grow, fade or turn by tables of points. */
-#include "player.h"
+#include "work.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 
 /* where an effect stands from each fighter */
 typedef struct EF_POS {

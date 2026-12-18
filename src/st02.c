@@ -2,7 +2,8 @@
    and its sound, and the ones that stir as it goes by. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
+#include "se_req.h"
+#include "stg_ef.h"
 #include "scr.h"
 
 static void st02_00_move( PLAYER_WORK *ew ) ;

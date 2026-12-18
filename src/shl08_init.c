@@ -1,6 +1,10 @@
 /* Vega's effects: the loose part of his second win pose, and his mask and claw, drawn over him
    while he has them; a hit can knock either off, to fall, lie on the floor and be picked up. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 #include "pl08_def.h"
 
 static void efct08_move( PLAYER_WORK *ew ) ;

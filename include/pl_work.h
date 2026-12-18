@@ -6,6 +6,7 @@
 #include "types.h"
 #include "nl.h"
 #include "fighter.h"
+#include "system.h"	/* CVS2_REV2 */
 
 /* a command being read from the stick and buttons */
 typedef struct COM_WORK {

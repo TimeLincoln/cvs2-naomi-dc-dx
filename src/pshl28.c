@@ -1,6 +1,9 @@
 /* Todoh's waves: the Kuuga (0), upward (1), in the air (2) and the super combo's (3), each set
    as pieces by number, laid out from him. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl28_move( PLAYER_WORK *ew ) ;

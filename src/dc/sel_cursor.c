@@ -3,7 +3,6 @@
    the colours flashed and faded on them. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 
 extern Sint32 cursor_point[2][2] ;	/* select.c: each side's cursor's place, x then y */
 

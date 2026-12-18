@@ -2,7 +2,8 @@
    ones that run through their models, sized by their place, with their sounds. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
+#include "se_req.h"
+#include "stg_ef.h"
 #include "scr.h"
 #include "nl.h"
 

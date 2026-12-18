@@ -3,7 +3,7 @@
 #include "system.h"
 #include "scr.h"
 #include "key.h"
-#include "player.h"
+#include "work.h"
 #include "select.h"
 
 extern void sel_item00_set( void ) ;

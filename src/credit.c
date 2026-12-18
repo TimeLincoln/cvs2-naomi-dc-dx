@@ -2,7 +2,7 @@
    ending's models; a team that won shows its members and their names, then THANK YOU. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
+#include "o_sub1.h"
 #include "scr.h"
 #include "font.h"
 

@@ -1,6 +1,9 @@
 /* Eagle's knocked back shot: a shot met by his swing goes back from him at the height it met him,
    kept between his chest and head, faster up by his swing's strength. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl23_move( PLAYER_WORK *ew ) ;

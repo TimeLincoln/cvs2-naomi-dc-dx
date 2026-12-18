@@ -2,7 +2,6 @@
    first of the order's pieces. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 
 
 void esel_work_mov07( PLAYER_WORK *w ) ;

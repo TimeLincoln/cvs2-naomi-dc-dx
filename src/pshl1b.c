@@ -1,7 +1,9 @@
 /* Benimaru's shots: special move 0's (0), special move 1's upward (1) and super combos 3's and
    4's (2 and 3), each held at his hands (pls1b_pos_set) while his move goes on, a pause between its
    hits. His unk_14 holds the one that is out. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 #include "pl1b_def.h"
 

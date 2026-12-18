@@ -1,6 +1,8 @@
 /* Shin Gouki's effects: a loose part, a work drawn from pictures his frames name just behind
    him, following him each frame, set back by its width while he faces the other way. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void efct2d_move( PLAYER_WORK *ew ) ;
 static void efct2d_int( PLAYER_WORK *ew ) ;

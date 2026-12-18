@@ -1,6 +1,9 @@
 /* Athena's effects: works drawn from her pictures at her size and colour, each kind by its own
    steps, from the flashes of her moves to the trail of her teleport and the pieces of her throw. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "effect.h"
+#include "se_req.h"
 
 static void pls26_move( PLAYER_WORK *ew ) ;
 static void type00_move( PLAYER_WORK *ew ) ;

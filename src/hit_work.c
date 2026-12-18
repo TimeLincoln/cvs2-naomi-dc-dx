@@ -1,7 +1,7 @@
 /* The works: the pool every effect takes its work from and the pool of the fighters' shots, the
    lists that run them each frame, the two fighters' works cleared, and the draw lists that sort
    the works by priority. */
-#include "player.h"
+#include "work.h"
 
 extern void *memset( void *s, int c, unsigned long n ) ;
 

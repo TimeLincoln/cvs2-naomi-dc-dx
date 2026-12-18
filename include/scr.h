@@ -71,6 +71,8 @@ extern void fog_init( int no ) ;	/* the fog, by number */
 extern void light_set_stage( void ) ;	/* the stage's light, fog and effects */
 extern void fog_set_stage( void ) ;
 extern void stage_set_init( void ) ;
+extern void ScrollMainMove( void ) ;	/* the scroll's frame */
+extern void scr_init( void ) ;	/* the scroll set up, the screen in the middle */
 
 /* the fog table: fog_table_set makes it, fog_disp sends it */
 #define FOG_TABLE	129

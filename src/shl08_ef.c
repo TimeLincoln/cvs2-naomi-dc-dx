@@ -1,6 +1,8 @@
 /* Vega's effects: what he tosses at his opponent, which falls, lies and fades, and what drops
    from over him as he comes in. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void pls08_move( PLAYER_WORK *ew ) ;
 static void type00_move( PLAYER_WORK *ew ) ;

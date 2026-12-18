@@ -1,6 +1,7 @@
 /* The after-images of a move, by the fighter's groove: two copies of the fighter that trail it,
    drawn at its places of some frames before, kept in a ring of places for each side. */
-#include "player.h"
+#include "work.h"
+#include "pl_act.h"
 
 extern void *memset( void *s, int c, unsigned long n ) ;
 

@@ -1,6 +1,9 @@
 /* Morrigan's bats: eight works drawn from her pictures round her, four in the fight and four in
    her entrance and win poses. Each frame of hers names a mode, and each mode moves them its way. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "effect.h"
 
 /* a bat's own work, over the fighter's fields from obj_mtx */
 typedef struct BAT_WORK {

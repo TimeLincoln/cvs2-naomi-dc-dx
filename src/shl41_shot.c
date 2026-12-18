@@ -1,6 +1,9 @@
 /* Rock's shots: the Reppuken (0) and the piece set at his hand after it (1), a short piece
    kept by him while the Shine Knuckle waits (2, set by nothing) and the Shine Knuckle's (3). */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 #include "pl29_def.h"
 

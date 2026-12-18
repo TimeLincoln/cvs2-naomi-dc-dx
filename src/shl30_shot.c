@@ -1,7 +1,9 @@
 /* Nakoruru's shots, each kept with what throws it (unk_14): Mamahaha's, as she flies at the
    opponent (fly), shoots (shoot), dives (dive) or flies at it from super combo 9 (sc9), and
    Nakoruru's own, move 10's slash (slash). */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 #include "pl1e_def.h"
 

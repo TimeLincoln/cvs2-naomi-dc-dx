@@ -1,7 +1,9 @@
 /* The effects of Benimaru, Yuri and King: their loose parts, works drawn from pictures their
    frames name, one behind the fighter and one in front, and a third for a fighter that has one,
    following the fighter each frame. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static PLAYER_WORK *free_set( PLAYER_WORK *w ) ;
 static PLAYER_WORK *shl27_third_set( PLAYER_WORK *w ) ;

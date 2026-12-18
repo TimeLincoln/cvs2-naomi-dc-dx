@@ -2,7 +2,9 @@
    that fade out after his Shun Goku Satsu and fade in after one of his throws, the picture that
    follows his frames, and the mark at the middle of the screen after his Shun Goku Satsu; on the
    Dreamcast also a solid picture beside him. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "effect.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 type ) ;
 static void free_set2( PLAYER_WORK *w, Uint8 type ) ;

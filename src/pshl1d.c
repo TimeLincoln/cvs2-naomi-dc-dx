@@ -1,6 +1,9 @@
 /* King's kicked shots: special move 0's (sp0), special move 5's two (sp5, sp5b) and super combo 9's
    two great ones (sc9, sc9b), these with a vitality and a pause between their hits. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl1d_00_move( PLAYER_WORK *ew ) ;

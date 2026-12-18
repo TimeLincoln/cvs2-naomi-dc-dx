@@ -1,5 +1,8 @@
 /* Ken's Hadouken: it flies straight till it hits, leaves the screen or its time is up. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl01_00_move( PLAYER_WORK *ew ) ;

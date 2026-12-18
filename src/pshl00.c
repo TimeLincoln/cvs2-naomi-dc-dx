@@ -1,6 +1,9 @@
 /* Ryu's shots: the Hadouken, the Shakunetsu Hadouken, whose picture changes on its way, and the
    Shinkuu Hadouken, which hits more than once. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl00_00_move( PLAYER_WORK *ew ) ;

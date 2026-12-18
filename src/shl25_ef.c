@@ -1,6 +1,10 @@
 /* Rugal's effects: the pictures his entrances throw out beside him, and the ones on him through
    his special move 8, each kind by its own routines. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "effect.h"
+#include "se_req.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 kind ) ;
 static void pls19_move( PLAYER_WORK *ew ) ;

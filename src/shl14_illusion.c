@@ -1,6 +1,7 @@
 /* The Darkness Illusion's double: Morrigan's mirror image on the opponent's other side, drawn
    with her frames, which fades in and out while her move holds the opponent. */
-#include "player.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "pl0e_def.h"
 
 static void dark_move( PLAYER_WORK *ew ) ;

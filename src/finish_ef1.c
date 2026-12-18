@@ -1,6 +1,6 @@
 /* The finish of a round won by a hit worth over 50000 points (Sys->akebono_type 1; akebono_pull makes
    it): a red glow that swells, a burst of nineteen shards, and the models that fly in turning. */
-#include "player.h"
+#include "work.h"
 #include "finish.h"
 
 /* a shard's own data, kept over a work's fields from 0a0 */

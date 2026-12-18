@@ -1,6 +1,14 @@
 /* Zangief (character 04): his entrance, normal attacks, special moves and super combos, each a run of
    steps by routine_3 from the tables the shared player code calls. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "pl_com.h"
+#include "effect.h"
+#include "se_req.h"
+#include "hit.h"
+#include "chrmove.h"
 #include "pl04_def.h"
 
 static void pl04_win0( PLAYER_WORK *w ) ;

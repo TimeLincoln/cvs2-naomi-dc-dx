@@ -1,6 +1,8 @@
 /* Dhalsim's effects: the picture shown as he comes in, which drifts down and fades out once it
    has run. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void pls05_move( PLAYER_WORK *ew ) ;
 static void type00_move( PLAYER_WORK *ew ) ;

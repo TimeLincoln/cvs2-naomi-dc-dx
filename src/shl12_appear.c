@@ -1,6 +1,9 @@
 /* Cammy's entrance effect: a work drawn from her pictures on the floor below her, which jumps
    away once she lands and fades out. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 /* its own work, over the fighter's fields from obj_mtx */
 typedef struct SHL12_APPEAR_WORK {

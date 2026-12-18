@@ -5,7 +5,7 @@
    em19_taiki_NN   a script, in cpu_cmd.h's commands: first what it does when the fighter gets up
                    (RC_), last the command that says what runs next (GO_, or SUB_RETURN), then
                    CMD_FILL to four bytes */
-#include "player.h"
+#include "work.h"
 #include "cpu_cmd.h"
 
 extern const Uint16 *const em19_taiki_tbl[];

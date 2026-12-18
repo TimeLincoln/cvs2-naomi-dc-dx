@@ -1,6 +1,5 @@
 /* The frame's late work: routines queued to run after the scene is drawn, and lines of text
    queued with GTrPrint and printed then. A second pair of queues works the same way. */
-#include "player.h"
 #include "scr.h"
 
 #define TRANS_MAX	16	/* routines in a queue */

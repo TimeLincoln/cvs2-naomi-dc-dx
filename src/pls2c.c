@@ -1,7 +1,11 @@
 /* Yun's effects: works drawn from his pictures at his size and colour, each kind by its own steps,
    among them one falling to his floor, one sliding off along it, and pictures at marks his frames
    and his shot's frames name. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 
 static void pls2c_move( PLAYER_WORK *ew ) ;
 static void type00_move( PLAYER_WORK *ew ) ;

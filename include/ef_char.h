@@ -3,7 +3,7 @@
 #ifndef EF_CHAR_H
 #define EF_CHAR_H
 
-#include "player.h"
+#include "pl_work.h"
 
 extern void shell_char_set( PLAYER_WORK *w, Sint32 *char_top, Uint32 tblno ) ;
 

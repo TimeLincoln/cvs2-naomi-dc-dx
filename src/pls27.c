@@ -1,6 +1,8 @@
 /* Chang's effects: works drawn from his pictures at his size and colour, most of them on his iron
    ball (his work's shot_w) while its moves run, and one circling over him. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void pls27_move( PLAYER_WORK *ew ) ;
 static void type01_move( PLAYER_WORK *ew ) ;

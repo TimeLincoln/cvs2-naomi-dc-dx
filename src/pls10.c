@@ -1,6 +1,8 @@
 /* Kyo Kusanagi's effects: the flames of his moves, of his super combos, of his win poses and
    entrances, and the fires his Kototsuki You leaves. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "effect.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 no, Uint8 type ) ;
 static void efct_set( PLAYER_WORK *w, Uint8 no, Uint8 type ) ;

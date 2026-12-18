@@ -1,7 +1,13 @@
 /* Chang's shots: his iron ball (0), out from the start, which follows him and goes out by the
    ball's step his frames pick (their efct_no), and the shot of his move with the punches pressed
    fast (1), circling him. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
+#include "hit.h"
 #include "ef_char.h"
 
 static void pshl27_move( PLAYER_WORK *ew ) ;

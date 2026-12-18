@@ -1,6 +1,9 @@
 /* Dhalsim's shots: the Yoga Fire (0), the Yoga Flame (1) and Blast (2), held at his mouth while
    his move lasts, and his supers' three (3 to 5), which take hits and pause between theirs. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl05_move( PLAYER_WORK *ew ) ;

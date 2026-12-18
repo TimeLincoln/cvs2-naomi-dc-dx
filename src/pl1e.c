@@ -1,7 +1,14 @@
 /* Nakoruru (character 30): her win poses, entrance, normal attacks, special moves, super combos and
    throws, each a run of steps by routine_3 from the tables the shared player code calls, with
    Mamahaha, her hawk, told what to do through her own work. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "pl_com.h"
+#include "effect.h"
+#include "se_req.h"
+#include "hit.h"
 #include "pl1e_def.h"
 
 static void pl1e_win0( PLAYER_WORK *w ) ;

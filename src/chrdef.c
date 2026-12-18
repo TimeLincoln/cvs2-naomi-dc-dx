@@ -1,7 +1,6 @@
 /* The characters' tables the player routines share: vitality, stun, throws, the guard gauge's
    recovery, the gauge's charge, and where each one's speeds are. A file of data alone, linked after
    pl_com. */
-#include "player.h"
 #include "chrmove.h"
 
 /* by character; nothing reads it */

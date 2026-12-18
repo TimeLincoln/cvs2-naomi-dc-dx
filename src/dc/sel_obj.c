@@ -2,7 +2,6 @@
    picture and the title's last piece. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 
 
 void esel_work_mov02_01( PLAYER_WORK *w ) ;

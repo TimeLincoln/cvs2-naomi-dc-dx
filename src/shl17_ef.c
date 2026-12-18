@@ -1,6 +1,7 @@
 /* Iori Yagami's effects: the flames of his moves, of his entrance against Kyo and of the Saika,
    the flame where his shot is, and the fires his moves leave. */
-#include "player.h"
+#include "pl_char.h"
+#include "effect.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 no, Uint8 type ) ;
 static void efct_set( PLAYER_WORK *w, Uint8 no, Uint8 type ) ;

@@ -10,7 +10,7 @@
                              gets up (RC_), last the command that says what runs next (GO_, or
                              SUB_RETURN), then CMD_FILL to four bytes
    em22_atck_unused_pick_NN  pickers that nothing reaches */
-#include "player.h"
+#include "work.h"
 #include "cpu_cmd.h"
 
 extern const Uint8 *const em22_atck_tbl[];

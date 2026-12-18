@@ -2,7 +2,6 @@
    the defaults and leave; its works, run by ex_mode_move. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 #include "key.h"
 
 void extra_option_move( void ) ;

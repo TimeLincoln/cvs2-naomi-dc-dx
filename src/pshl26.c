@@ -1,6 +1,9 @@
 /* Athena's shots: the Psycho Ball (0), the Psycho Reflector (1), the two balls circling her in her
    super combo of balls (2, 3) and the balls shot off during it (4). */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 #include "pl26_def.h"
 

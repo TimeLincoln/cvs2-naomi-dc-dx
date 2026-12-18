@@ -1,6 +1,8 @@
 /* The computer's level of play: points, 0 to 255, that the human side earns as the fight goes on,
    by the time, the vitality and the moves it makes, and the level they give (Sys->nando). */
-#include "player.h"
+#include "work.h"
+#include "o_sub1.h"
+#include "cpu_level.h"
 
 /* the 32 starts the computer's script picks from, by chance */
 typedef struct {

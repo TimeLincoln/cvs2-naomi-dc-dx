@@ -5,7 +5,6 @@
 #include "work.h"
 #include "scr.h"
 #include "font.h"
-#include "player.h"
 
 /* a step of the talk: its frames, the screen faded as it starts, and the narrator's line (-1
    none) */

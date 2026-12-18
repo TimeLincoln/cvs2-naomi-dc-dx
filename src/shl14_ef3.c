@@ -1,7 +1,11 @@
 /* Morrigan's other effects, drawn from her pictures: the ones that follow her dash (types 0 to 3),
    the bits that fly off her (4), a picture stepped through by her buttons (5), the Vector Drain's
    (6), one set by a table of places (7) and one held to her opponent (8). */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 
 /* the effect's own work, over the fighter's fields from obj_mtx */
 typedef struct EF3_WORK {

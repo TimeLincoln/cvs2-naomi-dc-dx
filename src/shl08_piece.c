@@ -1,6 +1,8 @@
 /* Vega's pieces, which nothing in the game sets: works drawn from his pictures that drop, bounce on
    the floor or fly at the opponent, each kind by its own routine. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "effect.h"
 #include "pl08_def.h"
 
 /* its own work, over the fighter's fields from obj_mtx */

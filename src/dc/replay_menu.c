@@ -2,7 +2,6 @@
    played, or the last match's replay saved. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 
 extern void GameEntrance( int pl_bit ) ;	/* the home attract's: a side starts a game */
 extern void CS_SoftReset( int trans ) ;

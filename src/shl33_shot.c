@@ -1,6 +1,9 @@
 /* Dan's shots: the Gadouken (type 0) and the Shinkuu Gadouken (1 to 3, by its level), a short
    flight slowing to a stop; the Shinkuu Gadouken has a vitality and a pause between its hits. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl21_00_move( PLAYER_WORK *ew ) ;

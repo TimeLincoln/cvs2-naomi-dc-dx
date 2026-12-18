@@ -1,6 +1,14 @@
 /* The fighters' shared actions: the throws' checks and holds, the gauge's checks, the special moves
    and super combos started, the attacks, the landings and the moves by speed. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
+#include "hit.h"
+#include "pl_nml.h"
+#include "pl_sub.h"
 
 extern Sint16 vital_total[2] ;
 

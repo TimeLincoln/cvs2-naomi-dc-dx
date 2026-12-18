@@ -1,7 +1,10 @@
 /* Mai's shots: the Ka Chou Sen's fan (0), the Ryuu En Bu's flame (1) and the EX move's (5),
    which go with her, the Kagerou no Mai's flames (2, 3 and 6), and a flame no move throws (4).
    A fan or a Kagerou flame beaten by a stronger shot (hit_flag) bounces back. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 #include "pl14_def.h"
 

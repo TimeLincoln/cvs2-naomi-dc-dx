@@ -1,7 +1,11 @@
 /* Yuri's shots: super combo 7's great shot (sc7), growing as it goes; special move 0's, thrown
    down from her hop, with its burst on the floor (sp0, burst); special move 1's (sp1); and
    special move 2's blast at arm's length (sp2), held while her move goes on. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 #include "ef_char.h"
 #include "pl1c_def.h"
 

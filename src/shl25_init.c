@@ -1,6 +1,8 @@
 /* Rugal's effects: a loose part, a work drawn from pictures his frames name just behind him,
    following him each frame. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void efct19_move( PLAYER_WORK *ew ) ;
 static void efct19_int( PLAYER_WORK *ew ) ;

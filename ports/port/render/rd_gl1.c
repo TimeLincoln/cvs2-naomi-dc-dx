@@ -179,6 +179,8 @@ static int sfilt_said;
 static double place_x[2], place_y[2];   /* place's: quarter window pixels a game pixel, game pixels each */
 static float win_kx = 1.0f, win_ky = 1.0f;  /* window pixels a game pixel, across and down */
 static uint8_t* st_filt;            /* sfilt, by state: 1 read with a linear filter, | 2 clamped too, | 4 spread */
+static uint8_t* st_fit;             /* fitted's, by state: 1 point sampled, by alpha blended, coordinates inside */
+static int maxst_fit, fit_on;       /* fit_on: at a scale other than 1, st_fit made for the frame */
 static int spread_tex;              /* the texture being made is one of spread's */
 static int maxst_filt;
 #define VIEW_H ((float)(RD_HEIGHT - 2 * crop))
@@ -699,7 +701,7 @@ static GTEX* pool_texture(GTEX* e, const RD_TEXTURE* t, int palette, int form, u
 
 /* a texture is kept once for each way it is sampled: Pinedra's driver redoes one whose filter or wrap changes, at
    several ms a time */
-/* filt: sfilter's for the state (st_filt), which reads it with a linear filter; kept apart from the game's own */
+/* filt: sfilter's for the triangles (tri_filt), which reads it with a linear filter; kept apart from the game's own */
 static int sampler(const RD_STATE* s, int filt) {
     int uv = s->uv_mode & 15;
     if (filt & 2) {
@@ -1231,7 +1233,9 @@ static void fog_states(void) {
 
 /* sfilter's states: point sampled, not a sprite's, all its triangles flat and one with texels smaller than a pixel
    and a half of the window, across or down; clamped too where they stay inside the texture, which a tile's edge
-   would else blend with its other side. Marked as the scan passes their triangles: first those it could be */
+   would else blend with its other side. Marked as the scan passes their triangles: first those it could be. Only
+   the triangles with small texels are filtered (tri_filt): a fighter's shadow is its own art squashed, from the same
+   texture as some of its tiles, and those tiles stay point sampled */
 static void filt_begin(void) {
     int i;
     if (!grow((void**)&st_filt, &maxst_filt, fr->nstates + 1, 1)) {
@@ -1244,12 +1248,26 @@ static void filt_begin(void) {
     }
 }
 
-static void filt_tri(const RD_TRI* t) {
+/* a textured triangle's texels smaller than a pixel and a half of the window, across or down */
+static int small_texels(const RD_TRI* t) {
     const RD_VTX *a = &t->v[0], *b = &t->v[1], *c = &t->v[2];
     const RD_TEXTURE* tex = fr->states[t->state].tex;
-    float bx, by, cx, cy, area, ux, uy, vx, vy;
+    float bx = b->x - a->x, by = b->y - a->y, cx = c->x - a->x, cy = c->y - a->y, area = bx * cy - by * cx;
+    float ux, uy, vx, vy;
+    if (area == 0.0f) {
+        return 0;
+    }
+    /* texels a window pixel, across and down */
+    ux = ((b->u - a->u) * cy - (c->u - a->u) * by) / area * (float)tex->width / win_kx;
+    vx = ((b->v - a->v) * cy - (c->v - a->v) * by) / area * (float)tex->height / win_kx;
+    uy = ((c->u - a->u) * bx - (b->u - a->u) * cx) / area * (float)tex->width / win_ky;
+    vy = ((c->v - a->v) * bx - (b->v - a->v) * cx) / area * (float)tex->height / win_ky;
+    return ux * ux + vx * vx > 4.0f / 9.0f || uy * uy + vy * vy > 4.0f / 9.0f;
+}
+
+static void filt_tri(const RD_TRI* t) {
     int k;
-    if (a->z != b->z || a->z != c->z) {
+    if (t->v[0].z != t->v[1].z || t->v[0].z != t->v[2].z) {
         st_filt[t->state] = 0;
         return;
     }
@@ -1258,18 +1276,23 @@ static void filt_tri(const RD_TRI* t) {
             st_filt[t->state] &= ~2;
         }
     }
-    bx = b->x - a->x, by = b->y - a->y, cx = c->x - a->x, cy = c->y - a->y;
-    area = bx * cy - by * cx;
-    if (area == 0.0f) {
-        return;
-    }
-    /* texels a window pixel, across and down */
-    ux = ((b->u - a->u) * cy - (c->u - a->u) * by) / area * (float)tex->width / win_kx;
-    vx = ((b->v - a->v) * cy - (c->v - a->v) * by) / area * (float)tex->height / win_kx;
-    uy = ((c->u - a->u) * bx - (b->u - a->u) * cx) / area * (float)tex->width / win_ky;
-    vy = ((c->v - a->v) * bx - (b->v - a->v) * cx) / area * (float)tex->height / win_ky;
-    if (ux * ux + vx * vx > 4.0f / 9.0f || uy * uy + vy * vy > 4.0f / 9.0f) {
+    if (small_texels(t)) {
         st_filt[t->state] |= 1;
+    }
+}
+
+/* sfilter's for one triangle: its state's where its own texels are small, else none */
+static int tri_filt(const RD_TRI* t) {
+    return st_filt[t->state] & 1 && small_texels(t) ? st_filt[t->state] : 0;
+}
+
+/* a state with a coordinate outside its texture can't be clamped, so fitted moves its corners alone */
+static void fit_tri(const RD_TRI* t) {
+    int k;
+    for (k = 0; k < 3; k++) {
+        if (!(t->v[k].u >= 0.0f && t->v[k].u <= 1.0f && t->v[k].v >= 0.0f && t->v[k].v <= 1.0f)) {
+            st_fit[t->state] = 0;
+        }
     }
 }
 
@@ -1355,6 +1378,18 @@ static void scan(void) {
     if (sfilt) {
         filt_begin();
     }
+    /* at a whole multiple of 640 by 480 each game pixel is whole window pixels and the plain fit keeps the art where
+       640 by 480 has it, so square tiles are done only at other sizes (a CRT area) */
+    fit_on = (win_kx != (float)(int)win_kx || win_ky != (float)(int)win_ky) &&
+             grow((void**)&st_fit, &maxst_fit, fr->nstates + 1, 1);
+    if (fit_on) {
+        for (i = 0; i < fr->nstates; i++) {
+            const RD_STATE* s = &fr->states[i];
+            /* not one blended any way but by its alpha (a fire's glow, added): tiles that overlap would add twice */
+            st_fit[i] = s->tex != NULL && !s->bilinear && !(s->uv_mode & 12) &&
+                        (s->list != RD_TRANS || (s->src == RD_SRC_ALPHA && s->dst == RD_INV_SRC_ALPHA));
+        }
+    }
     for (l = 0; l < RD_LISTS; l++) {
         const RD_TRI* t = fr->tris[l];
         int n = fr->ntris[l];
@@ -1364,6 +1399,9 @@ static void scan(void) {
             prefetch_tri(t + 8);
             if (sfilt && st_filt[t->state]) {
                 filt_tri(t);
+            }
+            if (fit_on && st_fit[t->state]) {
+                fit_tri(t);
             }
             if ((a != b || b != c) && far_off(t)) {
                 /* a corner far past the screen (one the near plane cut, its 1/w 10): only the 1/w its part on the
@@ -1430,6 +1468,7 @@ typedef struct {
     int first, count, state, list;  /* indices */
     uint32_t offset;
     int fog;                        /* fogged(), and the fog not 0 on it */
+    int filt;                       /* tri_filt's */
 } BATCH;
 
 static GV* verts;
@@ -1607,51 +1646,190 @@ static double place(double v, const double* k) {
     return ((double)(i - ((double)i > q)) + 0.5) * k[1];
 }
 
+/* v game pixels on the nearest quarter of a window pixel, then an eighth of one further, up (out) or down, in game
+   pixels; k as place's; rounding without libm's call */
+static double quarter(double v, const double* k, int up) {
+    double q = v * k[0] + 0.5;
+    int i;
+    if (!(q > -1e9 && q < 1e9)) {
+        return v;
+    }
+    i = (int)q;
+    return ((double)(i - ((double)i > q)) + (up ? 0.5 : -0.5)) * k[1];
+}
+
+static int at_edge(float c) {
+    return c <= 1.0f / 4096 || c >= 1.0f - 1.0f / 4096;
+}
+
+/* 1 for a square tile in a clamped texture (st_fit, a fighter's). ends[k] for each corner: 1 where the texture ends at
+   its side across (x), 2 down (y), 0 where the tile is one part of a bigger texture; | 4 where u runs across */
+static int square_tile(const RD_TRI* t, int* ends) {
+    const RD_VTX *a = &t->v[0], *b = &t->v[1], *c = &t->v[2];
+    double ux, vx;
+    int k, u_across;
+    if (!(fit_on && st_fit[t->state]) || !(a->x == b->x || a->x == c->x || b->x == c->x) ||
+        !(a->y == b->y || a->y == c->y || b->y == c->y)) {
+        return 0;
+    }
+    ux = ((double)b->u - a->u) * ((double)c->y - a->y) - ((double)c->u - a->u) * ((double)b->y - a->y);
+    vx = ((double)b->v - a->v) * ((double)c->y - a->y) - ((double)c->v - a->v) * ((double)b->y - a->y);
+    u_across = fabs(ux) >= fabs(vx);
+    for (k = 0; k < 3; k++) {
+        const RD_VTX* v = &t->v[k];
+        ends[k] = at_edge(u_across ? v->u : v->v) | at_edge(u_across ? v->v : v->u) << 1 | u_across << 2;
+    }
+    return 1;
+}
+
+/* a corner inside its texture of a clamped triangle that isn't a square tile (a marker's point): fitted leaves it where
+   the game put it, like a square tile's side inside its texture, so the two still meet */
+static int held(const RD_TRI* t, int k) {
+    return fit_on && st_fit[t->state] && !at_edge(t->v[k].u) && !at_edge(t->v[k].v);
+}
+
+/* pulls a square tile's coordinates (u, v, from t's corners) by texels in from its sides inside its texture, so the
+   tile reads only its own texels, not the next part's. Point sampled, a 32nd: a pixel centre right on such a side
+   reads the tile's own last texel (a coordinate right on the side rounds to the next texel). Filtered, a half: the
+   filter reads the texel each side of a coordinate, and a fighter's next part showed as a dark line at 94% */
+static void inset(const RD_TRI* t, const int* ends, float* u, float* v, float by) {
+    const RD_TEXTURE* tex = fr->states[t->state].tex;
+    float mu = (t->v[0].u + t->v[1].u + t->v[2].u) / 3.0f, mv = (t->v[0].v + t->v[1].v + t->v[2].v) / 3.0f;
+    float du = by / tex->width, dv = by / tex->height;
+    int k;
+    for (k = 0; k < 3; k++) {
+        int across = ends[k] & 4 ? 1 : 2, down = 3 - across;     /* the side whose texture runs in u, and in v */
+        if (!(ends[k] & across)) {
+            u[k] += t->v[k].u < mu ? du : -du;
+        }
+        if (!(ends[k] & down)) {
+            v[k] += t->v[k].v < mv ? dv : -dv;
+        }
+    }
+}
+
 /* sfilter's: a flat triangle's corners where the window's quarter pixels, an eighth off, have them, in the game's
    pixels, its texture coordinates where its plane has them there. No edge is nearer than an eighth of a pixel to a
    pixel's centre, and corners at one place stay at one place, by either way to the window (win_scale's or the
    projection's: each comes back to the quarter pixel, which the GPU's grid holds) */
-static void placed(const RD_TRI* t, GV* g) {
+static void placed(const RD_TRI* t, int filt, GV* g) {
     const RD_VTX *a = &t->v[0], *b = &t->v[1], *c = &t->v[2];
     double area = ((double)b->x - a->x) * ((double)c->y - a->y) - ((double)b->y - a->y) * ((double)c->x - a->x);
-    double inv = 1.0 / area;
-    int k;
+    double inv, mx = ((double)a->x + b->x + c->x) / 3.0, my = ((double)a->y + b->y + c->y) / 3.0;
+    int k, point = !(filt & 1), ends[3], square = square_tile(t, ends);
     if (area == 0.0) {      /* fitted to nothing, as at 640 by 480 */
         for (k = 0; k < 3; k++) {
             g[k].x = t->v[k].x, g[k].y = t->v[k].y, g[k].u = t->v[k].u, g[k].v = t->v[k].v;
         }
         return;
     }
+    inv = 1.0 / area;
     for (k = 0; k < 3; k++) {
-        double x = place(t->v[k].x, place_x), y = place((double)t->v[k].y - crop, place_y) + crop;
-        double w0 = (((double)c->x - b->x) * (y - b->y) - ((double)c->y - b->y) * (x - b->x)) * inv;
-        double w1 = (((double)a->x - c->x) * (y - c->y) - ((double)a->y - c->y) * (x - c->x)) * inv;
-        double w2 = 1.0 - w0 - w1;
+        double x, y, w0, w1, w2;
+        if (point) {
+            /* point sampled (the fighters' tiles): on a quarter pixel plus an eighth further out from the middle, so
+               tiles that meet overlap by a quarter pixel and a side right on a pixel centre doesn't leave a row
+               undrawn. A square tile's coordinates follow its art, and the clamp repeats its edge texels past it.
+               Where the tile is one part of a bigger texture, that side stays put but goes out a 64th of a pixel, its
+               coordinates inset, so a pixel centre right on it is drawn from the tile's own texels. Other triangles
+               keep their coordinates */
+            x = !square || (ends[k] & 1) ? quarter(t->v[k].x, place_x, t->v[k].x >= mx)
+                                         : t->v[k].x + (t->v[k].x >= mx ? 1 : -1) * place_x[1] / 16;
+            y = !square || (ends[k] & 2) ? quarter((double)t->v[k].y - crop, place_y, t->v[k].y >= my) + crop
+                                         : t->v[k].y + (t->v[k].y >= my ? 1 : -1) * place_y[1] / 16;
+            if (!square) {
+                g[k].x = (float)x, g[k].y = (float)y, g[k].u = t->v[k].u, g[k].v = t->v[k].v;
+                continue;
+            }
+        } else {
+            x = place(t->v[k].x, place_x), y = place((double)t->v[k].y - crop, place_y) + crop;
+        }
+        w0 = (((double)c->x - b->x) * (y - b->y) - ((double)c->y - b->y) * (x - b->x)) * inv;
+        w1 = (((double)a->x - c->x) * (y - c->y) - ((double)a->y - c->y) * (x - c->x)) * inv;
+        w2 = 1.0 - w0 - w1;
         g[k].x = (float)x, g[k].y = (float)y;
         g[k].u = (float)(w0 * a->u + w1 * b->u + w2 * c->u);
         g[k].v = (float)(w0 * a->v + w1 * b->v + w2 * c->v);
     }
+    if (square) {
+        float u[3] = { g[0].u, g[1].u, g[2].u }, v[3] = { g[0].v, g[1].v, g[2].v };
+        inset(t, ends, u, v, point ? 1.0f / 32 : 0.5f);
+        for (k = 0; k < 3; k++) {
+            g[k].u = u[k], g[k].v = v[k];
+        }
+    }
 }
 
-/* fitted: at a scale other than 1, a flat textured triangle (a sprite's tile, the HUD's) with its corners on the game
-   pixels' edges that 640 by 480 fills to (a pixel is drawn where its centre is inside, so a side at x fills from
-   ceil(x - 0.5)), as rd_gpu puts them, its texture coordinates kept so none reads past its own texels. Some sprites
-   leave gaps under a pixel between their tiles (the beams), with no pixel's centre in them at 640 by 480 but one in
-   a smaller or larger picture; their sides then meet */
+/* fitted: at a scale other than 1, puts a flat textured triangle's corners (a sprite's tile, the HUD's) on the game
+   pixel edges that 640 by 480 fills to (a pixel is drawn where its centre is inside, so a side at x fills from
+   ceil(x - 0.5)), as rd_gpu does, its texture coordinates kept so none reads past its own texels. Some sprites leave
+   gaps under a pixel between their tiles (the beams). No pixel centre lands in them at 640 by 480
+   but one can in a smaller or larger picture, so their sides are made to meet.
+   A fighter's square tile (square_tile) is done another way. Its texels cover more than a pixel, so moving its
+   corners alone shifts its art up to half a pixel off the tiles under it (a row of the stage showed through a
+   fighter). Its sides only move out, never in (one moved in leaves a strip to the tile behind). Where its texture ends,
+   its coordinates follow the art and the clamp repeats the edge texels. Where it's one part of a bigger texture, the
+   side keeps its coordinate, so it never reads the next part, and a side that stays goes out a 64th of a pixel, its
+   coordinates inset, so a pixel centre right on it is drawn. With sfilter, placed does those inside sides itself */
 static const RD_TRI* fitted(const RD_STATE* s, const RD_TRI* t, RD_TRI* o) {
-    int k, moved = 0;
+    const RD_VTX *a = &t->v[0], *b = &t->v[1], *c = &t->v[2];
+    float mx = (a->x + b->x + c->x) / 3.0f, my = (a->y + b->y + c->y) / 3.0f;
+    double area, inv;
+    int k, moved = 0, square, inside, ends[3];
     if ((win_kx == 1.0f && win_ky == 1.0f) || s->tex == NULL) {
         return t;
     }
+    area = ((double)b->x - a->x) * ((double)c->y - a->y) - ((double)b->y - a->y) * ((double)c->x - a->x);
+    square = area != 0.0 && square_tile(t, ends);
     *o = *t;
     for (k = 0; k < 3; k++) {
-        float x = ceilf(t->v[k].x - 0.5f), y = ceilf(t->v[k].y - 0.5f);
-        if (x != t->v[k].x || y != t->v[k].y) {
+        const RD_VTX* v = &t->v[k];
+        float x = ceilf(v->x - 0.5f), y = ceilf(v->y - 0.5f);
+        if (!square && !sfilt && held(t, k)) {
+            x = v->x, y = v->y;
+        } else if (square) {
+            float nx = v->x + (ends[k] & 1 || sfilt ? 0.0f : (v->x >= mx ? 1 : -1) / 64.0f / win_kx);
+            float ny = v->y + (ends[k] & 2 || sfilt ? 0.0f : (v->y >= my ? 1 : -1) / 64.0f / win_ky);
+            x = (v->x >= mx ? x > v->x : x < v->x) && (ends[k] & 1 || !sfilt) ? x : nx;
+            y = (v->y >= my ? y > v->y : y < v->y) && (ends[k] & 2 || !sfilt) ? y : ny;
+        }
+        if (x != v->x || y != v->y) {
             o->v[k].x = x, o->v[k].y = y;
             moved = 1;
         }
     }
-    return moved ? o : t;
+    /* sfilter's placed insets them itself */
+    inside = square && !sfilt && ((ends[0] & ends[1] & ends[2] & 3) != 3);
+    if (!square || (!moved && !inside)) {
+        return moved ? o : t;
+    }
+    inv = 1.0 / area;
+    for (k = 0; k < 3; k++) {
+        double x = o->v[k].x, y = o->v[k].y;
+        double w0 = (((double)c->x - b->x) * (y - b->y) - ((double)c->y - b->y) * (x - b->x)) * inv;
+        double w1 = (((double)a->x - c->x) * (y - c->y) - ((double)a->y - c->y) * (x - c->x)) * inv;
+        double w2 = 1.0 - w0 - w1;
+        o->v[k].u = (float)(w0 * a->u + w1 * b->u + w2 * c->u);
+        o->v[k].v = (float)(w0 * a->v + w1 * b->v + w2 * c->v);
+    }
+    if (inside) {
+        float u[3], v[3];
+        for (k = 0; k < 3; k++) {       /* a side inside its texture keeps its coordinate, stretching its edge's texels */
+            int across = ends[k] & 4;
+            if (!(ends[k] & 1)) {
+                *(across ? &o->v[k].u : &o->v[k].v) = across ? t->v[k].u : t->v[k].v;
+            }
+            if (!(ends[k] & 2)) {
+                *(across ? &o->v[k].v : &o->v[k].u) = across ? t->v[k].v : t->v[k].u;
+            }
+            u[k] = o->v[k].u, v[k] = o->v[k].v;
+        }
+        inset(t, ends, u, v, 1.0f / 32);
+        for (k = 0; k < 3; k++) {
+            o->v[k].u = u[k], o->v[k].v = v[k];
+        }
+    }
+    return o;
 }
 
 static const RD_TRI* last_tri;     /* the triangle put last, and its corners' indices */
@@ -1740,7 +1918,7 @@ static void win_scale(GV* g) {
     }
 }
 
-static void win_tri(const RD_STATE* s, const RD_TRI* t, int flat, GV* g) {
+static void win_tri(const RD_STATE* s, const RD_TRI* t, int flat, int filt, GV* g) {
     int k;
     if (flat) {
         static uint32_t last_z = 0xFFFFFFFFu, last_frame;
@@ -1754,7 +1932,7 @@ static void win_tri(const RD_STATE* s, const RD_TRI* t, int flat, GV* g) {
             last_f = (1.0f / t->v[0].z - ramp_w0) * ramp_k;
         }
         if (sfilt) {
-            placed(ft, g);
+            placed(ft, filt, g);
         } else if (snap > 0.0f) {
             snapped(ft, g);
         }
@@ -1787,7 +1965,7 @@ static void win_tri(const RD_STATE* s, const RD_TRI* t, int flat, GV* g) {
 /* check: dropped as rd_soft drops it (not a part of one cut, which was) */
 static void put_tri(int list, const RD_TRI* t, int check) {
     const RD_STATE* s = &fr->states[t->state];
-    int flat = flat_tri(t), k, fog, plain = 0, shared[2] = { -1, -1 };
+    int flat = flat_tri(t), k, fog, filt, plain = 0, shared[2] = { -1, -1 };
     uint32_t off;
     GV tri[3], *g = tri;
     BATCH* b;
@@ -1803,12 +1981,13 @@ static void put_tri(int list, const RD_TRI* t, int check) {
         return;
     }
     fog = st_fogged[t->state];      /* fog_states's */
+    filt = sfilt && st_filt[t->state] ? tri_filt(t) : 0;
     off = tri_offset(s, t);
     b = nbatches > 0 ? &batches[nbatches - 1] : NULL;
     if (b == NULL || b->count >= 3 * BATCH_TRIS || b->list != list || b->offset != off || b->fog != fog ||
         (atlas ? st_key[b->state] != st_key[t->state]
                : b->state != t->state && !same_gl_state(&fr->states[b->state], s)) ||
-        (sfilt && st_filt[b->state] != st_filt[t->state])) {
+        b->filt != filt) {
         if (!grow((void**)&batches, &maxbatches, nbatches + 1, sizeof *batches)) {
             return;
         }
@@ -1819,10 +1998,11 @@ static void put_tri(int list, const RD_TRI* t, int check) {
         b->list = list;
         b->offset = off;
         b->fog = fog;
+        b->filt = filt;
         draw_batches(nbatches - 1);
     }
     if (ord_frame && list == RD_TRANS) {
-        win_tri(s, t, flat, tri);
+        win_tri(s, t, flat, filt, tri);
         win_scale(tri);
     } else if (flat) {
         /* one 1/w: one depth and one fog coordinate */
@@ -1839,7 +2019,7 @@ static void put_tri(int list, const RD_TRI* t, int check) {
         }
         d = last_d, f = last_f;
         if (sfilt) {
-            placed(ft, g);
+            placed(ft, filt, g);
         } else if (snap > 0.0f) {
             snapped(ft, g);
         }
@@ -2778,7 +2958,7 @@ static void put_trans(void) {
 static void set_state(const BATCH* b) {
     const RD_STATE* s = &fr->states[b->state];
     int list = b->list, fog = b->fog, table2 = s->fog == RD_FOG_TABLE2, offset = b->offset != 0;
-    int sampling = sampler(s, sfilt ? st_filt[b->state] : 0);
+    int sampling = sampler(s, b->filt | (fit_on && st_fit[b->state] ? 2 : 0));
     GTEX* e = NULL;
     if (s->tex != NULL && !table2) {
         e = atlas && st_at[b->state] >= 0 ? &pages[st_form[b->state]] : texture(s->tex, s->palette, sampling);

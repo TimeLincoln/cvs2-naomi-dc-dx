@@ -2,7 +2,6 @@
    and saved, with the menu's pieces. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 
 /* the edit's work */
 typedef struct CE_WORK {

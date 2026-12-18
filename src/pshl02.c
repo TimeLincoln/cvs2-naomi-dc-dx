@@ -1,6 +1,9 @@
 /* Chun-Li's shots: the Kikouken, which flies and slows by its strength's time, and the
    Kikoushou, a burst held at her hands while her move lasts. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl02_move( PLAYER_WORK *ew ) ;

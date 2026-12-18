@@ -2,7 +2,6 @@
    home page's file and the direct line, with its pieces and help. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 #include "font.h"
 
 extern char *strcpy( char *s1, const char *s2 ) ;

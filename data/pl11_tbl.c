@@ -34,7 +34,7 @@
      catch     where a throw holds the one it throws (CATCH_POS)
      ef_pos    its places for the effects round it (ef_pos_tbl)
      back, front  the fighter's parts drawn behind and in front of it */
-#include "player.h"
+#include "work.h"
 #include "char_tbl.h"
 
 extern const Sint32 pl11_nml_00[], pl11_nml_01[], pl11_nml_02[], pl11_nml_03[], pl11_nml_04[], pl11_nml_05[],

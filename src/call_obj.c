@@ -1,7 +1,7 @@
 /* The calls at a round's start and end, made of models: the round's number or its final, the
    fight's start, the finishes and the round's other ends. A call's head work sets its words and
    pieces, each a work of list 6 run by its kind, which come in by the head's count, and fade. */
-#include "player.h"
+#include "work.h"
 #include "call.h"
 
 /* a word or piece of a call: its model, its kind, the head's counts it comes in from and by, where

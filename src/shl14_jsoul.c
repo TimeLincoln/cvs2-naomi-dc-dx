@@ -1,6 +1,10 @@
 /* Morrigan's Soul Fist and Finishing Shower from the air: shots down at an angle, each with a
    trail that follows it, that end on the floor. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 #include "ef_char.h"
 
 static void pshl0e_001_move( PLAYER_WORK *ew ) ;

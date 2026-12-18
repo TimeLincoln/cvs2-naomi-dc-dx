@@ -10,7 +10,7 @@
                          up (RC_), last the command that says what runs next (GO_, or SUB_RETURN),
                          then CMD_FILL to four bytes
    em33_atck_unused_NN   scripts that nothing reaches */
-#include "player.h"
+#include "work.h"
 #include "cpu_cmd.h"
 
 extern const Uint8 *const em33_atck_tbl[];

@@ -1,6 +1,10 @@
 /* God Rugal's effects: works drawn from his pictures, each kind by its own steps (0 to 6), and one
    at the screen's middle above his floor (7). */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "effect.h"
+#include "se_req.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 type ) ;
 static void free_set2( PLAYER_WORK *w, Uint8 type ) ;

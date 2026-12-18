@@ -1,6 +1,6 @@
 /* The network fight's quick messages: start and a button sends one of six, shown over the side
    that sent it. The arcade keeps the routines, empty. */
-#include "player.h"
+#include "work.h"
 #include "key.h"
 #ifdef TARGET_DC
 #include "font.h"

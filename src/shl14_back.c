@@ -1,6 +1,8 @@
 /* Morrigan's loose part for one of her own works: a work drawn from the picture the other
    work's frame names, just behind it, following it each frame. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void efct_move( PLAYER_WORK *ew ) ;
 static void efct_int( PLAYER_WORK *ew ) ;

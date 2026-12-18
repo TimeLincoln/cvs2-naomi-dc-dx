@@ -2,7 +2,6 @@
    its name, its team and its score, wins or time, and the marks beside them. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 
 extern int sprintf( char *s, const char *fmt, ... ) ;
 extern char *strcpy( char *s1, const char *s2 ) ;

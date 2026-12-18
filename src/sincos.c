@@ -1,7 +1,7 @@
 /* The sine and cosine of a 16-bit angle, read from a table of 256 steps. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
+#include "pl_act.h"
 
 /* the sines of a 256th of a turn each, 0x10000 for one */
 Sint32 aaSin_tbl[256] = {

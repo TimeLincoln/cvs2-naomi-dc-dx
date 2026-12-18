@@ -1,7 +1,6 @@
 /* The home game's character select: the handicap's pieces, its stars and its frame. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 
 void esel_work_mov06( PLAYER_WORK *w ) ;
 void esel_work_mov06_00( PLAYER_WORK *w ) ;

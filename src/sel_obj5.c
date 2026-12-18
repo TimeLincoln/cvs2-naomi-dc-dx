@@ -4,7 +4,6 @@
 #include "nl.h"
 #include "work.h"
 #include "scr.h"
-#include "player.h"
 #include "select.h"
 
 extern Sint32 cursor_point[2][2] ;	/* select.c: each side's cursor's place, x then y */

@@ -1,6 +1,6 @@
 /* The screen's scroll in a fight: it follows the two fighters, between its limits, a few dots
    a frame. */
-#include "player.h"
+#include "work.h"
 
 static void scr_move_0( SCR_WORK *sw ) ;
 static void scr_move_1( SCR_WORK *sw ) ;

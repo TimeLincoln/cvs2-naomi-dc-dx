@@ -1,6 +1,9 @@
 /* Terry Bogard's effects: his cap thrown in his win and in his entrance against Ken, and the
    flames of the Burn Knuckle, the Buster Wolf and the Power Dunk. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "effect.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 no ) ;
 static void pls12_move( PLAYER_WORK *ew ) ;

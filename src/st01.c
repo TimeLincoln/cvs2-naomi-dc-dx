@@ -2,7 +2,7 @@
    the middle, and the ones that slide with the screen. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
+#include "stg_ef.h"
 #include "scr.h"
 
 static void st01_00_move( PLAYER_WORK *ew ) ;

@@ -2,7 +2,6 @@
    may not be chosen, and the members' marks. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 
 extern void esel_work_die( PLAYER_WORK *w ) ;
 

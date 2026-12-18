@@ -1,7 +1,9 @@
 /* Nakoruru's effects: works drawn from her pictures, each kind run by its own routines: two over
    her in super combo 2's prayer, two that follow her frames in her moves, one thrown off the
    screen in her entrance, and the one in her third win pose that Mamahaha flies to. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "effect.h"
 #include "pl1e_def.h"
 
 static void pls1e_move( PLAYER_WORK *ew ) ;

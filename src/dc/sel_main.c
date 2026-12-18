@@ -2,7 +2,7 @@
    started on a character it may choose. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
+#include "o_sub1.h"
 
 extern Sint32 cursor_point[2][2] ;	/* select.c: each side's cursor's place, x then y */
 

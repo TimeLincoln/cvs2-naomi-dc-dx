@@ -1,7 +1,10 @@
 /* Joe Higashi's tornados: the Hurricane Upper's (0, 7) and his second super combo's (8, 9), the
    Screw Upper's, first held at him (1 to 3) and then thrown (4 to 6, with a vitality), and a great
    one held at him (11, 12); each with effects of its own (pls22_set2). */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl22_00_move( PLAYER_WORK *ew ) ;

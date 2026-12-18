@@ -3,7 +3,6 @@
 #include "system.h"
 #include "work.h"
 #include "scr.h"
-#include "player.h"
 
 void HereDemoMain( void ) ;
 static void here_demo00( void ) ;

@@ -4,7 +4,7 @@
    mode it is on, and a mode's choices slid in and out beside it as they open. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
+#include "o_sub1.h"
 #include "call.h"
 #include "shinobi.h"
 

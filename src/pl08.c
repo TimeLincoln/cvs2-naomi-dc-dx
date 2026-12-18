@@ -1,6 +1,13 @@
 /* Vega (character 08): his win poses, entrances, normal attacks, special moves and super combos, each a
    run of steps by routine_3 from the tables the shared player code calls. His claw and mask can be lost. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "pl_com.h"
+#include "effect.h"
+#include "se_req.h"
+#include "hit.h"
 #include "pl08_def.h"
 
 static void pl08_win0( PLAYER_WORK *w ) ;

@@ -1,6 +1,7 @@
 /* Balrog's shot: the Gigaton Blow's, held at him while his move (special 8) goes on, drawn behind
    him at frames with a loose part behind. */
-#include "player.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl20_000_move( PLAYER_WORK *ew ) ;

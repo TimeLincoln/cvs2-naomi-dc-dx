@@ -5,7 +5,6 @@
 #include "work.h"
 #include "scr.h"
 #include "font.h"
-#include "player.h"
 
 /* a key of the cameras: its frames, their places and the points they look at, the narrator's line
    (-1 none), set at once or moved to from the key before, and the screen faded as it starts */

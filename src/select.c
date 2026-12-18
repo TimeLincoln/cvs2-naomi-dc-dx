@@ -4,7 +4,7 @@
 #include "system.h"
 #include "work.h"
 #include "scr.h"
-#include "player.h"
+#include "o_sub1.h"
 #include "select.h"
 
 extern Sint8 dbg_flag_ck( int a, int b ) ;

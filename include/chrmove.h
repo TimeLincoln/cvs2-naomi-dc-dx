@@ -1,10 +1,14 @@
 /* The characters' moves' speeds, each its own block: the jumps' (straight up, forward
    and back), the walk's and the roll's (forward and back), the step dashes' (x, y, gx and gy, forward then
-   back) and the run's. pl_sub.c's tables point to them by character. */
+   back) and the run's. pl_sub.c's tables point to them by character.
+   Also each side's place at the start of a round. */
 #ifndef CHRMOVE_H
 #define CHRMOVE_H
 
 #include "pl_work.h"
+
+/* each side's place at the start of a round */
+extern const XYZ pl_init_pos_tbl[2] ;
 
 extern const JUMP_SPD_TBL pl00_jump_spd ;
 extern const Sint32 pl00_walk_spd[2], pl00_dash_spd[8], pl00_roll_spd[2], pl00_run_spd ;

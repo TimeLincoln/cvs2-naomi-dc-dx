@@ -2,7 +2,8 @@
    things that turn through their models, and a blinking light. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
+#include "se_req.h"
+#include "stg_ef.h"
 #include "scr.h"
 
 static void st00_00_move( PLAYER_WORK *ew ) ;
