@@ -18,7 +18,9 @@
 #define KM_RECTANGLE 9      /* nl_tex.c: a texture stored row by row */
 
 typedef struct {
-    unsigned char scene, texture;
+    unsigned char scene, texture, ink;
+    short full;
+    unsigned char stroke;   /* ink this strong is a stroke, which tells one letter from the next */
 } Sheet;
 
 typedef struct {
@@ -42,8 +44,7 @@ enum {
 
 typedef struct {
     const Glyph* glyph;
-    int count, ink, full;
-    int stroke;             /* ink this strong is a stroke, which tells one letter from the next */
+    int count;
     uint16_t body, edge;    /* 0xRGB */
     int round, right, down; /* hundredths of a capital's height: the edge's width all round (0 and no shadow: none),
                                and how far it is drawn out to the right and down */
@@ -111,18 +112,18 @@ static int clamped(int v) {
 }
 
 /* how much of the texel at (x, y) is the letter's, 0 to 255 */
-static int ink_of(const RD_TEXTURE* t, const Style* st, int x, int y) {
+static int ink_of(const RD_TEXTURE* t, const Sheet* sh, int x, int y) {
     const uint32_t c = texel(t, x, y);
     const int a = c >> 24, r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
     int key;
-    switch (st->ink) {
+    switch (sh->ink) {
     case INK_ALPHA:
-        return clamped(a * 255 / st->full);
+        return clamped(a * 255 / sh->full);
     case INK_LIGHT:
         return (r < g ? r < b ? r : b : g < b ? g : b) * a / 255;
     case INK_DARK:
         /* a clear texel is an edge's faintest, yellow, or nothing */
-        return a == 0 && (b > 60 || r < 100) ? 0 : clamped((248 - r) * 255 / 240 * 255 / st->full);
+        return a == 0 && (b > 60 || r < 100) ? 0 : clamped((248 - r) * 255 / 240 * 255 / sh->full);
     case INK_KEY:
         key = 108 - 5 * (y & 15);       /* a key is 16 texels, darker down */
         return clamped((r - key) * 255 / (248 - key));
@@ -133,7 +134,8 @@ static int ink_of(const RD_TEXTURE* t, const Style* st, int x, int y) {
 
 /* the letter's ink (its rectangle and MARGIN round it): the strokes mostly in the rectangle are its own, and each
    fainter texel goes to the strokes it runs down from, so that letters printed touching share none */
-static void cut(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_t ink[BOX][BOX]) {
+static void cut(const RD_TEXTURE* t, const Glyph* g, uint8_t ink[BOX][BOX]) {
+    const Sheet* sh = &SHEETS[g->sheet];
     static uint8_t mine[BOX][BOX];      /* 1 the letter's, 2 another's */
     static short stack[BOX * BOX][2], found[BOX * BOX][2];
     const int w = g->w + 2 * MARGIN, h = g->h + 2 * MARGIN;
@@ -143,14 +145,14 @@ static void cut(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_t in
     for (y = 0; y < h; y++) {
         for (x = 0; x < w; x++) {
             const int in = x >= MARGIN && y >= MARGIN && x < w - MARGIN && y < h - MARGIN;
-            const int v = g->more && !in ? 0 : ink_of(t, st, g->x + x - MARGIN, g->y + y - MARGIN);
+            const int v = g->more && !in ? 0 : ink_of(t, sh, g->x + x - MARGIN, g->y + y - MARGIN);
             ink[y][x] = (uint8_t)clamped(v * (100 + g->more) / 100);
         }
     }
     for (y = 0; y < h; y++) {
         for (x = 0; x < w; x++) {
             int n = 0, count = 0, inside = 0;
-            if (mine[y][x] || ink[y][x] < st->stroke) {
+            if (mine[y][x] || ink[y][x] < sh->stroke) {
                 continue;
             }
             mine[y][x] = 2;
@@ -163,7 +165,7 @@ static void cut(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_t in
                 for (dy = -1; dy <= 1; dy++) {
                     for (dx = -1; dx <= 1; dx++) {
                         const int qx = px + dx, qy = py + dy;
-                        if (qx >= 0 && qy >= 0 && qx < w && qy < h && !mine[qy][qx] && ink[qy][qx] >= st->stroke) {
+                        if (qx >= 0 && qy >= 0 && qx < w && qy < h && !mine[qy][qx] && ink[qy][qx] >= sh->stroke) {
                             mine[qy][qx] = 2;
                             stack[n][0] = (short)qx, stack[n][1] = (short)qy, n++;
                         }
@@ -175,7 +177,7 @@ static void cut(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_t in
             }
         }
     }
-    for (level = st->stroke; level > 0; level -= 16) {
+    for (level = sh->stroke; level > 0; level -= 16) {
         int more = 1;
         while (more) {
             more = 0;
@@ -300,8 +302,8 @@ static void spread(const Style* st, const Glyph* g, const Place* p, float big[CE
 static void measure(const Style* st, const Glyph* g, Place* p) {
     float cap, r;
     memset(p, 0, sizeof *p);
-    p->size = st->ink == INK_TILE || g->cap >= CAP ? 1.0f : (float)CAP / (float)g->cap;
-    if (st->ink == INK_TILE) {
+    p->size = SHEETS[g->sheet].ink == INK_TILE || g->cap >= CAP ? 1.0f : (float)CAP / (float)g->cap;
+    if (SHEETS[g->sheet].ink == INK_TILE) {
         p->w = g->w, p->h = g->h;
     } else {
         cap = (float)g->cap * p->size;
@@ -321,8 +323,8 @@ static void draw(const RD_TEXTURE* t, const Style* st, const Glyph* g, const Pla
     static float big[CELL][CELL], edge[CELL][CELL];
     const int edged = st->round || st->right || st->down;
     int x, y, i;
-    if (st->ink != INK_TILE) {
-        cut(t, st, g, ink);
+    if (SHEETS[g->sheet].ink != INK_TILE) {
+        cut(t, g, ink);
         enlarge(ink, p, big);
         if (edged) {
             spread(st, g, p, big, edge);
@@ -331,7 +333,7 @@ static void draw(const RD_TEXTURE* t, const Style* st, const Glyph* g, const Pla
     for (y = 0; y < p->h; y++) {
         for (x = 0; x < p->w; x++) {
             uint16_t* to = &out[(height - 1 - (p->y + y)) * ATLAS_W + p->x + x];
-            if (st->ink == INK_TILE) {
+            if (SHEETS[g->sheet].ink == INK_TILE) {
                 const uint32_t c = texel(t, g->x + x, g->y + y);
                 *to = (uint16_t)((c >> 28) << 12 | (c >> 20 & 15) << 8 | (c >> 12 & 15) << 4 | (c >> 4 & 15));
             } else if (!edged) {

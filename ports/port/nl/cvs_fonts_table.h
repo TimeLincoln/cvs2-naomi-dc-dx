@@ -1,19 +1,24 @@
 /* Where each style's letters are in the game's scene textures (cvs_fonts.c). Positions only, none of the art. */
 
+/* each texture, what of it is ink, its full ink and a stroke's */
 static const Sheet SHEETS[] = {
-    { 36, 0 },
-    { 41, 4 },
-    { 37, 1 },
-    { 37, 2 },
-    { 49, 3 },
-    { 10, 4 },
-    { 4, 4 },
-    { 59, 3 },
-    { 1, 0 },
-    { 34, 8 },
-    { 45, 0 },
-    { 6, 6 },
-    { 1, 1 },
+    { 36, 0, INK_LIGHT, 255, 192 },
+    { 41, 4, INK_LIGHT, 255, 192 },
+    { 37, 1, INK_ALPHA, 255, 192 },
+    { 37, 2, INK_ALPHA, 255, 192 },
+    { 49, 3, INK_DARK, 255, 192 },
+    { 10, 4, INK_ALPHA, 136, 192 },
+    { 4, 4, INK_LIGHT, 255, 192 },
+    { 59, 3, INK_KEY, 255, 192 },
+    { 1, 0, INK_DARK, 255, 192 },
+    { 34, 8, INK_TILE, 255, 192 },
+    { 45, 0, INK_LIGHT, 255, 192 },
+    { 6, 6, INK_LIGHT, 255, 192 },
+    { 1, 1, INK_DARK, 305, 198 },
+    { 3, 3, INK_LIGHT, 255, 192 },
+    { 5, 2, INK_LIGHT, 255, 192 },
+    { 51, 0, INK_LIGHT, 255, 192 },
+    { 50, 0, INK_LIGHT, 255, 192 },
 };
 
 static const Glyph SERIF_GLYPHS[] = {
@@ -82,70 +87,6 @@ static const Glyph OPTION_GLYPHS[] = {
     { 'W', 3, 3, 27, 22, 18, -18, 18 },
     { 'X', 2, 208, 99, 19, 18, -18, 18 },
     { 'Y', 2, 125, 3, 18, 18, -18, 18 },
-};
-
-static const Glyph TITLE_GLYPHS[] = {
-    { '0', 10, 3, 0, 16, 21, -21, 20 },
-    { '1', 10, 30, 1, 10, 20, -20, 20 },
-    { '2', 10, 51, 0, 17, 21, -21, 20 },
-    { '3', 10, 75, 0, 17, 21, -21, 20 },
-    { '4', 10, 99, 1, 16, 20, -20, 20 },
-    { '5', 10, 124, 1, 17, 20, -20, 20 },
-    { '6', 10, 147, 0, 17, 21, -21, 20 },
-    { '7', 10, 171, 1, 16, 20, -20, 20 },
-    { '8', 10, 195, 0, 17, 21, -21, 20 },
-    { '9', 10, 219, 0, 16, 21, -21, 20 },
-    { ':', 11, 154, 12, 6, 11, -11, 18 },
-    { 'A', 6, 74, 7, 32, 40, -39, 39 },
-    { 'B', 10, 217, 82, 18, 20, -20, 20 },
-    { 'C', 6, 140, 66, 33, 41, -39, 39 },
-    { 'D', 10, 51, 81, 18, 20, -20, 20 },
-    { 'E', 6, 138, 7, 37, 40, -39, 39 },
-    { 'F', 10, 36, 105, 18, 20, -20, 20 },
-    { 'G', 10, 226, 33, 17, 21, -20, 20 },
-    { 'H', 10, 19, 57, 20, 20, -20, 20 },
-    { 'I', 10, 180, 81, 11, 20, -20, 20 },
-    { 'J', 11, 119, 77, 11, 18, -18, 18 },
-    { 'K', 11, 6, 77, 17, 18, -18, 18 },
-    { 'L', 6, 72, 67, 32, 40, -38, 39 },
-    { 'M', 10, 203, 57, 24, 20, -20, 20 },
-    { 'N', 10, 168, 57, 20, 20, -20, 20 },
-    { 'O', 10, 129, 32, 16, 21, -21, 20 },
-    { 'P', 6, 9, 7, 36, 40, -39, 39 },
-    { 'R', 6, 171, 7, 37, 40, -39, 39 },
-    { 'S', 6, 8, 66, 34, 41, -39, 39 },
-    { 'T', 6, 175, 67, 36, 40, -38, 39 },
-    { 'U', 10, 71, 105, 18, 20, -20, 20 },
-    { 'V', 10, 108, 81, 16, 20, -20, 20 },
-    { 'W', 11, 41, 113, 20, 18, -18, 18 },
-    { 'X', 10, 164, 81, 19, 20, -20, 20 },
-    { 'Y', 6, 111, 7, 31, 40, -39, 39 },
-};
-
-static const Glyph NAME_GLYPHS[] = {
-    { '-', 4, 53, 40, 5, 2, -5, 11 },
-    { 'A', 4, 20, 65, 9, 13, -12, 11 },
-    { 'B', 4, 89, 161, 10, 13, -12, 11 },
-    { 'C', 4, 125, 145, 10, 13, -12, 11 },
-    { 'D', 4, 124, 113, 10, 13, -12, 11 },
-    { 'E', 4, 214, 1, 11, 13, -12, 11 },
-    { 'F', 4, 66, 65, 11, 13, -12, 11 },
-    { 'G', 4, 228, 81, 10, 13, -12, 11 },
-    { 'H', 4, 202, 65, 12, 13, -12, 11 },
-    { 'I', 4, 138, 177, 6, 13, -12, 11 },
-    { 'J', 4, 197, 1, 8, 13, -12, 11 },
-    { 'K', 4, 109, 193, 11, 13, -12, 11 },
-    { 'L', 4, 143, 129, 9, 13, -12, 11 },
-    { 'M', 4, 47, 193, 13, 13, -12, 11 },
-    { 'N', 4, 217, 81, 12, 13, -12, 11 },
-    { 'O', 4, 223, 97, 9, 13, -12, 11 },
-    { 'R', 4, 111, 33, 11, 13, -12, 11 },
-    { 'S', 4, 131, 81, 10, 13, -12, 11 },
-    { 'T', 4, 56, 145, 10, 13, -12, 11 },
-    { 'U', 4, 118, 177, 10, 13, -12, 11 },
-    { 'V', 4, 110, 145, 10, 13, -12, 11 },
-    { 'Y', 4, 123, 33, 10, 13, -12, 11 },
-    { 'Z', 4, 10, 65, 11, 13, -12, 11 },
 };
 
 static const Glyph MESSAGE_GLYPHS[] = {
@@ -262,19 +203,6 @@ static const Glyph NET_GLYPHS[] = {
     { '~', 7, 178, 151, 12, 3, -5, 10 },
 };
 
-static const Glyph HUD_GLYPHS[] = {
-    { '0', 8, 230, 34, 19, 25, -24, 24 },
-    { '1', 8, 9, 2, 12, 24, -24, 24 },
-    { '2', 8, 37, 2, 21, 24, -24, 24 },
-    { '3', 8, 69, 2, 20, 25, -24, 24 },
-    { '4', 8, 102, 2, 19, 24, -24, 24 },
-    { '5', 8, 133, 2, 21, 25, -24, 24 },
-    { '6', 8, 166, 2, 20, 25, -24, 24 },
-    { '7', 8, 198, 2, 20, 24, -24, 24 },
-    { '8', 8, 229, 2, 21, 25, -24, 24 },
-    { '9', 8, 197, 34, 20, 25, -24, 24 },
-};
-
 static const Glyph HUDSMALL_GLYPHS[] = {
     { '-', 8, 162, 39, 11, 2, -7, 12 },
     { '.', 8, 179, 43, 3, 2, -3, 12 },
@@ -303,9 +231,54 @@ static const Glyph HOLLOW_GLYPHS[] = {
     { '9', 9, 178, 1, 51, 62, -58, 54 },
 };
 
+/* the slanted face most of the screens are lettered in, each letter from its largest copy. The styles differ only in
+   their colours and edges (STYLES) */
+#define SLANT \
+    { '-', 4, 53, 40, 5, 2, -5, 11 }, \
+    { '0', 8, 230, 34, 19, 25, -24, 24 }, \
+    { '1', 8, 9, 2, 12, 24, -24, 24 }, \
+    { '2', 8, 37, 2, 21, 24, -24, 24 }, \
+    { '3', 8, 69, 2, 20, 25, -24, 24 }, \
+    { '4', 8, 102, 2, 19, 24, -24, 24 }, \
+    { '5', 8, 133, 2, 21, 25, -24, 24 }, \
+    { '6', 8, 166, 2, 20, 25, -24, 24 }, \
+    { '7', 8, 198, 2, 20, 24, -24, 24 }, \
+    { '8', 8, 229, 2, 21, 25, -24, 24 }, \
+    { '9', 8, 197, 34, 20, 25, -24, 24 }, \
+    { ':', 11, 154, 12, 6, 11, -11, 18 }, \
+    { 'A', 6, 74, 7, 32, 39, -39, 39 }, \
+    { 'B', 10, 217, 82, 18, 20, -20, 20 }, \
+    { 'C', 6, 140, 66, 33, 41, -40, 39 }, \
+    { 'D', 14, 168, 7, 29, 39, -39, 39 }, \
+    { 'E', 6, 138, 7, 37, 39, -39, 39 }, \
+    { 'F', 10, 36, 105, 18, 20, -20, 20 }, \
+    { 'G', 13, 8, 6, 32, 41, -40, 39 }, \
+    { 'H', 10, 19, 57, 20, 20, -20, 20 }, \
+    { 'I', 14, 88, 7, 17, 39, -39, 39 }, \
+    { 'J', 14, 196, 7, 19, 39, -39, 39 }, \
+    { 'K', 5, 149, 122, 54, 56, -56, 56 }, \
+    { 'L', 6, 73, 67, 31, 39, -39, 39 }, \
+    { 'M', 14, 76, 67, 39, 39, -39, 39 }, \
+    { 'N', 14, 141, 67, 33, 39, -39, 39 }, \
+    { 'O', 13, 75, 6, 31, 41, -40, 39 }, \
+    { 'P', 6, 9, 7, 36, 39, -39, 39 }, \
+    { 'R', 6, 172, 7, 35, 39, -39, 39 }, \
+    { 'S', 6, 8, 66, 33, 41, -40, 39 }, \
+    { 'T', 6, 176, 67, 34, 39, -39, 39 }, \
+    { 'U', 10, 71, 105, 18, 20, -20, 20 }, \
+    { 'V', 13, 145, 7, 31, 39, -39, 39 }, \
+    { 'W', 15, 61, 22, 27, 22, -22, 22 }, \
+    { 'X', 16, 202, 62, 23, 25, -25, 25 }, \
+    { 'Y', 6, 112, 7, 30, 39, -39, 39 }, \
+    { 'Z', 4, 10, 65, 11, 13, -12, 11 },
+
+static const Glyph SLANT_GLYPHS[] = {
+SLANT
+};
+
+/* and its small letters, only those of "Groove Point" */
 static const Glyph GOLD_GLYPHS[] = {
-    { 'G', 5, 0, 0, 48, 60, -59, 58 },
-    { 'P', 5, 1, 61, 52, 58, -58, 58 },
+SLANT
     { 'e', 5, 197, 16, 39, 44, -43, 58 },
     { 'i', 5, 89, 61, 26, 58, -58, 58 },
     { 'n', 5, 113, 77, 45, 42, -42, 58 },
@@ -315,19 +288,18 @@ static const Glyph GOLD_GLYPHS[] = {
     { 'v', 5, 158, 17, 42, 42, -42, 58 },
 };
 
-/* each style: its letters, their ink, its full and a stroke's, the colours of their body and edge, the edge's
-   width, shadow to the right and down, and the space between two letters (hundredths of a capital's height) */
+/* each style: its letters, the colours of their body and edge, the edge's width, shadow to the right and down, and the
+   space between two letters (hundredths of a capital's height) */
 static const Style STYLES[] = {
-    { SERIF_GLYPHS, sizeof SERIF_GLYPHS / sizeof(Glyph), INK_LIGHT, 255, 192, 0xfff, 0x000, 2, 12, 12, 6 },
-    { OPTION_GLYPHS, sizeof OPTION_GLYPHS / sizeof(Glyph), INK_ALPHA, 255, 192, 0xfff, 0, 0, 0, 0, 8 },
-    { TITLE_GLYPHS, sizeof TITLE_GLYPHS / sizeof(Glyph), INK_LIGHT, 255, 192, 0xfff, 0x000, 2, 12, 10, 8 },
-    { NAME_GLYPHS, sizeof NAME_GLYPHS / sizeof(Glyph), INK_DARK, 255, 192, 0x000, 0xfff, 9, 0, 0, 9 },
-    { MESSAGE_GLYPHS, sizeof MESSAGE_GLYPHS / sizeof(Glyph), INK_DARK, 305, 198, 0x000, 0xff0, 7, 0, 0, 9 },
-    { NET_GLYPHS, sizeof NET_GLYPHS / sizeof(Glyph), INK_KEY, 255, 192, 0xfff, 0x000, 8, 0, 4, 15 },
-    { HUD_GLYPHS, sizeof HUD_GLYPHS / sizeof(Glyph), INK_DARK, 255, 192, 0x000, 0xfff, 5, 8, 12, 17 },
-    { HUDSMALL_GLYPHS, sizeof HUDSMALL_GLYPHS / sizeof(Glyph), INK_DARK, 255, 192, 0x000, 0xfff, 8, 0, 0, 17 },
-    { HOLLOW_GLYPHS, sizeof HOLLOW_GLYPHS / sizeof(Glyph), INK_TILE, 255, 192, 0, 0, 0, 0, 0, 1 },
-    { GOLD_GLYPHS, sizeof GOLD_GLYPHS / sizeof(Glyph), INK_ALPHA, 136, 192, 0xfc0, 0, 0, 0, 0, 4 },
-    { HUD_GLYPHS, sizeof HUD_GLYPHS / sizeof(Glyph), INK_DARK, 255, 192, 0x000, 0, 0, 0, 0, 17 },
-    { NAME_GLYPHS, sizeof NAME_GLYPHS / sizeof(Glyph), INK_DARK, 255, 192, 0x000, 0, 0, 0, 0, 9 },
+    { SERIF_GLYPHS, sizeof SERIF_GLYPHS / sizeof(Glyph), 0xfff, 0x000, 2, 12, 12, 6 },
+    { OPTION_GLYPHS, sizeof OPTION_GLYPHS / sizeof(Glyph), 0xfff, 0, 0, 0, 0, 8 },
+    { SLANT_GLYPHS, sizeof SLANT_GLYPHS / sizeof(Glyph), 0xfff, 0x000, 2, 12, 10, 8 },
+    { SLANT_GLYPHS, sizeof SLANT_GLYPHS / sizeof(Glyph), 0x000, 0xfff, 9, 0, 0, 9 },
+    { MESSAGE_GLYPHS, sizeof MESSAGE_GLYPHS / sizeof(Glyph), 0x000, 0xff0, 7, 0, 0, 9 },
+    { NET_GLYPHS, sizeof NET_GLYPHS / sizeof(Glyph), 0xfff, 0x000, 8, 0, 4, 15 },
+    { SLANT_GLYPHS, sizeof SLANT_GLYPHS / sizeof(Glyph), 0x000, 0xfff, 5, 8, 12, 17 },
+    { HUDSMALL_GLYPHS, sizeof HUDSMALL_GLYPHS / sizeof(Glyph), 0x000, 0xfff, 8, 0, 0, 17 },
+    { HOLLOW_GLYPHS, sizeof HOLLOW_GLYPHS / sizeof(Glyph), 0, 0, 0, 0, 0, 1 },
+    { GOLD_GLYPHS, sizeof GOLD_GLYPHS / sizeof(Glyph), 0xfc0, 0, 0, 0, 0, 4 },
+    { SLANT_GLYPHS, sizeof SLANT_GLYPHS / sizeof(Glyph), 0x000, 0, 0, 0, 0, 9 },
 };
