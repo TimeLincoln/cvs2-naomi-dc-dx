@@ -295,7 +295,7 @@ static void esel_init_sub( void )
 	int side ;
 	PLAYER_WORK *w ;
 
-	sw->end_ratio = Sys->fix_mode ;
+	sw->end_ratio = TEAM_PICKS ;
 	sw->keep_sanka_flag = 0 ;
 	CS_Train_Work.key_cng_flag = 0 ;
 	if( sw->freeDT == 1 || sw->freeDT == 5 ){

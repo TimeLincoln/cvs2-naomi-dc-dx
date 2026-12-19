@@ -75,6 +75,7 @@ int host_assist_test(int what) {
 }
 
 int host_tag;       /* the match is a tag one, chosen in the mode menu (or a replay's) */
+int host_pair;      /* each team has two members and no more, chosen in the mode menu */
 int host_assist = 1;    /* tag assists on: LK+HP and LP+HK call a waiting member to do a move (pl_main.c); with 0 a tag match is as it was */
 int host_red;       /* red health on, from the setup screen's RED HEALTH row (or a replay's) */
 int host_red_cap[2]; /* each side's fighter's red health ceiling: the most it can heal back to, in vitality */
@@ -180,6 +181,7 @@ void host_restart(void) {
 void host_game_state(void (*add)(void* p, size_t n, const char* name)) {
     state_add_kept(tag_ram, sizeof tag_ram, "tag fighters");
     add(&host_tag, sizeof host_tag, "tag match");
+    add(&host_pair, sizeof host_pair, "teams of two");
     add(&host_assist, sizeof host_assist, "tag assists");
     add(&host_dmg, sizeof host_dmg, "damage");
     add(&host_red, sizeof host_red, "red health");

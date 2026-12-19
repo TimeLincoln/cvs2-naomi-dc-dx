@@ -72,4 +72,13 @@ extern void dm02_00_set4( PLAYER_WORK *w ) ;	/* sel_ratio.c: a side's OK */
 extern void sel_spark_set( PLAYER_WORK *w ) ;	/* sel_ratio.c: four sparks off a side's band */
 extern void sel_item00_set( void ) ;	/* sel_model.c: the select's back */
 
+/* the members are a set number, so END can't be chosen; and that number, 0 when it is not */
+#ifdef HOST_PORT
+#define TEAM_SET	( Sys->fix_mode || host_pair )
+#define TEAM_PICKS	( host_pair ? 2 : Sys->fix_mode )
+#else
+#define TEAM_SET	Sys->fix_mode
+#define TEAM_PICKS	Sys->fix_mode
+#endif
+
 #endif

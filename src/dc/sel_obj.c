@@ -66,7 +66,7 @@ void esel_work_mov03( PLAYER_WORK *w )
 		}
 		if( SelectWork.now_sel_no[side] == SEL_DC_RANDOM_C || SelectWork.now_sel_no[side] == SEL_DC_RANDOM_S ) no = SelectWork.now_sel_no[side] ;
 		else if( player_work[side].rate_gx ) no = player_work[side].rate_gx ;
-		else if( SelectWork.now_sel_no[side] == SEL_DC_END && !Sys->fix_mode && player_work[side].team_cnt ) no = SelectWork.now_sel_no[side] ;
+		else if( SelectWork.now_sel_no[side] == SEL_DC_END && !TEAM_SET && player_work[side].team_cnt ) no = SelectWork.now_sel_no[side] ;
 		else if( player_work[side].pl_type == -1 ) no = player_work[side].team_pl_type[player_work[side].team_cnt - 1] ;
 		else no = player_work[side].pl_type ;
 		w->pos.x = esel_crspos_tbl[no].x ;

@@ -59,11 +59,11 @@ void his_rank_init( void )
 
 void his_rank_move( void )
 {
-	static void ( *disp_tbl[16] )( void ) = {
+	static void ( *disp_tbl[20] )( void ) = {
 		hr_put00, hr_put00, hr_put00,
 		hr_put01, hr_put01, hr_put01,
 		hr_put02, hr_put02, hr_put02,
-		hr_put02, hr_put02, hr_put02, hr_put02, hr_put02, hr_put02, hr_put02,
+		hr_put02, hr_put02, hr_put02, hr_put02, hr_put02, hr_put02, hr_put02, hr_put02, hr_put02, hr_put02, hr_put02,
 	} ;
 
 	if( !Sys->cnt_5 && !Sys->cnt_2 ){

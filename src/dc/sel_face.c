@@ -28,7 +28,7 @@ void esel_work_mov11( PLAYER_WORK *w )
 				if( k == pl->team_cnt ){
 					no = pl->pl_type ;
 					if( SelectWork.sel_wait_flag[side] ) flag = 0 ;
-					if( SelectWork.now_sel_no[side] == SEL_DC_END && !Sys->fix_mode && pl->team_cnt ) flag = 0 ;
+					if( SelectWork.now_sel_no[side] == SEL_DC_END && !TEAM_SET && pl->team_cnt ) flag = 0 ;
 					if( pl->rate_gx ) no = SelectWork.rnd_pl_type[side] ;
 				} else {
 					no = pl->team_pl_type[k] ;

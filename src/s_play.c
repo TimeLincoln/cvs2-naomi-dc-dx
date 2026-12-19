@@ -1901,7 +1901,7 @@ static void next_demo_ck( void )
 #ifdef TARGET_DC
 	/* survival ends with its ending once every fighter is beaten */
 	if( Sys->cs_mode_flag == HOME_SURVIVAL ){
-		if( Sys->stage > 46 && ( surv_team ? surv_table >= 4 : !Sys->battle_type ) && Sys->entry_flag ) Sys->next_ending = 1 ;
+		if( Sys->stage > 46 && ( surv_team ? SURV_TABLE_ALL != 0 : !Sys->battle_type ) && Sys->entry_flag ) Sys->next_ending = 1 ;
 #ifdef HOST_PORT
 		if( surv_team ) host_log( "survival team: match won, stage %d, table %d, run over %d", Sys->stage, surv_table, Sys->next_ending ) ;
 #endif

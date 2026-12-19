@@ -41,7 +41,7 @@ void esel_work_mov07( PLAYER_WORK *w )
 			if( SelectWork.sel_wait_flag[side] ) w->in_screen = 0 ;
 			else if( SelectWork.now_sel_no[side] == SEL_DC_RANDOM_C || SelectWork.now_sel_no[side] == SEL_DC_RANDOM_S ) pl_no = SelectWork.rnd_pl_type[side] ;
 			else if( player_work[side].rate_gx ) pl_no = SelectWork.rnd_pl_type[side] ;
-			else if( SelectWork.now_sel_no[side] == SEL_DC_END && !Sys->fix_mode && player_work[side].team_cnt ) w->in_screen = 0 ;
+			else if( SelectWork.now_sel_no[side] == SEL_DC_END && !TEAM_SET && player_work[side].team_cnt ) w->in_screen = 0 ;
 			else if( pl_no == SEL_DC_END || pl_no == -1 ) w->in_screen = 0 ;
 		} else {
 			pl_no = player_work[side].team_pl_type[no] ;

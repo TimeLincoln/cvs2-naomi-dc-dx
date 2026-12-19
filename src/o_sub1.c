@@ -905,7 +905,11 @@ void CS_GameConfigSet( void )
 	}
 	if( Sys->battle_type == BATTLE_3ON3 ){
 		Sys->round_mode = 0 ;
+#ifdef HOST_PORT
+		Sys->fix_mode = host_pair ? 2 : 3 ;
+#else
 		Sys->fix_mode = 3 ;
+#endif
 		Sys->member_ratio = 2 ;
 	}
 	Sys->easy_sel_flag = CS_Option_Work.quick_select ;

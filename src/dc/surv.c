@@ -433,6 +433,9 @@ static void surv_team_next( PLAYER_WORK *pl )
 	int i, j, n, old, chr, flag ;
 
 	n = Sys->battle_type == BATTLE_3ON3 ? 3 : 1 + surv_rand() % 3 ;
+#ifdef HOST_PORT
+	if( host_pair ) n = 2 ;
+#endif
 	for( i = 0 ; i < n ; i ++ ){
 		do {
 			chr = surv_chr_tbl[surv_rand() % 40] ;
@@ -1962,10 +1965,10 @@ static void setup_text( Float cx, Float y, const char *s, Float height, Uint32 a
 /* a team run's ranking table named, on the ranking pages, which have no art for them */
 void host_rank_caption( int table, Float y )
 {
-	static const char *const team[4] = { "RATIO", "RATIO TAG", "3 ON 3", "3 ON 3 TAG" } ;
+	static const char *const team[6] = { "RATIO", "RATIO TAG", "3 ON 3", "3 ON 3 TAG", "2 ON 2 RATIO", "2 ON 2 TAG" } ;
 	char buf[40] ;
 
-	sprintf( buf, "%s  %s", team[table & 3], table < 4 ? "ENDLESS" : "ALL" ) ;
+	sprintf( buf, "%s  %s", team[table < 8 ? table & 3 : 4 + ( table & 1 )], ( table < 8 ? table < 4 : table < 10 ) ? "ENDLESS" : "ALL" ) ;
 	host_font_load() ;
 	setup_text( 320.0f, y, buf, 20.0f, 0xffffc800u ) ;
 }
@@ -1990,7 +1993,7 @@ static void setup_help( const char *str, Float y )
    the assists with a tag team chosen */
 int host_setup_shown( int mode, int row )
 {
-	if( row == ROW_ASSIST ) return Sys->battle_type >= 3 ;
+	if( row == ROW_ASSIST ) return Sys->battle_type >= 3 && Sys->battle_type <= 5 ;
 	if( row == ROW_MATCH ) return mode == 1 || mode == 2 ;	/* VERSUS's match, SURVIVAL's type */
 	if( row == ROW_EX || row == ROW_RED ) return mode != 3 ;
 	return 1 ;
@@ -2032,10 +2035,32 @@ Float host_setup_row_y( int mode, int row )
 
 #define SETUP_FOOT_X( row )	( ( row ) == SETUP_FOOT ? 250.0f : 420.0f )	/* START's and EXIT's middles */
 
+/* the game's 3 on 3 line for a team of two: the English one's "three", or the Japanese one's wide threes */
+static const char *pair_line( const char *str )
+{
+	static char buf[96] ;
+	const char *at = strstr( str, "three" ) ;
+	int i ;
+
+	if( at ){
+		sprintf( buf, "%.*stwo%.40s", at - str > 40 ? 40 : ( int )( at - str ), str, at + 5 ) ;
+		return buf ;
+	}
+	for( i = 0 ; str[i] && i < 94 ; i ++ ){
+		buf[i] = str[i] ;
+		if( ( Uint8 )str[i] >= 0x81 && str[i + 1] ){
+			i ++ ;
+			buf[i] = ( Uint8 )str[i - 1] == 0x82 && str[i] == 0x52 ? 0x51 : str[i] ;
+		}
+	}
+	buf[i] = 0 ;
+	return buf ;
+}
+
 /* the screen: mode 0 ARCADE, 1 VERSUS, 2 SURVIVAL, 3 TRAINING; row the cursor's (team, ex, match, start, exit) */
 void host_setup_draw( int mode, int setup_row, int team_kind, int ex_on, int vs_match, int dmg, int red_on, int assist_on )
 {
-	static const char *const team[5] = { "RATIO", "3 ON 3", "SINGLE", "RATIO TAG", "3 ON 3 TAG" } ;
+	static const char *const team[7] = { "RATIO", "3 ON 3", "SINGLE", "RATIO TAG", "3 ON 3 TAG", "2 ON 2 TAG", "2 ON 2 RATIO" } ;
 	static const char *const type[2] = { "ALL", "ENDLESS" } ;
 	static const char *const title[4] = { "ARCADE", "VS", "SURVIVAL", "TRAINING" } ;
 	static const char *const ex[2] = { "OFF", "ON" } ;
@@ -2106,8 +2131,9 @@ void host_setup_draw( int mode, int setup_row, int team_kind, int ex_on, int vs_
 	if( setup_row == ROW_TEAM ){
 		if( mode == 3 && !team_kind ) help = ( const char *const * )home_help[11] ;
 		else if( team_kind < 3 ) help = ( const char *const * )home_help[9 + team_kind] ;
+		else if( team_kind == 6 ) help = ( const char *const * )home_help[9] ;
 		else {
-			tag_help[0] = home_help[9 + team_kind - 3][0] ;
+			tag_help[0] = team_kind == 5 ? pair_line( home_help[10][0] ) : home_help[9 + team_kind - 3][0] ;
 			help = tag_help ;
 		}
 	} else if( setup_row == ROW_ASSIST ) help = assist_help ;

@@ -29,6 +29,7 @@ extern int host_hitboxes ;	/* the host's hitbox overlay (disp.c's hitbox_disp): 
 extern void *host_tag_bank( int i ) ;
 extern int host_assist ;	/* tag assists on: LK+HP and LP+HK call a waiting member to do a move (pl_main.c) */
 extern int host_assist_test( int what ) ;	/* restart.c: the test run's CVS2_ASSIST_TEST: 0 the sweep's, 1 its type, 2 its character, 3 its vitality (-1 none) */
+extern int host_pair ;	/* teams of two (2 ON 2 TAG, 2 ON 2 RATIO) */
 extern int host_tag ;	/* the host's tag = on: MP+HK or HP+MK brings a waiting team member in (pl_main.c) */
 extern int host_red ;	/* red health on (the setup screen's RED HEALTH row, or a replay's): a part of each hit can come back (hit.c, pl_main.c) */
 extern int host_red_cap[2] ;	/* each side's fighter's ceiling for it: the most its vitality can heal back to */
@@ -276,7 +277,8 @@ typedef struct SYSTEM_WORK {
 #define HOME_OPTION		8
 #ifdef TARGET_DC
 extern Sint8 surv_team ;	/* survival's ratio endless (dc/surv.c): 1 from the mode menu's third survival choice to the run's end; the rules are the arcade's ratio match's (battle_type 0) */
-extern Sint8 surv_table ;	/* a team run's kind and ranking table: 4 for all + 2 for 3 on 3 + 1 for tag */
+extern Sint8 surv_table ;	/* a team run's kind and ranking table: 4 for all + 2 for 3 on 3 + 1 for tag; 8 on the teams of two's: + 2 for all + 1 for tag */
+#define SURV_TABLE_ALL	( surv_table & ( surv_table < 8 ? 4 : 2 ) )
 extern Uint8 surv_lost ;	/* the fallen, by the slot each began the run in */
 extern Sint8 surv_orig[3] ;	/* the slot each member of the team now began the run in */	/* the ratio team's members lost, a bit for each (by its place in team_pl_type) */
 extern Sint16 surv_hp[3] ;	/* and what is left of each one's vitality, in thousandths */

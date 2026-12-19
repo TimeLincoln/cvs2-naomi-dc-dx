@@ -25,17 +25,18 @@ static void history_op_set00( void ) ;
 static void history_op_set01( void ) ;
 static void history_op_set02( void ) ;
 
-/* the third choice's tables in the order the team types go in every menu (ratio, 3 on 3, single, ratio tag, 3 on 3 tag),
+/* the third choice's tables in the order the team types go in every menu (ratio, 3 on 3, single, ratio tag, 3 on 3 tag, 2 on 2
+   tag, 2 on 2 ratio),
    each its endless table then its all one: by the numbers cnt_4 holds (0 and 1 are the single matches') */
-static const Sint8 rank_order[10] = { 2, 6, 4, 8, 0, 1, 3, 7, 5, 9 } ;
+static const Sint8 rank_order[14] = { 2, 6, 4, 8, 0, 1, 3, 7, 5, 9, 11, 13, 10, 12 } ;
 
 /* the choice a step on from the one at cnt_4: 1 on, -1 back */
 static int rank_step( int cur, int d )
 {
 	int i ;
 
-	for( i = 0 ; i < 10 && rank_order[i] != cur ; i ++ ) ;
-	return rank_order[( i + d + 10 ) % 10] ;
+	for( i = 0 ; i < 14 && rank_order[i] != cur ; i ++ ) ;
+	return rank_order[( i + d + 14 ) % 14] ;
 }
 
 Sint16 op_free ;	/* the SNK groove chosen (the Capcom one is Sys->cnt_1, the EX one Sys->cnt_4) */
@@ -66,7 +67,7 @@ void history_option_move( void )
 		Sys->cnt_0 = 20 ;
 		Sys->cnt_3 = 0 ;
 		Sys->cnt_1 = Sys->cnt_1 % 3 ;
-		Sys->cnt_4 = Sys->cnt_4 % 10 ;
+		Sys->cnt_4 = Sys->cnt_4 % 14 ;
 		op_free = op_free % 3 ;
 		history_op_set00() ;
 		screen_fade_set( -1, Sys->cnt_0, SCREEN_FADE_IN ) ;
@@ -130,11 +131,11 @@ void history_option_move( void )
 					case 2:
 						cs_snd_cur2( 0 ) ;
 						if( sw & KEY_LEFT ){
-							Sys->cnt_4 = rank_step( Sys->cnt_4 % 10, -1 ) ;
+							Sys->cnt_4 = rank_step( Sys->cnt_4 % 14, -1 ) ;
 							opt_rank_lr = 1 ;
 						}
 						if( sw & KEY_RIGHT ){
-							Sys->cnt_4 = rank_step( Sys->cnt_4 % 10, 1 ) ;
+							Sys->cnt_4 = rank_step( Sys->cnt_4 % 14, 1 ) ;
 							opt_rank_lr = 2 ;
 						}
 						break ;

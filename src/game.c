@@ -288,7 +288,11 @@ static void make_enemy_tbl_sub( PLAYER_WORK *pl )
 		for( i = 0 ; i < 5 ; i ++ ){
 			for( j = 0 ; j < 3 ; j ++ ){
 				if( com_code_team[pl->pl_id][i * 3 + j] != -1 ){
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+					if( j == ( host_pair ? 1 : 2 ) ){	/* a team of two's boss is its second */
+#else
 					if( j == 2 ){
+#endif
 						if( i == 4 ){
 							no = ( pl->cpu_tbl_type & 1 ) ? PL_SHIN_GOUKI : PL_GOD_RUGAL ;
 						}
@@ -329,6 +333,14 @@ static void make_enemy_tbl_sub( PLAYER_WORK *pl )
 	else {
 		for( i = 0 ; i < 15 ; i ++ ) com_team[pl->pl_id][i] = 64 ;
 	}
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	if( host_pair ){	/* every team of two */
+		for( i = 0 ; i < 15 ; i ++ ){
+			if( i % 3 == 2 ) com_team[pl->pl_id][i] = com_code_team[pl->pl_id][i] = -1 ;
+			else com_team[pl->pl_id][i] = 64 ;
+		}
+	}
+#endif
 	for( i = 0 ; i < 15 ; i ++ ){
 		if( com_team[pl->pl_id][i] != -1 ){
 			do {

@@ -1514,7 +1514,11 @@ static void gr_move0006( PLAYER_WORK *w )
 			side = w->pl_no ;
 			chr = rp_file[d->no].pl_type[side][w->utimer] ;
 			w->pos = mark_pos[RP_MARK_WK( w )->place] ;
+#ifdef HOST_PORT
+			switch( rp_file[d->no].pl_num[w->pl_no] == 2 ? 0 : rp_file[d->no].battle_type & 15 ){	/* a 2 on 2's two faces as a ratio team's */
+#else
 			switch( rp_file[d->no].battle_type & 15 ){
+#endif
 			case 0:
 				switch( rp_file[d->no].pl_num[w->pl_no] ){
 				case 1:

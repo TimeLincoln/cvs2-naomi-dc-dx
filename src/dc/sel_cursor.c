@@ -266,7 +266,7 @@ void esel_work_mov16( PLAYER_WORK *w )
 		w->routine_0 ++ ;
 		w->in_screen = 0 ;
 		w->col = esel_fad_tbl[4] ;
-		if( SelectWork.freeDT == 4 || w->id == SEL_DC_END && ( Sys->fix_mode || ( SelectWork.freeDT == 3 && !TAG_TEAMS ) || SelectWork.freeDT == 2 ) ){
+		if( SelectWork.freeDT == 4 || w->id == SEL_DC_END && ( TEAM_SET || ( SelectWork.freeDT == 3 && !TAG_TEAMS ) || SelectWork.freeDT == 2 ) ){
 			w->in_screen = 1 ;
 			return ;
 		}

@@ -528,7 +528,7 @@ static void pl_sel_init2( void )
 				*d ++ = 0x80 ;
 				s ++ ;
 			}
-		} else if( ( Sys->battle_type == BATTLE_SINGLE || Sys->fix_mode ) && ( *s == SEL_END_C || *s == SEL_END_S ) ){
+		} else if( ( Sys->battle_type == BATTLE_SINGLE || TEAM_SET ) && ( *s == SEL_END_C || *s == SEL_END_S ) ){
 			*d ++ = 0x80 ;
 			s ++ ;
 		} else *d ++ = *s ++ ;
@@ -607,7 +607,7 @@ static void pl_sel_init2( void )
 		cursor_map[14][15] = 9 ;
 		cursor_map[15][15] = 4 ;
 	}
-	if( Sys->battle_type == BATTLE_SINGLE || Sys->fix_mode != 0 ){
+	if( Sys->battle_type == BATTLE_SINGLE || TEAM_SET ){
 		sel_panel_chr[3][5] = 128 ;
 		sel_panel_chr[4][5] = SEL_RANDOM_C ;
 		sel_panel_chr[3][6] = 128 ;
@@ -1256,7 +1256,11 @@ static void pl_sel_sub_end( PLAYER_WORK *w )
 		SelectWork.sel_wait_flag[w->pl_id] = 3 ;
 	}
 	if( -- w->timer0 < 0 ){
+#ifdef HOST_PORT
+		if( SelectWork.now_sel_no[w->pl_id] >= ( host_pair ? 2 : 3 ) ) SelectWork.pl_r_no[w->pl_id] = 10 ;
+#else
 		if( SelectWork.now_sel_no[w->pl_id] >= 3 ) SelectWork.pl_r_no[w->pl_id] = 10 ;
+#endif
 		else {
 			SelectWork.pl_r_no[w->pl_id] ++ ;
 			if( !( SelectWork.sel_status & ( 1 << w->pl_id ) ) ) sel_next_player_set( w ) ;
@@ -1311,7 +1315,7 @@ static void sel_next_player_set( PLAYER_WORK *w )
 static void pl_sel_sub_end_ck( PLAYER_WORK *w )
 {
 #ifdef CVS2_REV2
-	if( Sys->fix_mode ){
+	if( TEAM_SET ){
 		if( Sys->cnt_3 <= 0 ){
 			SelectWork.pl_r_no[w->pl_id] = 12 ;
 			w->timer1 = 0 ;
@@ -1328,7 +1332,7 @@ static void pl_sel_sub_end_ck( PLAYER_WORK *w )
 		return ;
 	}
 #else
-	if( Sys->fix_mode && Sys->cnt_3 <= 0 ){
+	if( TEAM_SET && Sys->cnt_3 <= 0 ){
 		SelectWork.pl_r_no[w->pl_id] = 12 ;
 		w->timer1 = 0 ;
 		return ;
@@ -1354,12 +1358,12 @@ static void pl_sel_sub_time_over( PLAYER_WORK *w )
 {
 	if( w->timer1 == 0 ){
 		if( Sys->sanka_flag & w->pl_flag ){
-			if( SelectWork.now_sel_no[w->pl_id] < Sys->fix_mode ){
+			if( SelectWork.now_sel_no[w->pl_id] < TEAM_PICKS ){
 				w->team_pl_type[SelectWork.now_sel_no[w->pl_id]] = w->pl_type ;
 				w->team_color[SelectWork.now_sel_no[w->pl_id]] = sel_color_set( w->pl_id, SelectWork.now_sel_no[w->pl_id], 0 ) ;
 				reload_flag |= w->pl_flag ;
 				SelectWork.sel_wait_flag[w->pl_id] = 1 ;
-				if( SelectWork.now_sel_no[w->pl_id] >= Sys->fix_mode - 1 ) SelectWork.sel_status |= 1 << w->pl_id ;
+				if( SelectWork.now_sel_no[w->pl_id] >= TEAM_PICKS - 1 ) SelectWork.sel_status |= 1 << w->pl_id ;
 				w->timer1 = 32 ;
 			} else {
 				SelectWork.end_sel_pl |= 1 << w->pl_id ;
@@ -1372,18 +1376,18 @@ static void pl_sel_sub_time_over( PLAYER_WORK *w )
 		}
 	} else if( -- w->timer1 == 28 ){
 #ifdef CVS2_REV2
-		if( SelectWork.now_sel_no[w->pl_id] <= Sys->fix_mode - 1 || ( Sys->fix_mode == 0 && SelectWork.now_sel_no[w->pl_id] == 0 ) ){
+		if( SelectWork.now_sel_no[w->pl_id] <= TEAM_PICKS - 1 || ( !TEAM_SET && SelectWork.now_sel_no[w->pl_id] == 0 ) ){
 			if( Sys->back_load_flag ) load_req_player_face_once( w, SelectWork.now_sel_no[w->pl_id] ) ;
 #else
-		if( SelectWork.now_sel_no[w->pl_id] <= Sys->fix_mode - 1 ){
+		if( SelectWork.now_sel_no[w->pl_id] <= TEAM_PICKS - 1 ){
 #endif
 			SelectWork.sel_wait_flag[w->pl_id] = 3 ;
 			SelectWork.now_sel_no[w->pl_id] ++ ;
 		}
 	} else if( w->timer1 == 8 ){
-		if( SelectWork.now_sel_no[w->pl_id] <= Sys->fix_mode - 1 ){
+		if( SelectWork.now_sel_no[w->pl_id] <= TEAM_PICKS - 1 ){
 			SelectWork.sel_wait_flag[w->pl_id] = 2 ;
-			if( SelectWork.now_sel_no[w->pl_id] < Sys->fix_mode ) sel_next_player_set( w ) ;
+			if( SelectWork.now_sel_no[w->pl_id] < TEAM_PICKS ) sel_next_player_set( w ) ;
 		}
 	} else if( w->timer1 == 1 ){
 		SelectWork.sel_wait_flag[w->pl_id] = 0 ;

@@ -415,7 +415,7 @@ static void sel_item10_00( PLAYER_WORK *w )
 	case 0:
 		if( SelectWork.sel_timer < 70 ) return ;
 		if( w->rate_gx ){
-			if( !Sys->fix_mode ){
+			if( !TEAM_SET ){
 				w->in_screen = 0 ;
 				Push_work( w ) ;
 				return ;

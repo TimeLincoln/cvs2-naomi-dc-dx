@@ -345,7 +345,7 @@ void esel_char( PLAYER_WORK *w )
 	case 1 :
 		key = w->sys_sw_buff->on & ( KEY_BUTTON | KEY_START ) ;
 		if( SelectWork.sel_timer == 0 ){
-			if( w->team_cnt && Sys->fix_mode == 0 ){
+			if( w->team_cnt && !TEAM_SET ){
 				sw->cursor_pos[w->pl_id][1] = 6 ;
 				sw->cursor_pos[w->pl_id][0] = 5 ;
 				sw->now_sel_no[w->pl_id] = SEL_DC_END ;
@@ -367,7 +367,7 @@ void esel_char( PLAYER_WORK *w )
 			esel_sel_col( w, key ) ;
 			sw->free_timer1[w->pl_id] = 1 ;
 			esel_char_rnd( w ) ;
-			if( w->pl_type != SEL_DC_END || Sys->fix_mode || !w->team_cnt ) w->team_cnt ++ ;
+			if( w->pl_type != SEL_DC_END || TEAM_SET || !w->team_cnt ) w->team_cnt ++ ;
 #ifdef HOST_PORT	/* the groove and the assist type of the one just picked, before going on */
 			if( ( mix_on[w->pl_id] || as_ask() ) && w->pl_type != SEL_DC_END && w->team_cnt ){
 				mix_full[w->pl_id] = esel_char_exit_ck( w ) ;
@@ -991,7 +991,7 @@ static void setbit_sel_ok_player( PLAYER_WORK *w, Uint32 *mask )
 
 	mask[0] = Sys->use_player[0] ;
 	mask[1] = Sys->use_player[1] ;
-	if( Sys->fix_mode || !w->team_cnt ) mask[1] &= ~0x00010000 ;
+	if( TEAM_SET || !w->team_cnt ) mask[1] &= ~0x00010000 ;
 	else mask[1] |= 0x00010000 ;
 	if( SelectWork.freeDT != 4 ){
 		mask[1] |= 0x00020000 ;
@@ -1053,7 +1053,7 @@ static void esel_sel_col( PLAYER_WORK *w, Uint16 key )
 
 	key &= 0x8770 ;
 	if( !key ) return ;
-	if( SelectWork.now_sel_no[w->pl_id] == SEL_DC_END && !Sys->fix_mode && w->team_cnt ){
+	if( SelectWork.now_sel_no[w->pl_id] == SEL_DC_END && !TEAM_SET && w->team_cnt ){
 		w->pl_type = w->team_pl_type[w->team_cnt] = -1 ;
 		return ;
 	}
