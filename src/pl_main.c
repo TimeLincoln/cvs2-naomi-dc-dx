@@ -907,7 +907,7 @@ static SW_WORK assist_sw[2] ;	/* the stick and buttons its script presses */
 #define AS_JUMP	45	/* frames an air throw waits for the opponent to jump */
 enum { AS_OFF, AS_ENTER, AS_ACT, AS_WAITING, AS_STAY, AS_HURT, AS_KO, AS_THEN } ;
 enum { EN_G, EN_J, EN_JP, EN_D, EN_GT, EN_DR, EN_JA, EN_RIDE, EN_AT } ;	/* its entry: from the edge on foot, a jump in, a jump in with a jump attack, a dash in */
-enum { MO_NONE, MO_QCF, MO_QCB, MO_DP, MO_HCF, MO_HCB, MO_CHB, MO_CHD, MO_CH16, MO_RAPID, MO_BTN, MO_C360, MO_AIRD, MO_421, MO_412, MO_COMBO, MO_CH43, MO_22, MO_632146, MO_AIRT, MO_BARC } ;
+enum { MO_NONE, MO_QCF, MO_QCB, MO_DP, MO_HCF, MO_HCB, MO_CHB, MO_CHD, MO_CH16, MO_RAPID, MO_BTN, MO_C360, MO_AIRD, MO_421, MO_412, MO_COMBO, MO_CH43, MO_22, MO_632146, MO_AIRT, MO_BARC, MO_THROW } ;
 typedef struct { Uint8 entry, motion ; Uint16 btn ; Uint8 then ; Uint16 tbtn ; } ASSIST_MOVE ;	/* then: a second command once the first is made (a second press, or from the ride); with none, tbtn is an air throw's number, 0 for the normal one's */
 
 typedef struct {
@@ -971,7 +971,7 @@ static const ASSIST_MOVE assist_tbl[48][3] = {
 	[PL_MAI] = { AG( MO_QCB, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_HCF, KEY_MK ) },
 	[PL_KIM] = { AJ( MO_CHD, KEY_MK ), AG( MO_22, KEY_MK ), AD( MO_QCB, KEY_MK ) },
 	[PL_GEESE] = { AG( MO_QCF, KEY_MP ), AD( MO_HCB, KEY_MK ), AP( MO_BTN, KEY_HK ) },
-	[PL_YAMAZAKI] = { AG( MO_QCB, KEY_MP ), AR( MO_DP, KEY_MP ), AR( MO_632146, KEY_MP ) },
+	[PL_YAMAZAKI] = { AG( MO_QCB, KEY_MP ), AR( MO_DP, KEY_MP ), AR( MO_THROW, KEY_HP ) },
 	[PL_RAIDEN] = { AG( MO_HCB, KEY_MP ), AJ( MO_CHB, KEY_MP ), AD( MO_DP, KEY_MP ) },
 	[PL_RUGAL] = { AG( MO_DP, KEY_MK ), AG( MO_QCF, KEY_MP ), AD( MO_HCB, KEY_MP ) },
 	[PL_VICE] = { AG( MO_QCB, KEY_MK ), AD( MO_QCB, KEY_MP ), AT( MO_HCF, KEY_MP ) },
@@ -1045,7 +1045,7 @@ static void as_script( ASSIST_ST *s, int motion, Uint16 b )
 	int i ;
 
 	s->n = s->step = s->left = 0 ;
-	if( motion != MO_CHB && motion != MO_CHD && motion != MO_CH16 && motion != MO_CH43 && motion != MO_BARC && motion != MO_AIRD && s->entry != EN_JP && s->entry != EN_AT ) as_step( s, 12, 0 ) ;	/* the stick let go first: the walk's forward is no part of the command (a quarter circle forward would read as a 623 with it) */
+	if( motion != MO_CHB && motion != MO_CHD && motion != MO_CH16 && motion != MO_CH43 && motion != MO_BARC && motion != MO_AIRD && motion != MO_THROW && s->entry != EN_JP && s->entry != EN_AT ) as_step( s, 12, 0 ) ;	/* the stick let go first: the walk's forward is no part of the command (a quarter circle forward would read as a 623 with it) */
 	switch( motion ){
 	case MO_QCF :
 		as_step( s, 3, KEY_DOWN ) ;
@@ -1140,6 +1140,12 @@ static void as_script( ASSIST_ST *s, int motion, Uint16 b )
 		for( i = 0 ; i < 20 ; i ++ ){
 			as_step( s, 1, KEY_FORWARD | b ) ;
 			as_step( s, 1, KEY_FORWARD ) ;
+		}
+		break ;
+	case MO_THROW :	/* a normal throw: forward and the heavy button, again if its dash was still ending */
+		for( i = 0 ; i < 6 ; i ++ ){
+			as_step( s, 1, KEY_FORWARD | b ) ;
+			as_step( s, 2, KEY_FORWARD ) ;
 		}
 		break ;
 	case MO_BARC :	/* Vega's Flying Barcelona Attack, then down-forward and a punch as it falls on the opponent */
@@ -1415,6 +1421,10 @@ static void assist_drive( int side )
 			s->tx = ( int )a->vs_player->xyz.x.w.h - sgn * 56 ;
 			ahead = ( s->tx - ( int )a->xyz.x.w.h ) * sgn ;
 			keys = s->timer == 2 ? 0 : KEY_FORWARD ;
+			if( s->motion == MO_THROW ){	/* on till a normal throw would take */
+				if( catch_check( a, s->btn == KEY_HK ? a->nage_no_K : a->nage_no_P ) == 1 || s->timer > 120 ) goto act ;
+				break ;
+			}
 			if( ahead <= 20 || s->timer > 120 ) goto act ;
 			break ;
 		case EN_AT :	/* an air throw: the dash in to just before the opponent, a while there for it to jump, then a hop up with it (a hop, as
