@@ -3,7 +3,8 @@
  * cvs_fonts.c  Text in the game's own lettering (cvs_fonts.h). Each style's letters are cut out of the screens'
  * textures into one of its own: a letter's body is the light, dark or gold pixels in its rectangle, and with it
  * comes what lies within a few pixels round them (its outline and shadow). A style whose letters each have a tile
- * of their own (body 3) is cut by the rectangle alone, which then holds the whole letter with its outline and shadow.
+ * of their own (body 3) is cut as what is drawn in its rectangle, which then holds the whole letter with its outline
+ * and shadow (its radius there is only the space left after it).
  */
 #include <stdlib.h>
 #include <string.h>
@@ -82,6 +83,9 @@ static uint32_t texel(const RD_TEXTURE* t, int x, int y) {
 
 static int is_body(int kind, uint32_t c) {
     int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+    if (kind == 3) {
+        return c >> 24 != 0;    /* a tile's letter: whatever is drawn there, outline and shadow with it */
+    }
     if (c >> 24 < 128) {
         return 0;
     }
@@ -94,14 +98,6 @@ static void body_of(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_
     static uint8_t seen[BOX][BOX];
     int pass, largest = 0, x, y;
     memset(own, 0, BOX * BOX);
-    if (st->body == 3) {        /* a letter laid out on its own tile: the rectangle as it is */
-        for (y = 0; y < g->h; y++) {
-            for (x = 0; x < g->w; x++) {
-                own[y + margin][x + margin] = 1;
-            }
-        }
-        return;
-    }
     for (pass = 0; pass < 2; pass++) {
         memset(seen, 0, sizeof seen);
         for (y = 0; y < g->h; y++) {
@@ -142,7 +138,7 @@ static void body_of(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_
 
 static int build(int style, void (*read)(int, int, int)) {
     const Style* st = &STYLES[style];
-    const int r = st->radius, count = st->count < GLYPHS_MOST ? st->count : GLYPHS_MOST;
+    const int r = st->body == 3 ? 0 : st->radius, count = st->count < GLYPHS_MOST ? st->count : GLYPHS_MOST;
     static uint8_t own[BOX][BOX];
     int i, x = 0, y = 0, row = 0, height = 8, s;
     uint16_t* out;
@@ -279,8 +275,8 @@ static float line(int style, float x, float y, float z, const char* str, float h
             Sprite a;
             memset(&a, 0, sizeof a);
             a.sprno = slot;
-            a.x = x - st->radius * k;
-            a.y = y + height + (g->dy - st->radius) * k;
+            a.x = x - ( st->body == 3 ? 0 : st->radius ) * k;
+            a.y = y + height + (g->dy - ( st->body == 3 ? 0 : st->radius )) * k;
             a.z = z;
             a.u0 = (float)p->x / ATLAS_W;
             a.v0 = (float)p->y / atlas[style].height;
