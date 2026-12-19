@@ -291,16 +291,16 @@ static const Glyph HUDSMALL_GLYPHS[] = {
 };
 
 static const Glyph HOLLOW_GLYPHS[] = {
-    { '0', 9, 181, 69, 44, 51, -51, 51 },
-    { '1', 9, 14, 70, 28, 50, -50, 50 },
-    { '2', 9, 7, 133, 45, 48, -48, 48 },
-    { '3', 9, 6, 197, 45, 47, -47, 47 },
-    { '4', 9, 65, 70, 43, 50, -50, 50 },
-    { '5', 9, 64, 134, 46, 47, -47, 47 },
-    { '6', 9, 122, 5, 45, 54, -54, 54 },
-    { '7', 9, 123, 70, 44, 50, -50, 50 },
-    { '8', 9, 122, 133, 45, 48, -48, 48 },
-    { '9', 9, 181, 5, 45, 54, -54, 54 },
+    { '0', 9, 178, 65, 50, 62, -55, 51 },
+    { '1', 9, 11, 66, 34, 60, -54, 50 },
+    { '2', 9, 3, 129, 53, 61, -52, 48 },
+    { '3', 9, 3, 193, 52, 62, -51, 47 },
+    { '4', 9, 62, 66, 49, 60, -54, 50 },
+    { '5', 9, 60, 130, 54, 61, -51, 47 },
+    { '6', 9, 119, 1, 52, 62, -58, 54 },
+    { '7', 9, 120, 66, 50, 60, -54, 50 },
+    { '8', 9, 119, 129, 52, 62, -52, 48 },
+    { '9', 9, 178, 1, 51, 62, -58, 54 },
 };
 
 static const Glyph GOLD_GLYPHS[] = {
@@ -325,6 +325,6 @@ static const Style STYLES[] = {
     { NET_GLYPHS, sizeof NET_GLYPHS / sizeof(Glyph), 0, 1 },
     { HUD_GLYPHS, sizeof HUD_GLYPHS / sizeof(Glyph), 3, 0 },
     { HUDSMALL_GLYPHS, sizeof HUDSMALL_GLYPHS / sizeof(Glyph), 3, 0 },
-    { HOLLOW_GLYPHS, sizeof HOLLOW_GLYPHS / sizeof(Glyph), 0, 3 },
+    { HOLLOW_GLYPHS, sizeof HOLLOW_GLYPHS / sizeof(Glyph), 3, 0 },
     { GOLD_GLYPHS, sizeof GOLD_GLYPHS / sizeof(Glyph), 2, 1 },
 };
