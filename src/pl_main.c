@@ -41,6 +41,7 @@ extern void surv_member_fell( PLAYER_WORK *w ) ;
 static void tag_vital( PLAYER_WORK *w ) ;
 static void assist_move( void ) ;
 static void assist_sweep( void ) ;
+static void assist_poke( void ) ;
 static int assist_call( PLAYER_WORK *p, int j ) ;
 static void assist_draw( int side ) ;
 static int assist_computer( PLAYER_WORK *w ) ;
@@ -64,6 +65,9 @@ void move_player_work( void )
 	player_work[1].jump_flag_old = player_work[1].jump_flag ;
 	player_work[1].reversal_flag = player_work[0].reversal_flag = 0 ;
 	if( Sys->slow_busy_flag == 0 ){
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+		assist_poke() ;
+#endif
 		pl_lever_set( &player_work[0] ) ;
 		pl_lever_set( &player_work[1] ) ;
 #if defined( HOST_PORT ) && defined( TARGET_DC )
@@ -876,8 +880,8 @@ static SW_WORK assist_sw[2] ;	/* the stick and buttons its script presses */
 #define AS_EDGE	( 192 + 16 )	/* how far from the screen's middle it starts: just outside */
 
 enum { AS_OFF, AS_ENTER, AS_ACT, AS_WAITING, AS_STAY, AS_HURT, AS_KO } ;
-enum { EN_G, EN_J, EN_JP, EN_D } ;	/* its entry: from the edge on foot, a jump in, a jump in with a jump attack, a dash in */
-enum { MO_NONE, MO_QCF, MO_QCB, MO_DP, MO_HCF, MO_HCB, MO_CHB, MO_CHD, MO_CH16, MO_RAPID, MO_BTN, MO_C360, MO_AIRD, MO_421, MO_412, MO_COMBO } ;
+enum { EN_G, EN_J, EN_JP, EN_D, EN_GT } ;	/* its entry: from the edge on foot, a jump in, a jump in with a jump attack, a dash in */
+enum { MO_NONE, MO_QCF, MO_QCB, MO_DP, MO_HCF, MO_HCB, MO_CHB, MO_CHD, MO_CH16, MO_RAPID, MO_BTN, MO_C360, MO_AIRD, MO_421, MO_412, MO_COMBO, MO_CH43, MO_22, MO_632146, MO_AIRT, MO_BARC } ;
 typedef struct { Uint8 entry, motion ; Uint16 btn ; } ASSIST_MOVE ;
 
 typedef struct {
@@ -886,7 +890,7 @@ typedef struct {
 	Sint8 type ;	/* I, II or III as 0, 1, 2 */
 	Sint8 chr ;	/* its character */
 	Uint8 entry, motion ;
-	Uint8 moved, normal, hit, hurt, landed, jumped, dead ;	/* what happened to it */
+	Uint8 moved, normal, eair, hit, hurt, landed, jumped, dead ;	/* what happened to it */
 	Uint8 charge, tries ;	/* the charge held, and the times its command was made again for a move that did not come */
 	Sint16 lastx ;	/* where it stood a frame ago, and the frames it has not moved on foot: against a wall it acts where it is */
 	Uint8 still ;	/* the frames it has held the stick for a charged move */
@@ -902,62 +906,63 @@ typedef struct {
 static ASSIST_ST assist_st[2] ;
 static Sint16 assist_gap[2] ;	/* the sweep's wait */
 
-/* each character's three assists, I to III: the entry (on foot from the edge, a jump in, a jump in attacking in the air, a dash in), the
-   command and the button. A move that is charged is made on a jump in, the stick held back or down as it comes down, which is
-   most of the charge. Moves that are not in the character's own commands are named in notes/cvs2-assist-backend.md */
+/* each character's three assists, I to III, in the order of notes/cvs2-tag-assist-set.md: the entry (on foot from the edge, a jump in, a
+   jump in with the move in the air, a dash in, on foot to within a throw's reach), the command and the button. A charged move is made on a
+   jump in, the stick held back or down as it comes down, which is most of the charge. The commands are the character's own checks (plXX.c) */
 #define AG( m, b )	{ EN_G, m, b }
 #define AJ( m, b )	{ EN_J, m, b }
 #define AP( m, b )	{ EN_JP, m, b }
 #define AD( m, b )	{ EN_D, m, b }
+#define AT( m, b )	{ EN_GT, m, b }
 #define K3P	( KEY_LP | KEY_MP | KEY_HP )
 static const ASSIST_MOVE assist_tbl[48][3] = {
 	[PL_RYU] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AJ( MO_QCB, KEY_MK ) },
 	[PL_KEN] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MK ) },
-	[PL_CHUN_LI] = { AJ( MO_CHD, KEY_MK ), AG( MO_HCF, KEY_MP ), AP( MO_BTN, KEY_HK ) },
-	[PL_GUILE] = { AJ( MO_CHD, KEY_MK ), AJ( MO_CHB, KEY_MP ), AD( MO_BTN, KEY_HK ) },
-	[PL_ZANGIEF] = { AG( MO_BTN, K3P ), AD( MO_DP, KEY_MP ), AP( MO_BTN, KEY_HP ) },
-	[PL_DHALSIM] = { AG( MO_HCB, KEY_MK ), AG( MO_QCF, KEY_MP ), AP( MO_AIRD, KEY_HK ) },
-	[PL_HONDA] = { AG( MO_RAPID, KEY_MP ), AJ( MO_CHB, KEY_MP ), AP( MO_BTN, KEY_HP ) },
-	[PL_BLANKA] = { AG( MO_RAPID, KEY_HP ), AJ( MO_CHB, KEY_MP ), AJ( MO_CHD, KEY_MK ) },
-	[PL_VEGA] = { AJ( MO_CHD, KEY_MP ), AJ( MO_CHB, KEY_MP ), AJ( MO_CHD, KEY_MK ) },
+	[PL_CHUN_LI] = { AG( MO_RAPID, KEY_LK ), AG( MO_HCF, KEY_MP ), AJ( MO_CHD, KEY_MK ) },
+	[PL_GUILE] = { AJ( MO_CHD, KEY_MK ), AJ( MO_CHB, KEY_MP ), AP( MO_AIRT, KEY_HP ) },
+	[PL_ZANGIEF] = { AG( MO_BTN, K3P ), AD( MO_DP, KEY_MP ), AT( MO_C360, KEY_HP ) },
+	[PL_DHALSIM] = { AG( MO_HCB, KEY_MK ), AG( MO_QCF, KEY_MP ), AG( MO_HCB, KEY_MP ) },
+	[PL_HONDA] = { AG( MO_RAPID, KEY_MP ), AJ( MO_CHB, KEY_MP ), AT( MO_C360, KEY_HP ) },
+	[PL_BLANKA] = { AJ( MO_CHD, KEY_MK ), AJ( MO_CHB, KEY_MP ), AG( MO_RAPID, KEY_LP ) },
+	[PL_VEGA] = { AJ( MO_CH16, KEY_MK ), AJ( MO_CHB, KEY_MP ), AJ( MO_BARC, KEY_MK ) },
 	[PL_SAGAT] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_DP, KEY_MK ) },
 	[PL_BISON] = { AG( MO_DP, KEY_MP ), AJ( MO_CHB, KEY_MK ), AJ( MO_CHB, KEY_MP ) },
 	[PL_SAKURA] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MK ) },
-	[PL_CAMMY] = { AG( MO_DP, KEY_MK ), AD( MO_QCF, KEY_MK ), AD( MO_HCB, KEY_MP ) },
+	[PL_CAMMY] = { AG( MO_DP, KEY_MK ), AD( MO_QCF, KEY_MK ), AP( MO_AIRT, KEY_HP ) },
 	[PL_AKUMA] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MK ) },
-	[PL_MORRIGAN] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AG( MO_COMBO, KEY_MP ) },
+	[PL_MORRIGAN] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AT( MO_HCB, KEY_MP ) },
 	[PL_EVIL_RYU] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MK ) },
-	[PL_KYO] = { AG( MO_DP, KEY_MP ), AD( MO_421, KEY_MK ), AP( MO_BTN, KEY_HK ) },
-	[PL_IORI] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MP ) },
+	[PL_KYO] = { AG( MO_DP, KEY_MP ), AD( MO_QCF, KEY_MP ), AG( MO_421, KEY_MK ) },
+	[PL_IORI] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AT( MO_632146, KEY_MP ) },
 	[PL_TERRY] = { AJ( MO_CHD, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MP ) },
 	[PL_RYO] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AJ( MO_CH16, KEY_MK ) },
-	[PL_MAI] = { AG( MO_QCB, KEY_MP ), AG( MO_QCF, KEY_MP ), AJ( MO_HCF, KEY_MK ) },
-	[PL_KIM] = { AJ( MO_CHD, KEY_MK ), AD( MO_QCB, KEY_MK ), AP( MO_QCF, KEY_MK ) },
-	[PL_GEESE] = { AG( MO_QCF, KEY_HP ), AG( MO_QCF, KEY_LP ), AG( MO_HCB, KEY_MK ) },
-	[PL_YAMAZAKI] = { AG( MO_QCB, KEY_MP ), AD( MO_QCB, KEY_MK ), AJ( MO_DP, KEY_MK ) },
-	[PL_RAIDEN] = { AJ( MO_CHB, KEY_MP ), AG( MO_HCB, KEY_MP ), AP( MO_BTN, KEY_HK ) },
-	[PL_RUGAL] = { AG( MO_DP, KEY_MK ), AG( MO_QCF, KEY_MP ), AG( MO_HCF, KEY_MK ) },
-	[PL_VICE] = { AG( MO_QCB, KEY_MK ), AD( MO_QCB, KEY_MP ), AP( MO_BTN, KEY_HK ) },
-	[PL_BENIMARU] = { AG( MO_QCF, KEY_MP ), AD( MO_QCF, KEY_MK ), AP( MO_QCF, KEY_MP ) },
-	[PL_YURI] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCF, KEY_MK ) },
-	[PL_KING] = { AG( MO_HCB, KEY_MK ), AG( MO_QCF, KEY_MK ), AJ( MO_421, KEY_MK ) },
-	[PL_NAKORURU] = { AG( MO_QCF, KEY_MP ), AD( MO_412, KEY_MP ), AP( MO_BTN, KEY_HK ) },
+	[PL_MAI] = { AG( MO_QCB, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_HCF, KEY_MK ) },
+	[PL_KIM] = { AJ( MO_CHD, KEY_MK ), AG( MO_22, KEY_MK ), AD( MO_QCB, KEY_MK ) },
+	[PL_GEESE] = { AG( MO_HCB, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_HCB, KEY_MK ) },
+	[PL_YAMAZAKI] = { AG( MO_QCB, KEY_MP ), AG( MO_QCB, KEY_MK ), AT( MO_632146, KEY_MP ) },
+	[PL_RAIDEN] = { AG( MO_HCB, KEY_MP ), AJ( MO_CHB, KEY_MP ), AP( MO_BTN, KEY_HK ) },
+	[PL_RUGAL] = { AG( MO_DP, KEY_MK ), AG( MO_QCF, KEY_MP ), AD( MO_HCB, KEY_MP ) },
+	[PL_VICE] = { AG( MO_QCB, KEY_MK ), AD( MO_QCB, KEY_MP ), AT( MO_HCF, KEY_MP ) },
+	[PL_BENIMARU] = { AG( MO_DP, KEY_MK ), AD( MO_QCF, KEY_MK ), AT( MO_632146, KEY_MP ) },
+	[PL_YURI] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_HCB, KEY_MK ) },
+	[PL_KING] = { AG( MO_DP, KEY_MK ), AG( MO_QCF, KEY_MK ), AG( MO_HCB, KEY_MK ) },
+	[PL_NAKORURU] = { AG( MO_HCB, KEY_MP ), AD( MO_QCF, KEY_MP ), AP( MO_BTN, KEY_HK ) },
 	[PL_OROCHI_IORI] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MP ) },
-	[PL_BALROG] = { AJ( MO_CHB, KEY_MK ), AJ( MO_CHB, KEY_MP ), AJ( MO_CHD, KEY_MP ) },
+	[PL_BALROG] = { AJ( MO_CHD, KEY_MP ), AJ( MO_CHB, KEY_MP ), AJ( MO_CH43, KEY_MP ) },
 	[PL_DAN] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MK ) },
 	[PL_JOE] = { AG( MO_DP, KEY_MK ), AG( MO_HCF, KEY_MP ), AJ( MO_CH16, KEY_MK ) },
-	[PL_EAGLE] = { AG( MO_DP, KEY_MP ), AD( MO_QCB, KEY_MP ), AP( MO_BTN, KEY_HK ) },
-	[PL_MAKI] = { AG( MO_QCF, KEY_MP ), AD( MO_QCF, KEY_MK ), AP( MO_BTN, KEY_HK ) },
+	[PL_EAGLE] = { AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MP ), AG( MO_DP, KEY_MP ) },
+	[PL_MAKI] = { AG( MO_QCF, KEY_MP ), AD( MO_QCF, KEY_MK ), AP( MO_HCF, KEY_MP ) },
 	[PL_KYOSUKE] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCF, KEY_MK ) },
-	[PL_ATHENA] = { AG( MO_DP, KEY_MP ), AG( MO_QCB, KEY_MP ), AP( MO_QCB, KEY_MK ) },
-	[PL_CHANG] = { AJ( MO_CHB, KEY_MP ), AG( MO_RAPID, KEY_MP ), AP( MO_BTN, KEY_HK ) },
-	[PL_TODOH] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_HCB, KEY_MP ) },
+	[PL_ATHENA] = { AG( MO_DP, KEY_MP ), AG( MO_QCB, KEY_MP ), AT( MO_HCF, KEY_MP ) },
+	[PL_CHANG] = { AG( MO_RAPID, KEY_MP ), AJ( MO_CHB, KEY_MP ), AT( MO_632146, KEY_MP ) },
+	[PL_TODOH] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AT( MO_HCB, KEY_MP ) },
 	[PL_ROCK] = { AJ( MO_CHD, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MP ) },
 	[PL_HIBIKI] = { AG( MO_DP, KEY_MK ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MP ) },
-	[PL_HAOHMARU] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCF, KEY_MK ) },
-	[PL_YUN] = { AG( MO_DP, KEY_MP ), AD( MO_QCF, KEY_MP ), AP( MO_BTN, KEY_HK ) },
+	[PL_HAOHMARU] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AG( MO_QCB, KEY_MP ) },
+	[PL_YUN] = { AG( MO_QCF, KEY_MK ), AD( MO_DP, KEY_MP ), AT( MO_HCB, KEY_MK ) },
 	[PL_SHIN_GOUKI] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MK ) },
-	[PL_GOD_RUGAL] = { AG( MO_DP, KEY_MK ), AG( MO_QCF, KEY_MP ), AG( MO_HCB, KEY_MP ) },
+	[PL_GOD_RUGAL] = { AG( MO_DP, KEY_MK ), AG( MO_QCF, KEY_MP ), AD( MO_HCB, KEY_MP ) },
 	[PL_ROLENTO] = { AG( MO_QCF, KEY_MP ), AG( MO_DP, KEY_MK ), AP( MO_QCB, KEY_MP ) },
 } ;
 
@@ -985,7 +990,7 @@ static void as_script( ASSIST_ST *s, int motion, Uint16 b )
 	int i ;
 
 	s->n = s->step = s->left = 0 ;
-	if( motion != MO_CHB && motion != MO_CHD && motion != MO_CH16 ) as_step( s, 3, 0 ) ;	/* the stick let go first: the walk's forward is no part of the command */
+	if( motion != MO_CHB && motion != MO_CHD && motion != MO_CH16 && motion != MO_CH43 && motion != MO_BARC ) as_step( s, 3, 0 ) ;	/* the stick let go first: the walk's forward is no part of the command */
 	switch( motion ){
 	case MO_QCF :
 		as_step( s, 3, KEY_DOWN ) ;
@@ -1053,17 +1058,42 @@ static void as_script( ASSIST_ST *s, int motion, Uint16 b )
 			as_step( s, 2, 0 ) ;
 		}
 		break ;
-	case MO_C360 :
-		as_step( s, 2, KEY_FORWARD ) ;
-		as_step( s, 2, KEY_DOWN | KEY_FORWARD ) ;
-		as_step( s, 2, KEY_DOWN ) ;
-		as_step( s, 2, KEY_DOWN | KEY_BACK ) ;
-		as_step( s, 2, KEY_BACK ) ;
-		as_step( s, 2, KEY_UP | KEY_BACK ) ;
-		as_step( s, 2, KEY_UP ) ;
-		as_step( s, 2, KEY_UP | KEY_FORWARD ) ;
-		as_step( s, 2, KEY_FORWARD ) ;
-		as_step( s, 3, b ) ;
+	case MO_C360 :	/* a full turn of the stick by the four ways, begun on up for a frame so that it does not jump */
+		as_step( s, 1, KEY_UP ) ;
+		as_step( s, 3, KEY_FORWARD ) ;
+		as_step( s, 3, KEY_DOWN ) ;
+		as_step( s, 3, KEY_BACK ) ;
+		as_step( s, 4, KEY_BACK | b ) ;
+		break ;
+	case MO_CH43 :	/* held back, then down-forward and the button */
+		if( s->charge < AS_CHARGE ) as_step( s, AS_CHARGE - s->charge, KEY_BACK ) ;
+		as_step( s, 3, KEY_DOWN | KEY_FORWARD | b ) ;
+		break ;
+	case MO_22 :	/* down, let go, down and the button */
+		as_step( s, 3, KEY_DOWN ) ;
+		as_step( s, 3, 0 ) ;
+		as_step( s, 3, KEY_DOWN | b ) ;
+		break ;
+	case MO_632146 :
+		as_step( s, 3, KEY_FORWARD ) ;
+		as_step( s, 3, KEY_DOWN | KEY_FORWARD ) ;
+		as_step( s, 3, KEY_DOWN ) ;
+		as_step( s, 3, KEY_DOWN | KEY_BACK ) ;
+		as_step( s, 3, KEY_BACK ) ;
+		as_step( s, 3, KEY_FORWARD | b ) ;
+		break ;
+	case MO_AIRT :	/* the throw in the air: forward and a heavy punch, tried every other frame while it is up */
+		for( i = 0 ; i < 20 ; i ++ ){
+			as_step( s, 1, KEY_FORWARD | b ) ;
+			as_step( s, 1, KEY_FORWARD ) ;
+		}
+		break ;
+	case MO_BARC :	/* Vega's Flying Barcelona Attack, then down-forward and a punch as it falls on the opponent */
+		as_step( s, 3, KEY_UP | b ) ;
+		for( i = 0 ; i < 60 ; i ++ ){
+			as_step( s, 1, KEY_DOWN | KEY_FORWARD | KEY_HP ) ;
+			as_step( s, 1, KEY_DOWN | KEY_FORWARD ) ;
+		}
 		break ;
 	case MO_AIRD :
 		as_step( s, 3, KEY_DOWN | b ) ;
@@ -1107,9 +1137,9 @@ static void assist_end( int side, int how, const char *why )
 	PLAYER_WORK *a = &assist_work[side], *p = &player_work[side] ;
 	int m = s->member, j, k, ko = how == 1 || how == 4 ;
 
-	host_log( "assist: side %d, member %d (character %d, type %d), entry %d: %s, move %s, hit %s, hurt %s, %s after %d frames, vitality %d from %d",
+	host_log( "assist: side %d, member %d (character %d, type %d), entry %d: %s, move %s, hit %s, hurt %s, %s after %d frames, vitality %d from %d, opponent up %d",
 		side, m, s->chr, s->type + 1, s->entry, s->motion ? "set" : "none", s->moved ? "done" : s->normal ? "a normal attack only" : "NOT DONE", s->hit ? "yes" : "no",
-		s->hurt ? "yes" : "no", why, s->age, a->damage_max ? a->damage_new * 1000 / a->damage_max : 0, s->hp0 ) ;
+		s->hurt ? "yes" : "no", why, s->age, a->damage_max ? a->damage_new * 1000 / a->damage_max : 0, s->hp0, s->eair ) ;
 	tag_keep_shots( a, m ) ;
 	if( ko ){
 		/* its place goes among those before the one fighting, as the fallen's: the point and those waiting still follow it, in their order */
@@ -1264,11 +1294,13 @@ static void assist_drive( int side )
 
 	s->age ++ ;
 	s->timer ++ ;
-	if( a->hit_flag || a->shl_hit_flag ) s->hit = 1 ;
+	if( a->hit_flag || a->shl_hit_flag || a->catch_flag > 0 ) s->hit = 1 ;	/* a throw that holds counts */
 	if( a->jump_flag ) s->jumped = 1 ;
 	else if( s->jumped ) s->landed = 1 ;
 	if( a->routine_2 == 7 || a->routine_2 == 8 ) s->moved = 1 ;
 	if( a->pl_atck_flag ) s->normal = 1 ;
+	if( a->catch_flag > 0 ) s->moved = 1 ;	/* a throw that holds is the move done */
+	if( a->vs_player->jump_flag ) s->eair = 1 ;
 	if( a->damage_new < 0 ){
 		if( s->phase != AS_KO ) as_phase( s, AS_KO ) ;
 		s->hurt = 1 ;
@@ -1295,14 +1327,17 @@ static void assist_drive( int side )
 				if( s->landed || s->timer > 90 ) as_phase( s, AS_WAITING ) ;
 				break ;
 			}
-			if( s->motion == MO_CHB || s->motion == MO_CHD || s->motion == MO_CH16 ){	/* the stick held while it comes down and stands, and the move */
-				keys = s->motion == MO_CHB ? KEY_BACK : s->motion == MO_CHD ? KEY_DOWN : KEY_DOWN | KEY_BACK ;
+			if( s->motion == MO_CHB || s->motion == MO_CHD || s->motion == MO_CH16 || s->motion == MO_CH43 || s->motion == MO_BARC ){	/* the stick held while it comes down and stands, and the move */
+				keys = s->motion == MO_CHB || s->motion == MO_CH43 ? KEY_BACK : s->motion == MO_CHD || s->motion == MO_BARC ? KEY_DOWN : KEY_DOWN | KEY_BACK ;
 				if( s->charge < 250 ) s->charge ++ ;
 				if( ( s->charge >= AS_CHARGE && !a->jump_flag ) || s->timer > 200 ) goto act ;
 				break ;
 			}
 			if( !s->landed && s->jumped && s->timer < 120 ) break ;
 			/* landed: on foot to its place */
+		case EN_GT :	/* on foot to within reach of the other side's point */
+			s->tx = ( int )a->vs_player->xyz.x.w.h - sgn * 44 ;
+			ahead = ( s->tx - ( int )a->xyz.x.w.h ) * sgn ;
 		default :
 			keys = KEY_FORWARD ;
 			s->still = ( int )a->xyz.x.w.h == s->lastx ? s->still + 1 : 0 ;
@@ -1573,6 +1608,19 @@ static int assist_call( PLAYER_WORK *p, int j )
 /* a test's (CVS2_ASSIST_SWEEP): mode 1 has the first side call each character's three assists one after another, the
    other side standing 100 in front of where the assist stops; mode 2 the one character and type that CVS2_ASSIST_CHAR and
    CVS2_ASSIST_TYPE say, again and again, the other side playing */
+/* a test's: against an air throw the other side jumps, every 70 frames of the assist's stay */
+static void assist_poke( void )
+{
+	ASSIST_ST *s = &assist_st[0] ;
+	PLAYER_WORK *o = &player_work[1] ;
+
+	if( host_assist_test( 0 ) != 1 || s->phase == AS_OFF ) return ;
+	if( s->motion != MO_AIRT && s->motion != MO_BARC && !( s->entry == EN_JP && s->motion == MO_HCF ) ) return ;
+	if( s->age % 70 < 4 ){
+		o->sw_buff->new |= KEY_UP ;
+	}
+}
+
 static void assist_sweep( void )
 {
 	static Sint16 n, begun, last = 48 * 3 ;
