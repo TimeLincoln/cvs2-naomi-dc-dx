@@ -189,6 +189,7 @@ extern int host_hitboxes;           /* 1: the boxes the game checks for hits dra
 extern void* host_tag_bank(int i);    /* 0x180000 bytes for fighter bank 2 + i */
 extern int host_tag;                /* tag = on: a waiting team member can be swapped in (pl_main.c) */
 extern int host_assist;             /* tag assists on (default 1): LK+MP and LP+MK call a waiting member to do a move (pl_main.c) */
+extern int host_assist_test(int what);  /* restart.c: CVS2_ASSIST_TEST's settings, for a test run only (0 when unset) */
 extern unsigned int host_seed_salt; /* restart.c: the game's own draws start from it; 0 in netplay */
 extern int host_netplay;            /* a netplay match (restart.c): no files of this player's are read */
 extern int host_cheats;             /* HOST_CHEAT_*: infinite vitality and gauge for each side, and time (s_play.c) */

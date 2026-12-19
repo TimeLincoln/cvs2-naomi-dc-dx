@@ -129,6 +129,9 @@ void CpSnd_pl_vo_Req( PLAYER_WORK *w, Uint8 no )
 #ifdef TARGET_DC
 	if( !CS_Option_Work.se_on ) return ;
 #endif
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	if( assist_is( w ) ) return ;	/* its character's sounds are not in the side's pack: a tag assist is silent */
+#endif
 	port = w->pl_id && player_work[0].pl_type == w->pl_type ? 3 : w->pl_id + 3 ;
 	pan = get_2d_pan( w ) / 24 ;
 	pan &= 15 ;

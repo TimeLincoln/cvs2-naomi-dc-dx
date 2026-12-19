@@ -27,6 +27,53 @@ void* host_tag_bank(int i) {
     return tag_ram[i & 3];
 }
 
+/* a test run's own settings for the assists (environment, for the test runs only; the game's own play reads none): CVS2_ASSIST_SWEEP=1
+   has P1 call each character's three assists one after another, with both sides' vitality kept full (what 0);
+   CVS2_ASSIST_TYPE=n forces every assist's type (1) and CVS2_ASSIST_CHAR=n its character (2), CVS2_ASSIST_HP=n the vitality
+   it comes with in thousandths (3), CVS2_ASSIST_RED=1 red health on */
+extern int host_red;
+int host_assist_test(int what) {
+    static int got, vals[5] = { 0, -1, -1, -1, -1 };
+    if (!got) {
+        const char* s;
+        got = 1;
+        if (getenv("CVS2_FRAMES") == NULL) {
+            return what == 0 ? 0 : -1;
+        }
+        if ((s = getenv("CVS2_ASSIST_SWEEP")) != NULL) {
+            vals[0] = atoi(s);
+        }
+        if ((s = getenv("CVS2_ASSIST_TYPE")) != NULL) {
+            vals[1] = atoi(s);
+        }
+        if ((s = getenv("CVS2_ASSIST_CHAR")) != NULL) {
+            vals[2] = atoi(s);
+        }
+        if ((s = getenv("CVS2_ASSIST_HP")) != NULL) {
+            vals[3] = atoi(s);      /* the member's vitality when called, in thousandths (3) */
+        }
+        if ((s = getenv("CVS2_ASSIST_POKE")) != NULL) {
+            vals[4] = atoi(s);      /* the other side acts against the assist: 1 strikes, 2 tags, 3 low vitality, 4 jumps (4) */
+        }
+        if (getenv("CVS2_ASSIST_OFF") != NULL) {
+            host_assist = 0;        /* the tag assists off, as the setup screen's row has them */
+        }
+        if (getenv("CVS2_ASSIST_RED") != NULL) {
+            host_red = atoi(getenv("CVS2_ASSIST_RED"));
+        }
+        if (vals[0] != 0) {
+            host_cheats = 3 | 16;   /* vitality of both, and the clock */
+            if (vals[4] == 3) {
+                host_cheats = 1 | 16;   /* the other side can go down */
+            }
+            if (vals[4] == 5) {
+                host_cheats = 2 | 16;   /* the first side can go down */
+            }
+        }
+    }
+    return vals[what];
+}
+
 int host_tag;       /* the match is a tag one, chosen in the mode menu (or a replay's) */
 int host_assist = 1;    /* tag assists on: LK+MP and LP+MK call a waiting member to do a move (pl_main.c); with 0 a tag match is as it was */
 int host_red;       /* red health on, from the setup screen's RED HEALTH row (or a replay's) */

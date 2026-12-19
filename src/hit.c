@@ -155,6 +155,9 @@ static void calc_die_set( PLAYER_WORK *at_w, PLAYER_WORK *dm_w ) ;
 static void pshl_vs_sub( PLAYER_WORK *w1, PLAYER_WORK *w2 ) ;
 static void pshl_damage( PLAYER_WORK *w ) ;
 static void pshl_pl_hit( PLAYER_WORK *w, PLAYER_WORK *em ) ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+static void assist_check( void ) ;
+#endif
 static void oshi_check( PLAYER_WORK *w1, PLAYER_WORK *w2 ) ;
 static void kabe_oshi_set( PLAYER_WORK *w1, PLAYER_WORK *w2, Sint16 len ) ;
 static void oshi_set( PLAYER_WORK *w1, PLAYER_WORK *w2, Sint16 len, Uint8 dir ) ;
@@ -196,6 +199,9 @@ void hit_ck0( void )
 		dist_init( &player_work[0] ) ;
 		dist_init( &player_work[1] ) ;
 		pshl_pl_check() ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+		assist_check() ;
+#endif
 	}
 	if( Sys->pl_na_timer ){
 		Sys->pl_na_timer -- ;
@@ -208,6 +214,43 @@ void hit_ck0( void )
 		}
 	}
 }
+
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+/*==============================================================*/
+/*	A tag assist is a fighter of its own against the other		*/
+/*	side's: while a pair's hits are read the two are each		*/
+/*	other's opponent (vs_player, which the hits are worked out	*/
+/*	by), then each has its own back							*/
+/*==============================================================*/
+static void assist_pair( PLAYER_WORK *a, PLAYER_WORK *b )
+{
+	PLAYER_WORK *va = a->vs_player, *vb = b->vs_player ;
+
+	if( a->be_flag != 1 || b->be_flag != 1 || !a->in_screen || !b->in_screen ) return ;
+	a->vs_player = b ;
+	b->vs_player = a ;
+	a->hit_adrs_buff = b->hit_adrs_buff = NULL ;
+	a->hit_pl_buff = b->hit_pl_buff = NULL ;
+	dist_init( a ) ;
+	dist_init( b ) ;
+	pl_ck_sub( a, b ) ;
+	pl_ck_sub( b, a ) ;
+	hit_checker( a, b ) ;
+	a->vs_player = va ;
+	b->vs_player = vb ;
+}
+
+static void assist_check( void )
+{
+	PLAYER_WORK *a0 = assist_out( 0 ), *a1 = assist_out( 1 ) ;
+
+	if( a0 ) assist_pair( a0, &player_work[1] ) ;
+	if( a1 ) assist_pair( a1, &player_work[0] ) ;
+	if( a0 && a1 ) assist_pair( a0, a1 ) ;
+	if( a0 ) a0->counter_flag = a0->shot_dm_flag = a0->no_dm_flag = 0 ;
+	if( a1 ) a1->counter_flag = a1->shot_dm_flag = a1->no_dm_flag = 0 ;
+}
+#endif
 
 /*==============================================================*/
 Sint8 na_check( void )
@@ -2563,7 +2606,7 @@ static void total_calc( PLAYER_WORK *dm_w, HIT_DATA *atck_ad )
 #endif
 		if( Sys->life_type[dm_w->pl_id] != 3 ) dm_w->damage_new = dm_w->damage_new - vital_buff0[dm_w->pl_id] ;
 #ifdef HOST_PORT
-		if( host_red && was > 0 && Sys->cs_mode_flag != HOME_TRAINING ){
+		if( host_red && was > 0 && Sys->cs_mode_flag != HOME_TRAINING && !assist_is( dm_w ) ){	/* (an assist's all comes back: pl_main.c) */
 			/* red health: a quarter of what the fighter lost can come back, so the ceiling falls by the other three; a guard's
 			   chip takes the ceiling down as far as the vitality, and leaves nothing to come back */
 			int lost = was - ( dm_w->damage_new > 0 ? dm_w->damage_new : 0 ), *cap = &host_red_cap[dm_w->pl_id] ;
@@ -3085,6 +3128,17 @@ void pshl_pl_check( void )
 					pl_ck_sub( w, em ) ;
 					if( w->atari_ok_bit ) pshl_pl_hit( w, em ) ;
 				}
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+				{	/* the other side's assist, if one is out, is hit by it as well */
+					PLAYER_WORK *ea = assist_out( w->master_id ? 0 : 1 ) ;
+
+					if( ea && ea->in_screen && ea->be_flag == 1 && w->be_flag == 1 && vs_no_hit_ck( ea ) == 1 && w->code_ptr->atck_no ){
+						w->atari_ok_bit = 0 ;
+						pl_ck_sub( w, ea ) ;
+						if( w->atari_ok_bit ) pshl_pl_hit( w, ea ) ;
+					}
+				}
+#endif
 			}
 		} while( ( w = w->work_next ) ) ;
 	}
