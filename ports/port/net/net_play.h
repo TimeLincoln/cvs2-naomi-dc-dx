@@ -39,6 +39,7 @@ void net_poll(void);                    /* while waiting between frames, as ofte
 double net_slow(void);                  /* how much longer a frame should take, to let the other side catch up */
 double net_pace(void);                  /* the same, either way (shorter when behind), for a front free to do both */
 double net_step(void);                  /* a fixed-rate front's, added up: a frame left out at +1, one more at -1 */
+int net_trailing(void);                 /* this side a frame or more behind the other's (net_step's < 0) */
 void net_keep_presses(const HOST_INPUT* in);    /* a held frame's coin and new button presses, for the next frame
                                                    the session takes */
 int net_wait_holds(void);               /* net_frame waited: 1 when that is a held frame, the front's schedule moved

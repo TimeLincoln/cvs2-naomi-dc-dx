@@ -2123,6 +2123,10 @@ double net_step(void) {
     return ahead >= from || ahead <= -from ? 0.01 * ahead : 0;
 }
 
+int net_trailing(void) {
+    return net_step() < 0;
+}
+
 void net_keep_presses(const HOST_INPUT* in) {
     coin_left |= in->coin;
     press_left |= test_turn ? 0 : in->player[0] & ~press_given & PRESS_BITS;

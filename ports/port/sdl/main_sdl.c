@@ -370,6 +370,15 @@ static int holds_only(void) {
 #endif
 }
 
+/* netplay: this side a frame or more behind the other */
+static int behind(void) {
+#ifdef CVS2_NETPLAY
+    return net_trailing();
+#else
+    return 0;
+#endif
+}
+
 /* after cvs2.cfg is read: its rate, and each frame's sound as long */
 static void pace_init(void) {
     frame_rate = getenv("CVS2_FRAMES") != NULL && getenv("CVS2_FPS") == NULL ? 0 : config_rate();
@@ -391,8 +400,11 @@ static int pace(void) {
         /* netplay keeps the timer's steps, a little longer or shorter to keep in step with the other side */
         step = freq / frame_rate * (1.0 + pace_slow);
         now = (double)SDL_GetPerformanceCounter();
-        if (next_at == 0 || now > next_at + step * (holds_only() ? 1 : 30)) {
-            next_at = now;  /* after a stall, don't catch up (up to half a second, unless it holds only) */
+        if (next_at == 0 || now > next_at + step * (holds_only() ? 1 : 30) || (now > next_at + step && !behind())) {
+            /* after a stall, don't catch up: past half a second, a frame when it holds only, or when this side isn't
+               behind the other. The side ahead waited on the other's input and can't make that time up: it would
+               leave every frame unshown till net_pace closed the gap, which at a session's start took seconds */
+            next_at = now;
         }
     } else {
         step = sync_step > 0 ? sync_step : freq / frame_rate;
