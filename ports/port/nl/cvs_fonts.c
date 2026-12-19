@@ -1,11 +1,13 @@
-#include <stdio.h>
 /*
  * cvs_fonts.c  Text in the game's own lettering (cvs_fonts.h). Each style's letters are cut out of the screens'
- * textures into one of its own: a letter's body is the light, dark or gold pixels in its rectangle, and with it
- * comes what lies within a few pixels round them (its outline and shadow). A style whose letters each have a tile
- * of their own (body 3) is cut as what is drawn in its rectangle, which then holds the whole letter with its outline
- * and shadow (its radius there is only the space left after it).
+ * textures into one of its own. What is read from a sheet is each texel's ink, how much of it the letter covers: its
+ * edges are smooth there. The letter takes the ink in and round its rectangle that is nearer its own strokes than
+ * another letter's. It is then drawn at the atlas's size, a capital about CAP texels, in the style's colour, with the
+ * style's outline or shadow drawn round it here: the ones printed on a sheet run into the letters beside them.
+ * Only HOLLOW, whose letters each have a tile of their own and glow, is copied as it is.
  */
+#include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -21,14 +23,29 @@ typedef struct {
 
 typedef struct {
     char c;
-    unsigned char sheet, x, y, w, h;    /* the body's rectangle */
+    unsigned char sheet, x, y, w, h;    /* its rectangle, the edges' faint texels in it */
     signed char dy;                     /* its top, from the line's baseline */
     unsigned char cap;                  /* a capital's height on that line */
 } Glyph;
 
+/* what of a texel is the letter's */
+enum {
+    INK_TILE,       /* the rectangle copied as it is */
+    INK_ALPHA,      /* its alpha, full where the letter is solid */
+    INK_LIGHT,      /* its white: the shadow is black */
+    INK_DARK,       /* its dark, on a white page, in a white outline, or on yellow (which is keyed out: the yellow left
+                       in an edge texel is how much of it the letter doesn't cover) */
+    INK_KEY         /* its light over the key it is printed on */
+};
+
 typedef struct {
     const Glyph* glyph;
-    int count, body, radius;
+    int count, ink, full;
+    int stroke;             /* ink this strong is a stroke, which tells one letter from the next */
+    uint16_t body, edge;    /* 0xRGB */
+    int round, right, down; /* hundredths of a capital's height: the edge's width all round (0 and no shadow: none),
+                               and how far it is drawn out to the right and down */
+    int gap;                /* hundredths too: the space after a letter */
 } Style;
 
 #include "cvs_fonts_table.h"
@@ -37,7 +54,11 @@ typedef struct {
 #define GLYPHS_MOST 128
 #define SHEET_SLOT 3099     /* the screen's texture being cut from */
 #define FIRST_SLOT 3100     /* a slot a style */
-#define BOX 80              /* a letter with its margin */
+#define MARGIN 4            /* looked at round a rectangle: enough of the letters beside it to tell them */
+#define BOX 80              /* a letter's rectangle with that */
+#define CAP 36              /* a small letter is drawn this high in the atlas; a larger one is kept as it is */
+#define CELL 112            /* a letter in the atlas */
+#define SHARP 1.3f          /* how steep an edge enlarged is made */
 
 typedef struct {            /* NLsprarg (nl_sprite.c) */
     int32_t sprno;
@@ -54,7 +75,9 @@ typedef struct {            /* NLsprarg (nl_sprite.c) */
 } Sprite;
 
 typedef struct {
-    short x, y, w, h;
+    short x, y, w, h;       /* in the atlas */
+    short left, top;        /* the atlas's texels before the rectangle */
+    float size;             /* the atlas's texels to one of the sheet's */
 } Place;
 
 int nlSprPut(void* arg);
@@ -81,108 +104,237 @@ static uint32_t texel(const RD_TEXTURE* t, int x, int y) {
     return (v & 0x8000u ? 0xff000000u : 0) | (v >> 10 & 31) << 19 | (v >> 5 & 31) << 11 | (v & 31) << 3;
 }
 
-static int is_body(int kind, uint32_t c) {
-    int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
-    if (kind == 3) {
-        return c >> 24 != 0;    /* a tile's letter: whatever is drawn there, outline and shadow with it */
-    }
-    if (kind >= 4) {
-        kind &= 3;              /* a word's letters: their bodies of this kind, the rest shared out by the nearest */
-    }
-    if (c >> 24 < 128) {
-        return 0;
-    }
-    return kind == 0 ? r > 160 && g > 160 && b > 160 : kind == 1 ? r < 90 && g < 90 && b < 90 : r > 90 && g > 70 && b < 110;
+static int clamped(int v) {
+    return v < 0 ? 0 : v > 255 ? 255 : v;
 }
 
-/* the letter's body in own (the rectangle's pixels, margin in), without the corners of the letters beside it */
-static void body_of(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_t own[BOX][BOX], int margin) {
+/* how much of the texel at (x, y) is the letter's, 0 to 255 */
+static int ink_of(const RD_TEXTURE* t, const Style* st, int x, int y) {
+    const uint32_t c = texel(t, x, y);
+    const int a = c >> 24, r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+    int key;
+    switch (st->ink) {
+    case INK_ALPHA:
+        return clamped(a * 255 / st->full);
+    case INK_LIGHT:
+        return (r < g ? r < b ? r : b : g < b ? g : b) * a / 255;
+    case INK_DARK:
+        /* a clear texel is an edge's faintest, yellow, or nothing */
+        return a == 0 && (b > 60 || r < 100) ? 0 : clamped((248 - r) * 255 / 240 * 255 / st->full);
+    case INK_KEY:
+        key = 108 - 5 * (y & 15);       /* a key is 16 texels, darker down */
+        return clamped((r - key) * 255 / (248 - key));
+    default:
+        return a;
+    }
+}
+
+/* the letter's ink (its rectangle and MARGIN round it): the strokes mostly in the rectangle are its own, and each
+   fainter texel goes to the strokes it runs down from, so that letters printed touching share none */
+static void cut(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_t ink[BOX][BOX]) {
+    static uint8_t mine[BOX][BOX];      /* 1 the letter's, 2 another's */
     static short stack[BOX * BOX][2], found[BOX * BOX][2];
-    static uint8_t seen[BOX][BOX];
-    int pass, largest = 0, x, y;
-    memset(own, 0, BOX * BOX);
-    for (pass = 0; pass < 2; pass++) {
-        memset(seen, 0, sizeof seen);
-        for (y = 0; y < g->h; y++) {
-            for (x = 0; x < g->w; x++) {
-                int n = 0, count = 0, edge = 0, i;
-                if (seen[y][x] || !is_body(st->body, texel(t, g->x + x, g->y + y))) {
-                    continue;
-                }
-                seen[y][x] = 1;
-                stack[n][0] = (short)x, stack[n][1] = (short)y, n++;
-                while (n > 0) {
-                    int px = stack[n - 1][0], py = stack[n - 1][1], dx, dy;
-                    n--;
-                    found[count][0] = (short)px, found[count][1] = (short)py, count++;
-                    edge |= px == 0 || px == g->w - 1;
-                    for (dy = -1; dy <= 1; dy++) {
-                        for (dx = -1; dx <= 1; dx++) {
-                            int qx = px + dx, qy = py + dy;
-                            if (qx >= 0 && qy >= 0 && qx < g->w && qy < g->h && !seen[qy][qx] &&
-                                is_body(st->body, texel(t, g->x + qx, g->y + qy))) {
-                                seen[qy][qx] = 1;
-                                stack[n][0] = (short)qx, stack[n][1] = (short)qy, n++;
-                            }
+    const int w = g->w + 2 * MARGIN, h = g->h + 2 * MARGIN;
+    int x, y, dx, dy, level, i;
+    memset(ink, 0, BOX * BOX);
+    memset(mine, 0, sizeof mine);
+    for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+            ink[y][x] = (uint8_t)ink_of(t, st, g->x + x - MARGIN, g->y + y - MARGIN);
+        }
+    }
+    for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+            int n = 0, count = 0, inside = 0;
+            if (mine[y][x] || ink[y][x] < st->stroke) {
+                continue;
+            }
+            mine[y][x] = 2;
+            stack[n][0] = (short)x, stack[n][1] = (short)y, n++;
+            while (n > 0) {
+                const int px = stack[n - 1][0], py = stack[n - 1][1];
+                n--;
+                found[count][0] = (short)px, found[count][1] = (short)py, count++;
+                inside += px >= MARGIN && py >= MARGIN && px < w - MARGIN && py < h - MARGIN;
+                for (dy = -1; dy <= 1; dy++) {
+                    for (dx = -1; dx <= 1; dx++) {
+                        const int qx = px + dx, qy = py + dy;
+                        if (qx >= 0 && qy >= 0 && qx < w && qy < h && !mine[qy][qx] && ink[qy][qx] >= st->stroke) {
+                            mine[qy][qx] = 2;
+                            stack[n][0] = (short)qx, stack[n][1] = (short)qy, n++;
                         }
                     }
                 }
-                if (pass == 0) {
-                    largest = count > largest ? count : largest;
-                } else if (!edge || count * 4 >= largest) {
-                    for (i = 0; i < count; i++) {
-                        own[found[i][1] + margin][found[i][0] + margin] = 1;
+            }
+            for (i = 0; i < count && inside * 2 > count; i++) {
+                mine[found[i][1]][found[i][0]] = 1;
+            }
+        }
+    }
+    for (level = st->stroke; level > 0; level -= 16) {
+        int more = 1;
+        while (more) {
+            more = 0;
+            for (y = 0; y < h; y++) {
+                for (x = 0; x < w; x++) {
+                    int best = 0, whose = 0;
+                    if (mine[y][x] || ink[y][x] < level) {
+                        continue;
+                    }
+                    for (dy = -1; dy <= 1; dy++) {
+                        for (dx = -1; dx <= 1; dx++) {
+                            const int qx = x + dx, qy = y + dy;
+                            if (qx >= 0 && qy >= 0 && qx < w && qy < h && mine[qy][qx] && ink[qy][qx] > best) {
+                                best = ink[qy][qx], whose = mine[qy][qx];
+                            }
+                        }
+                    }
+                    if (whose) {
+                        mine[y][x] = (uint8_t)whose;
+                        more = 1;
                     }
                 }
             }
         }
     }
-    if (st->body >= 4) {
-        /* what is drawn round and inside the body (the region is the rectangle and the margin round it) goes to the
-           letter whose body is nearest (a body of another letter in the region claims its own), so letters printed into
-           one word share no pixel */
-        static uint8_t label[BOX][BOX], depth[BOX][BOX];
-        static short queue[BOX * BOX][2];
-        const int rw = g->w + 2 * margin, rh = g->h + 2 * margin;
-        int head = 0, tail = 0;
-        if (rw > BOX || rh > BOX) {
-            return;
-        }
-        memset(label, 0, sizeof label);
-        memset(depth, 0, sizeof depth);
-        for (y = 0; y < rh; y++) {
-            for (x = 0; x < rw; x++) {
-                if (own[y][x]) {
-                    label[y][x] = 1;
-                } else if (is_body(st->body, texel(t, g->x + x - margin, g->y + y - margin))) {
-                    label[y][x] = 2;
-                } else {
-                    continue;
-                }
-                queue[tail][0] = (short)x, queue[tail][1] = (short)y, tail++;
+    for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+            /* its rectangle holds it but for a faint texel beyond */
+            if (mine[y][x] != 1 || x < MARGIN - 1 || y < MARGIN - 1 || x > w - MARGIN || y > h - MARGIN) {
+                ink[y][x] = 0;
             }
         }
-        while (head < tail) {
-            int px = queue[head][0], py = queue[head][1], dx, dy;
-            head++;
-            if ((st->body & 16) && depth[py][px] >= margin) {
-                continue;       /* a style whose sheet is a plain page: only the outline's width */
+    }
+}
+
+/* a smoothing cubic (a B-spline): the weights of the four texels round a place f past the second */
+static void weights(float f, float k[4]) {
+    const float e = 1.0f - f;
+    k[0] = e * e * e / 6.0f;
+    k[1] = (4.0f + f * f * (3.0f * f - 6.0f)) / 6.0f;
+    k[2] = (4.0f + e * e * (3.0f * e - 6.0f)) / 6.0f;
+    k[3] = f * f * f / 6.0f;
+}
+
+/* the ink at the atlas's size, 0 to 1: a letter kept as it is copied, a smaller one drawn larger without the steps of
+   its slants, its edge then brought back to about a texel's width */
+static void enlarge(uint8_t ink[BOX][BOX], const Place* p, float big[CELL][CELL]) {
+    int x, y, i, j;
+    for (y = 0; y < p->h; y++) {
+        const float fy = ((float)(y - p->top) + 0.5f) / p->size - 0.5f + MARGIN;
+        const int iy = (int)floorf(fy);
+        float ky[4];
+        weights(fy - (float)iy, ky);
+        for (x = 0; x < p->w; x++) {
+            const float fx = ((float)(x - p->left) + 0.5f) / p->size - 0.5f + MARGIN;
+            const int ix = (int)floorf(fx);
+            float kx[4], v = 0.0f;
+            if (p->size == 1.0f) {
+                big[y][x] = ix >= 0 && iy >= 0 && ix < BOX && iy < BOX ? (float)ink[iy][ix] / 255.0f : 0.0f;
+                continue;
             }
-            for (dy = -1; dy <= 1; dy++) {
-                for (dx = -1; dx <= 1; dx++) {
-                    int qx = px + dx, qy = py + dy;
-                    if (qx >= 0 && qy >= 0 && qx < rw && qy < rh && !label[qy][qx] &&
-                        texel(t, g->x + qx - margin, g->y + qy - margin) >> 24 != 0) {
-                        label[qy][qx] = label[py][px];
-                        depth[qy][qx] = (uint8_t)(depth[py][px] + 1);
-                        queue[tail][0] = (short)qx, queue[tail][1] = (short)qy, tail++;
+            weights(fx - (float)ix, kx);
+            for (j = 0; j < 4; j++) {
+                for (i = 0; i < 4; i++) {
+                    const int qx = ix + i - 1, qy = iy + j - 1;
+                    if (qx >= 0 && qy >= 0 && qx < BOX && qy < BOX) {
+                        v += kx[i] * ky[j] * (float)ink[qy][qx];
                     }
                 }
             }
+            v = (v / 255.0f - 0.5f) * SHARP * p->size + 0.5f;
+            big[y][x] = v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
         }
-        for (y = 0; y < rh; y++) {
-            for (x = 0; x < rw; x++) {
-                own[y][x] = label[y][x] == 1;
+    }
+}
+
+/* the style's edge, in the atlas's texels for a letter whose capitals are cap high there */
+static float edge_of(int hundredths, float cap) {
+    return (float)hundredths * cap / 100.0f;
+}
+
+/* the letter's shape spread by the edge's width all round, and drawn out to the right and down */
+static void spread(const Style* st, const Glyph* g, const Place* p, float big[CELL][CELL], float out[CELL][CELL]) {
+    static float swept[CELL][CELL];
+    const float cap = (float)g->cap * p->size, r = edge_of(st->round, cap);
+    const float right = edge_of(st->right, cap), down = edge_of(st->down, cap);
+    const int steps = (int)ceilf(right > down ? right : down), reach = (int)ceilf(r);
+    int x, y, i, dx, dy;
+    memset(swept, 0, sizeof swept);
+    memset(out, 0, sizeof swept);
+    for (i = 0; i <= steps; i++) {
+        const int sx = steps ? (int)(right * (float)i / (float)steps + 0.5f) : 0;
+        const int sy = steps ? (int)(down * (float)i / (float)steps + 0.5f) : 0;
+        for (y = sy; y < p->h; y++) {
+            for (x = sx; x < p->w; x++) {
+                swept[y][x] = big[y - sy][x - sx] > swept[y][x] ? big[y - sy][x - sx] : swept[y][x];
+            }
+        }
+    }
+    for (dy = -reach; dy <= reach; dy++) {
+        for (dx = -reach; dx <= reach; dx++) {
+            float k = r + 1.0f - sqrtf((float)(dx * dx + dy * dy));
+            if (k <= 0.0f) {
+                continue;
+            }
+            k = k > 1.0f ? 1.0f : k;
+            for (y = dy > 0 ? dy : 0; y < p->h && y - dy < p->h; y++) {
+                for (x = dx > 0 ? dx : 0; x < p->w && x - dx < p->w; x++) {
+                    const float v = k * swept[y - dy][x - dx];
+                    out[y][x] = v > out[y][x] ? v : out[y][x];
+                }
+            }
+        }
+    }
+}
+
+/* the letter's cell: its place in the atlas is given, its size and edge made here */
+static void measure(const Style* st, const Glyph* g, Place* p) {
+    float cap, r;
+    memset(p, 0, sizeof *p);
+    p->size = st->ink == INK_TILE || g->cap >= CAP ? 1.0f : (float)CAP / (float)g->cap;
+    if (st->ink == INK_TILE) {
+        p->w = g->w, p->h = g->h;
+    } else {
+        cap = (float)g->cap * p->size;
+        r = edge_of(st->round, cap);
+        p->left = p->top = (short)(ceilf(p->size) + ceilf(r) + 1.0f);
+        p->w = (short)(2.0f * p->left + ceilf((float)g->w * p->size + edge_of(st->right, cap)));
+        p->h = (short)(2.0f * p->top + ceilf((float)g->h * p->size + edge_of(st->down, cap)));
+    }
+    if (p->w > CELL || p->h > CELL || g->w + 2 * MARGIN > BOX || g->h + 2 * MARGIN > BOX) {
+        p->w = p->h = 0;
+    }
+}
+
+/* the letter into its cell. A clear texel has the colour beside it too, for the filter to blend with */
+static void draw(const RD_TEXTURE* t, const Style* st, const Glyph* g, const Place* p, uint16_t* out, int height) {
+    static uint8_t ink[BOX][BOX];
+    static float big[CELL][CELL], edge[CELL][CELL];
+    const int edged = st->round || st->right || st->down;
+    int x, y, i;
+    if (st->ink != INK_TILE) {
+        cut(t, st, g, ink);
+        enlarge(ink, p, big);
+        if (edged) {
+            spread(st, g, p, big, edge);
+        }
+    }
+    for (y = 0; y < p->h; y++) {
+        for (x = 0; x < p->w; x++) {
+            uint16_t* to = &out[(height - 1 - (p->y + y)) * ATLAS_W + p->x + x];
+            if (st->ink == INK_TILE) {
+                const uint32_t c = texel(t, g->x + x, g->y + y);
+                *to = (uint16_t)((c >> 28) << 12 | (c >> 20 & 15) << 8 | (c >> 12 & 15) << 4 | (c >> 4 & 15));
+            } else if (!edged) {
+                *to = (uint16_t)((int)(big[y][x] * 15.0f + 0.5f) << 12 | st->body);
+            } else {
+                const float in = big[y][x], a = edge[y][x] > in ? edge[y][x] : in;
+                int c = (int)(a * 15.0f + 0.5f) << 12;
+                for (i = 0; i < 12; i += 4) {
+                    c |= (int)((float)(st->body >> i & 15) * in + (float)(st->edge >> i & 15) * (1.0f - in) + 0.5f) << i;
+                }
+                *to = (uint16_t)c;
             }
         }
     }
@@ -190,19 +342,13 @@ static void body_of(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_
 
 static int build(int style, void (*read)(int, int, int)) {
     const Style* st = &STYLES[style];
-    const int r = st->body == 3 ? 0 : st->radius, count = st->count < GLYPHS_MOST ? st->count : GLYPHS_MOST;
-    static uint8_t own[BOX][BOX];
+    const int count = st->count < GLYPHS_MOST ? st->count : GLYPHS_MOST;
     int i, x = 0, y = 0, row = 0, height = 8, s;
     uint16_t* out;
     /* shelves */
     for (i = 0; i < count; i++) {
         Place* p = &atlas[style].place[i];
-        p->w = (short)(st->glyph[i].w + 2 * r);
-        p->h = (short)(st->glyph[i].h + 2 * r);
-        if (p->w > BOX || p->h > BOX) {
-            p->w = p->h = 0;
-            continue;
-        }
+        measure(st, &st->glyph[i], p);
         if (x + p->w > ATLAS_W) {
             x = 0, y += row, row = 0;
         }
@@ -230,50 +376,8 @@ static int build(int style, void (*read)(int, int, int)) {
             return 0;
         }
         for (; i < count; i++) {
-            const Glyph* g = &st->glyph[i];
-            const Place* p = &atlas[style].place[i];
-            int px, py;
-            if (g->sheet != s || p->w == 0) {
-                continue;
-            }
-            body_of(&sheet->tex, st, g, own, r);
-            for (py = 0; py < p->h; py++) {
-                for (px = 0; px < p->w; px++) {
-                    uint32_t c = texel(&sheet->tex, g->x + px - r, g->y + py - r);
-                    int dx, dy, near = own[py][px];
-                    if (near && (st->body & 8) && st->body >= 4) {
-                        /* a dithered sheet: each colour the weighted mean of its 3 by 3 round it (a checkerboard's
-                           drops out of it), its own coverage kept */
-                        static const int wt[3] = { 1, 2, 1 };
-                        int sr = 0, sg = 0, sb = 0, sw = 0;
-                        for (dy = -1; dy <= 1; dy++) {
-                            for (dx = -1; dx <= 1; dx++) {
-                                uint32_t q = texel(&sheet->tex, g->x + px - r + dx, g->y + py - r + dy);
-                                int w2 = wt[dx + 1] * wt[dy + 1];
-                                if (q >> 24) {
-                                    sr += (int)(q >> 16 & 255) * w2, sg += (int)(q >> 8 & 255) * w2, sb += (int)(q & 255) * w2;
-                                    sw += w2;
-                                }
-                            }
-                        }
-                        if (sw) {
-                            c = (c & 0xff000000u) | (uint32_t)(sr / sw) << 16 | (uint32_t)(sg / sw) << 8 | (uint32_t)(sb / sw);
-                        }
-                    }
-                    if (!near && is_body(st->body, c)) {
-                        continue;       /* another letter's */
-                    }
-                    for (dy = -r; dy <= r && !near && st->body < 4; dy++) {
-                        for (dx = -r; dx <= r && !near; dx++) {
-                            near = px + dx >= 0 && py + dy >= 0 && px + dx < p->w && py + dy < p->h &&
-                                   dx * dx + dy * dy <= r * r + 1 && own[py + dy][px + dx];
-                        }
-                    }
-                    if (near) {
-                        out[(height - 1 - (p->y + py)) * ATLAS_W + p->x + px] =
-                            (uint16_t)((c >> 28) << 12 | (c >> 20 & 15) << 8 | (c >> 12 & 15) << 4 | (c >> 4 & 15));
-                    }
-                }
+            if (st->glyph[i].sheet == s && atlas[style].place[i].w != 0) {
+                draw(&sheet->tex, st, &st->glyph[i], &atlas[style].place[i], out, height);
             }
         }
     }
@@ -346,22 +450,22 @@ static float line(int style, float x, float y, float z, const char* str, float h
             Sprite a;
             memset(&a, 0, sizeof a);
             a.sprno = slot;
-            a.x = x - ( st->body == 3 ? 0 : st->radius ) * k;
-            a.y = y + height + (g->dy - ( st->body == 3 ? 0 : st->radius )) * k;
+            a.x = x - (float)p->left / p->size * k;
+            a.y = y + height + ((float)g->dy - (float)p->top / p->size) * k;
             a.z = z;
             a.u0 = (float)p->x / ATLAS_W;
             a.v0 = (float)p->y / atlas[style].height;
             a.u1 = (float)(p->x + p->w) / ATLAS_W;
             a.v1 = (float)(p->y + p->h) / atlas[style].height;
-            a.zm_x = (float)p->w / ATLAS_W * k;
-            a.zm_y = (float)p->h / atlas[style].height * k;
+            a.zm_x = (float)p->w / ATLAS_W * k / p->size;
+            a.zm_y = (float)p->h / atlas[style].height * k / p->size;
             a.trnsl = 1.0f;
             a.listType = -1;
             a.attr = 0x0005 | 0x1000 | 0x20000;    /* left and top, bilinear, coloured */
             a.base_color = (int32_t)argb;
             nlSprPut(&a);
         }
-        x += (g->w + st->radius + 0.5f) * k;
+        x += (float)g->w * k + (float)st->gap * height / 100.0f;
     }
     return x - at;
 }
