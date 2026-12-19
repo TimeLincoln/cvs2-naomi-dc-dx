@@ -1382,12 +1382,12 @@ static void damage_set( PLAYER_WORK *at_w, PLAYER_WORK *dm_w )
 	dm_w->keep_r_no1 = dm_w->routine_1 ;
 	dm_w->keep_r_no2 = dm_w->routine_2 ;
 	dm_w->keep_r_no3 = dm_w->routine_3 ;
-	blocking_buff = blocking_ok_ck( dm_w, atck_ad ) ;
+	blocking_buff = assist_is( dm_w ) ? 0 : blocking_ok_ck( dm_w, atck_ad ) ;	/* (an assist neither parries nor guards, as Marvel vs. Capcom 2's) */
 	if( blocking_buff != 0 ){
 		blocking_set( dm_w, at_w, blocking_buff ) ;
 		return ;
 	}
-	blocking_buff = jd_ok_ck( dm_w, atck_ad ) ;
+	blocking_buff = assist_is( dm_w ) ? 0 : jd_ok_ck( dm_w, atck_ad ) ;
 	if( blocking_buff != 0 ){
 		jd_set( dm_w, at_w, blocking_buff, atck_ad ) ;
 		return ;
@@ -1711,6 +1711,7 @@ static int grd_enable_ck( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, HIT_DATA *at_tbl
 	Sint8 guard_hit = dm_w->code_ptr->guard ;
 	Sint8 grd_kind = at_tbl->guard_ng ;
 
+	if( assist_is( dm_w ) ) return 0 ;
 	if( dm_w->grd_disable || dm_w->guard_break_flag ) return 0 ;
 	if( dm_w->oricom_flag ) return 0 ;
 #ifdef CVS2_REV2
@@ -2435,6 +2436,7 @@ void calc_main( PLAYER_WORK *at_w, PLAYER_WORK *dm_w )
 			}
 		}
 	}
+	if( assist_is( dm_w ) ) dm_buff += dm_calc_buff * 100 / 16 ;	/* Marvel vs. Capcom 2's: two 32nds more of the hit, however long the combo */
 	if( dm_w->counter_flag ) dm_buff = dm_buff * 120 / 100 ;
 	switch( w->gauge_type ){
 	case 0 :

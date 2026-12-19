@@ -302,6 +302,7 @@ int pl_guard_ck( PLAYER_WORK *w )
 	PLAYER_WORK *em = w->vs_player ;
 	PLAYER_WORK *ew ;
 
+	if( assist_is( w ) ) return 0 ;	/* it can't guard */
 	if( w->grd_disable || w->oricom_flag || Sys->guard_type[w->pl_id] == NO_GUARD ) return 0 ;
 	if( w->pl_enemy_flag ) return 0 ;
 	if( w->pl_sp_buff.new & KEY_BACK ){
@@ -326,6 +327,7 @@ int pl_guard_ck2( PLAYER_WORK *w )
 	PLAYER_WORK *em = w->vs_player ;
 	PLAYER_WORK *ew ;
 
+	if( assist_is( w ) ) return 0 ;	/* it can't guard */
 	if( w->grd_disable || w->oricom_flag || Sys->guard_type[w->pl_id] == NO_GUARD ) return 0 ;
 	if( w->pl_enemy_flag ) return 0 ;
 	if( w->pl_sp_buff.new & KEY_BACK ){

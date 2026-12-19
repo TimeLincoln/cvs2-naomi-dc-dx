@@ -953,6 +953,7 @@ extern int no2code( Sint8 *code, char *str ) ;
 extern int assists_on( void ) ;		/* s_play.c */
 #include "../ports/port/include/cvs_fonts.h"
 extern const Uint32 assist_col[3] ;	/* s_play.c: each type's */
+extern int assist_ready( int side, int m, int *flash ) ;	/* pl_main.c */
 extern Sint8 tag_assist[2][3] ;		/* dc/sel_side.c: each slot's assist type */
 
 /* a slanted quad of the thin bars between y0 and y1: its ends at xl and xr where the line y = yref cuts them, and leaning
@@ -1056,8 +1057,12 @@ static void mate_disp( int text )
 			memcpy( mes.str, sh, strlen( sh ) + 1 ) ;
 			FontPut( &mes, 100.0f ) ;
 			if( assists_on() ){	/* its assist type, low in the bar's outer end, over its lower edge */
+				/* grey while it can't be called, and OK over it once, half a second, as it can again */
+				int flash, ready = assist_ready( side, m, &flash ), ok = ready && flash < 30 ;
+
 				r = tag_assist[side][m] ;
-				host_assist_mark( 0, r, side ? ( int )xr - 12 - host_assist_mark_width( 0, r ) : ( int )xl + 10, ( int )y1 - 8, 0.95f, assist_col[r] ) ;	/* player 1's 2 further out: none of the bar shows past it */
+				v = ok ? 3 : r ;
+				host_assist_mark( 0, v, side ? ( int )xr - 12 - host_assist_mark_width( 0, v ) : ( int )xl + 10, ( int )y1 - 8, 0.95f, !ready ? 0xff787878 : ok ? 0xffffffff : assist_col[r] ) ;	/* player 1's 2 further out: none of the bar shows past it */
 			}
 		}
 	}

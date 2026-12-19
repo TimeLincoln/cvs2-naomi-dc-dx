@@ -46,6 +46,8 @@ static void assist_poke( void ) ;
 static int assist_call( PLAYER_WORK *p, int j ) ;
 static void assist_draw( int side ) ;
 static int assist_computer( PLAYER_WORK *w ) ;
+static int assist_bench( int side, int m ) ;
+static Uint8 assist_lit[2][3] ;	/* frames since each member could be called as an assist again, up to 255 */
 static Uint8 assist_drawn[2] ;	/* whether a computer side has drawn its checks for the match */
 static void assist_clear( int side ) ;
 static void assist_hawk_off( PLAYER_WORK *a ) ;
@@ -401,10 +403,12 @@ static void tag_frame( PLAYER_WORK *ew )
 	ew->spr_no = ew->code_ptr->pno ;
 }
 
+#define TAG_LEAVE	45	/* frames the way out takes */
+
 /* the leaving fighter, drawn on its way out: a back jump off the screen. Its own bank is still loaded */
 static void tag_exit_move( PLAYER_WORK *ew )
 {
-	if( ++ ew->routine_1 > 45 ){
+	if( ++ ew->routine_1 > TAG_LEAVE ){
 		Push_work( ew ) ;
 		return ;
 	}
@@ -416,12 +420,15 @@ static void tag_exit_move( PLAYER_WORK *ew )
 	}
 }
 
+static Uint8 tag_leaving[2] ;	/* frames left of a side's fighter on its way out: no assist is called meanwhile */
+
 static void tag_exit_set( PLAYER_WORK *w )
 {
 	PLAYER_WORK *ew ;
 	Sint32 *top ;
 
 	if( !( ew = Pull_work( NULL, 0, 0 ) ) ) return ;
+	tag_leaving[w->pl_id] = TAG_LEAVE ;
 	ew->be_flag = 1 ;
 	ew->in_screen = 1 ;
 	ew->jmp_addr = tag_exit_move ;
@@ -552,6 +559,9 @@ static void tag_vital( PLAYER_WORK *w )
 		tag_hp[side][0] = tag_hp[side][1] = tag_hp[side][2] = 0 ;
 		tag_red[side][0] = tag_red[side][1] = tag_red[side][2] = 0 ;
 		assist_drawn[side] = 0 ;	/* a computer draws its checks again */
+		tag_wait[side][0] = tag_wait[side][1] = tag_wait[side][2] = 0 ;
+		tag_leaving[side] = 0 ;
+		memset( assist_lit[side], 255, sizeof assist_lit[side] ) ;	/* all ready, and no news */
 		if( w->pl_enemy_flag && host_assist ) assist_draw( side ) ;
 	}
 	if( Sys->cs_mode_flag == HOME_TRAINING ) return ;	/* training fills everyone up */
@@ -877,7 +887,7 @@ static SW_WORK assist_sw[2] ;	/* the stick and buttons its script presses */
 
 #define AS_END	40	/* frames an assist stays after its move before it leaves, as Marvel vs. Capcom 2's */
 #define AS_MAX	128	/* the steps of a script: the longest is Vega's, a punch every other frame from the leap to the dive */
-#define AS_WAIT	300	/* frames a member that was hit as an assist is out of reach, as one tagged out */
+#define AS_WAIT	300	/* frames before the red health of a member that was hit as an assist starts to come back, as one tagged out's */
 #define AS_CHARGE	62	/* the frames a charged move wants the stick held */
 #define AS_EDGE	( 192 + 16 )	/* how far from the screen's middle it starts: just outside */
 
@@ -1520,15 +1530,34 @@ static void assist_drive( int side )
 	assist_sw[side].new = as_raw( a, keys ) ;
 }
 
+/* whether the side's member may come out as an assist, as far as the bench goes: as Marvel vs. Capcom 2, not while another is
+   out or still on its way off the screen. Being hit costs no more than the time it takes to get up and leave */
+static int assist_bench( int side, int m )
+{
+	return assist_st[side].phase == AS_OFF && !tag_leaving[side] && tag_hp[side][m] != 1 ;	/* (1: without vitality) */
+}
+
+/* the same, for its mark on the teammates' bar. flash: frames since it could be again, up to 255 */
+int assist_ready( int side, int m, int *flash )
+{
+	*flash = assist_lit[side][m] ;
+	return assist_bench( side, m ) ;
+}
+
 /* each side's assist, a frame: its keys read, its move made */
 static void assist_move( void )
 {
-	int side ;
+	int side, m ;
 
 	for( side = 0 ; side < 2 ; side ++ ){
 		PLAYER_WORK *a = &assist_work[side] ;
 		ASSIST_ST *s = &assist_st[side] ;
 
+		if( tag_leaving[side] ) tag_leaving[side] -- ;
+		for( m = 0 ; m < 3 ; m ++ ){
+			if( !assist_bench( side, m ) ) assist_lit[side][m] = 0 ;
+			else if( assist_lit[side][m] < 255 ) assist_lit[side][m] ++ ;
+		}
 		if( s->phase == AS_OFF ) continue ;
 		if( !host_assist || !host_tag || Sys->round_clr_flag || Sys->time_over_flag || ( Sys->game_demo_flag && s->phase != AS_KO ) ){
 			assist_give( side ) ;
@@ -1554,8 +1583,7 @@ static int assist_ok( PLAYER_WORK *p, int j )
 	if( !host_assist || !host_tag || Sys->battle_type == BATTLE_SINGLE || j >= p->team_cnt || j >= 3 ) return 0 ;
 	m = p->team_order[j] ;
 	if( m < 0 || m > 2 ) return 0 ;
-	if( assist_st[side].phase != AS_OFF ) return 0 ;	/* one out at a time */
-	if( tag_wait[side][m] > 0 || tag_hp[side][m] == 1 ) return 0 ;	/* in its red health's wait, or without vitality */
+	if( !assist_bench( side, m ) ) return 0 ;	/* one out at a time */
 	if( p->damage_new <= 0 || p->routine_0 != 1 || p->routine_1 != 0 || p->catch_flag || p->vs_player->catch_flag ) return 0 ;
 	if( p->jump_flag && p->sjump_flag ) return 0 ;	/* not in a super jump */
 	if( p->pl_special_req || p->vs_player->pl_special_req ) return 0 ;

@@ -640,11 +640,28 @@ typedef struct {
                                            (a dot further out each side), and the dots it leans right by its top */
 } Mark;
 static const Mark MARKS[2] = { { 9, 2, 2, 1, 2 }, { 13, 3, 2, 2, 3 } };
+/* the fourth cell, at the small size only: the word for a type that can be called again */
+#define MARK_OK 3
+#define OK_WIDE 14
+static const char OK_ART[9][OK_WIDE + 1] = {
+    ".####...##..##",
+    "######..##..##",
+    "##..##..##.##.",
+    "##..##..####..",
+    "##..##..###...",
+    "##..##..####..",
+    "##..##..##.##.",
+    "######..##..##",
+    ".####...##..##",
+};
 static uint16_t mark_pixels[MARK_TEX_H][MARK_TEX_W];
 static int marks_made;
 
 int host_assist_mark_width(int big, int type) {
     const Mark* m = &MARKS[big != 0];
+    if (type == MARK_OK) {
+        return OK_WIDE + m->lean;
+    }
     return 2 + (type + 1) * m->stem + type * m->gap + m->lean;
 }
 
@@ -652,6 +669,9 @@ static int mark_dot(const Mark* m, int type, int x, int y) {
     const int lean = y < 0 || y >= m->rows ? 0 : m->lean - y * (m->lean + 1) / m->rows;     /* in even steps */
     const int wide = (type + 1) * m->stem + type * m->gap;
     x -= lean;
+    if (type == MARK_OK) {
+        return y >= 0 && y < 9 && x >= 0 && x < OK_WIDE && OK_ART[y][x] == '#';
+    }
     if (y < 0 || y >= m->rows || x < 0 || x >= wide + 2) {
         return 0;
     }
@@ -664,7 +684,7 @@ static int mark_dot(const Mark* m, int type, int x, int y) {
 static void marks_make(void) {
     int big, type, x, y, dx, dy;
     for (big = 0; big < 2; big++) {
-        for (type = 0; type < 3; type++) {
+        for (type = 0; type < (big ? 3 : 4); type++) {
             for (y = 0; y < MARKS[big].rows + 2 * MARK_EDGE; y++) {
                 for (x = 0; x < host_assist_mark_width(big, type) + 2 * MARK_EDGE; x++) {
                     int edge = 0;
@@ -686,7 +706,7 @@ static void marks_make(void) {
 void host_assist_mark(int big, int type, int x, int y, float z, unsigned argb) {
     Sprite a;
     big = big != 0;
-    if (type < 0 || type > 2) {
+    if (type < 0 || type > (big ? 2 : MARK_OK)) {
         return;
     }
     if (!marks_made) {

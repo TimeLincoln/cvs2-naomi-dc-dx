@@ -36,7 +36,7 @@ float host_style_width(int style, const char* str, float height);
    loaded) */
 void host_ex_number(int n, float cx, float y, float z, float wide, float high);
 /* the fight's assist types, dot for dot: type 0 to 2 for I to III, big 0 the teammates' bars' (9 high) and 1 the groove
-   name's (13), its left and top at x and y within its black edge of two */
+   name's (13), its left and top at x and y within its black edge of two. Type 3, at the small size, is the word OK */
 void host_assist_mark(int big, int type, int x, int y, float z, unsigned argb);
 int host_assist_mark_width(int big, int type);
 
