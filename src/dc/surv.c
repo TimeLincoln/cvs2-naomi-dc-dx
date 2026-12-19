@@ -2054,8 +2054,8 @@ void host_setup_draw( int mode, int setup_row, int team_kind, int ex_on, int vs_
 		{ "First to win 10 rounds wins.", "" } } ;
 	static const char *const exit_help[2] = { "Back to the mode select.", "" } ;
 	static const char *const assist_help[2] = { "Call a teammate in to attack.", "LK+HP or LP+HK to call assist." } ;
-	static const char *const red_help[2] = { "", "" } ;	/* the red health row's: left for its words to be set */
-	static const char *const dmg_help[2] = { "", "" } ;	/* the damage row's: left for its words to be set */
+	static const char *const red_help[2] = { "Some damage you receive can be healed.", "During a match your fighter heals while tagged out." } ;
+	static const char *const dmg_help[2] = { "Set a damage multiplier for the match.", "1.5x recommended for tag matches." } ;
 	extern char **home_help[] ;	/* home_menu.c */
 	const char *const *help ;
 	int row, i, n ;
