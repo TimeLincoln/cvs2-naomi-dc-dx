@@ -317,14 +317,14 @@ static const Glyph GOLD_GLYPHS[] = {
 
 /* each style: its letters, what its body is (0 light, 1 dark, 2 gold) and how far round it is its own */
 static const Style STYLES[] = {
-    { SERIF_GLYPHS, sizeof SERIF_GLYPHS / sizeof(Glyph), 0, 2 },
+    { SERIF_GLYPHS, sizeof SERIF_GLYPHS / sizeof(Glyph), 4, 2 },
     { OPTION_GLYPHS, sizeof OPTION_GLYPHS / sizeof(Glyph), 3, 1 },
-    { TITLE_GLYPHS, sizeof TITLE_GLYPHS / sizeof(Glyph), 0, 3 },
+    { TITLE_GLYPHS, sizeof TITLE_GLYPHS / sizeof(Glyph), 4, 3 },
     { NAME_GLYPHS, sizeof NAME_GLYPHS / sizeof(Glyph), 1, 1 },
-    { MESSAGE_GLYPHS, sizeof MESSAGE_GLYPHS / sizeof(Glyph), 1, 1 },
+    { MESSAGE_GLYPHS, sizeof MESSAGE_GLYPHS / sizeof(Glyph), 5, 1 },
     { NET_GLYPHS, sizeof NET_GLYPHS / sizeof(Glyph), 0, 1 },
     { HUD_GLYPHS, sizeof HUD_GLYPHS / sizeof(Glyph), 3, 0 },
     { HUDSMALL_GLYPHS, sizeof HUDSMALL_GLYPHS / sizeof(Glyph), 3, 0 },
     { HOLLOW_GLYPHS, sizeof HOLLOW_GLYPHS / sizeof(Glyph), 3, 0 },
-    { GOLD_GLYPHS, sizeof GOLD_GLYPHS / sizeof(Glyph), 2, 1 },
+    { GOLD_GLYPHS, sizeof GOLD_GLYPHS / sizeof(Glyph), 6, 1 },
 };

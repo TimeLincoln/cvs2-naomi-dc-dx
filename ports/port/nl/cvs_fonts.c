@@ -86,6 +86,9 @@ static int is_body(int kind, uint32_t c) {
     if (kind == 3) {
         return c >> 24 != 0;    /* a tile's letter: whatever is drawn there, outline and shadow with it */
     }
+    if (kind >= 4) {
+        kind -= 4;              /* a word's letters: their bodies of this kind, the rest shared out by the nearest */
+    }
     if (c >> 24 < 128) {
         return 0;
     }
@@ -131,6 +134,50 @@ static void body_of(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_
                         own[found[i][1] + margin][found[i][0] + margin] = 1;
                     }
                 }
+            }
+        }
+    }
+    if (st->body >= 4) {
+        /* what is drawn round and inside the body (the region is the rectangle and the margin round it) goes to the
+           letter whose body is nearest (a body of another letter in the region claims its own), so letters printed into
+           one word share no pixel */
+        static uint8_t label[BOX][BOX];
+        static short queue[BOX * BOX][2];
+        const int rw = g->w + 2 * margin, rh = g->h + 2 * margin;
+        int head = 0, tail = 0;
+        if (rw > BOX || rh > BOX) {
+            return;
+        }
+        memset(label, 0, sizeof label);
+        for (y = 0; y < rh; y++) {
+            for (x = 0; x < rw; x++) {
+                if (own[y][x]) {
+                    label[y][x] = 1;
+                } else if (is_body(st->body, texel(t, g->x + x - margin, g->y + y - margin))) {
+                    label[y][x] = 2;
+                } else {
+                    continue;
+                }
+                queue[tail][0] = (short)x, queue[tail][1] = (short)y, tail++;
+            }
+        }
+        while (head < tail) {
+            int px = queue[head][0], py = queue[head][1], dx, dy;
+            head++;
+            for (dy = -1; dy <= 1; dy++) {
+                for (dx = -1; dx <= 1; dx++) {
+                    int qx = px + dx, qy = py + dy;
+                    if (qx >= 0 && qy >= 0 && qx < rw && qy < rh && !label[qy][qx] &&
+                        texel(t, g->x + qx - margin, g->y + qy - margin) >> 24 != 0) {
+                        label[qy][qx] = label[py][px];
+                        queue[tail][0] = (short)qx, queue[tail][1] = (short)qy, tail++;
+                    }
+                }
+            }
+        }
+        for (y = 0; y < rh; y++) {
+            for (x = 0; x < rw; x++) {
+                own[y][x] = label[y][x] == 1;
             }
         }
     }
@@ -192,7 +239,7 @@ static int build(int style, void (*read)(int, int, int)) {
                     if (!near && is_body(st->body, c)) {
                         continue;       /* another letter's */
                     }
-                    for (dy = -r; dy <= r && !near; dy++) {
+                    for (dy = -r; dy <= r && !near && st->body < 4; dy++) {
                         for (dx = -r; dx <= r && !near; dx++) {
                             near = px + dx >= 0 && py + dy >= 0 && px + dx < p->w && py + dy < p->h &&
                                    dx * dx + dy * dy <= r * r + 1 && own[py + dy][px + dx];
