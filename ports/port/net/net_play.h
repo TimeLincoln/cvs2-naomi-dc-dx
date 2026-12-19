@@ -46,6 +46,7 @@ void net_keep_presses(const HOST_INPUT* in);    /* a held frame's coin and new b
                                                    the session takes */
 int net_wait_holds(void);               /* net_frame waited: 1 when that is a held frame, the front's schedule moved
                                            on (ahead of a side that doesn't catch up); 0 when the schedule stays */
+int net_wait_free(void);                /* a wait isn't owed: this side is ahead, so it can't make the wait up */
 int net_over(void);                     /* the other side left, or the session can't go on */
 const char* net_over_text(void);        /* why, for the player */
 int net_ping(void);                     /* ms, -1 unknown */

@@ -2318,6 +2318,15 @@ int net_wait_holds(void) {
     return !peer_catches_up && net_step() > 0;
 }
 
+/* a wait isn't owed: this side is three quarters of a frame or more ahead of the other, so it can't make the wait up.
+   A side nearer even still catches up after a wait, which both sides may have shared (a late packet) */
+int net_wait_free(void) {
+    if (gs == NULL || role == STRESS || !started) {
+        return 0;
+    }
+    return gekko_frames_ahead(gs) >= 0.75f;
+}
+
 double net_slow(void) {
     double s = net_step();
     return s > 0 ? s : 0;
