@@ -346,8 +346,8 @@ static void vs_label( int style, Float x, Float y, Float height, const char *str
 static void surv_vs_ratio_disp( void )
 {
 	static const Uint32 fill[] = { 0xfffff809, 0xff20f809, 0xff09d2ff, 0xffb88cff } ;
-	/* the word's bottom edge's middle is 1.96 of its height from its left */
 	static const Float foot[] = { 0.2f, 0.35f, 0.32f, 0.35f } ;	/* where each slanted digit is centred, from its left, to a height of 1: its bottom edge's middle, the 4 its crossbar's */
+	static const Float top[] = { 0.36f, 0.54f, 0.52f, 0.61f } ;	/* and its top edge's middle: the middle of the word's T is put over it */
 	int side, i, at, ratio ;
 	char no[2] ;
 	Float x, y ;
@@ -365,10 +365,10 @@ static void surv_vs_ratio_disp( void )
 			y = 168.0f + at * VS_FACE_HALF ;
 			vs_triangle( x, y + VS_FACE_HALF, 56.0f, VS_FACE_Z, 0xff000000 ) ;
 			vs_triangle( x, y + VS_FACE_IN, 46.4f, VS_FACE_Z - 0.1f, surv_fallen( w, i ) ? 0xff606060 : fill[ratio] ) ;
-			vs_label( CVS_FONT_BLACK, x - 1.96f * 9.0f, y + VS_FACE_IN - 43.0f, 9.0f, "RATIO" ) ;
+			vs_label( CVS_FONT_BLACK, x + ( top[ratio] - foot[ratio] ) * 18.0f - host_style_width( CVS_FONT_BLACK, "RAT", 10.0f ) + host_style_width( CVS_FONT_BLACK, "T", 10.0f ) / 2.0f, y + VS_FACE_IN - 43.0f, 10.0f, "RATIO" ) ;
 			no[0] = '1' + ratio ;
 			no[1] = 0 ;
-			vs_label( CVS_FONT_BLACK, x - foot[ratio] * 20.0f, y + VS_FACE_IN - 31.0f, 20.0f, no ) ;
+			vs_label( CVS_FONT_BLACK, x - foot[ratio] * 18.0f, y + VS_FACE_IN - 30.0f, 18.0f, no ) ;
 		}
 	}
 }

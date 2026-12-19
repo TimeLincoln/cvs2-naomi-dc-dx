@@ -272,6 +272,38 @@ static const Glyph HOLLOW_GLYPHS[] = {
     { 'Y', 6, 112, 7, 30, 39, -39, 39 }, \
     { 'Z', 4, 10, 65, 11, 13, -12, 11 },
 
+/* the space between two capitals of the slanted face, in hundredths of their height, the first by row: as the screens
+   set them where they have the pair, else so that about as much shows between the two (notes: kern.py). 0 for Q */
+static const signed char SLANT_KERN[26][26] = {
+    /* A   B   C   D   E   F   G   H   I   J   K   L   M   N   O   P   Q   R   S   T   U   V   W   X   Y   Z */
+    {   8,  10,  15,   8,   9,   9,  15,   9,  10,   7,   8,   8,   8,   6,  14,   8,   0,  10,  12,   8,  18,  20,   9,   8,  15,   6 },   /* A */
+    {  -6,   0,   6,   2,   0,   0,   8,   0,   2,  -3,  -2,  -2,   2,   2,   6,  -2,   0,  -2,   4,  10,   9,  12,  12,  -4,  10,  -2 },   /* B */
+    {  -8,  -2,   2,   0,  -2,  -2,   4,   2,   0,  -4,  -3,  -3,   0,   0,   2,  -4,   0,  -3,   0,   8,   6,  10,  10,  -5,  10,  -3 },   /* C */
+    {  -4,   3,  10,   4,   4,   2,  10,   2,   0,  -3,   2,   1,   4,   4,   9,   0,   0,   0,   6,  12,  12,  14,  14,  -3,  12,  -1 },   /* D */
+    {  -8,  -2,  -3,  -4,  -2,  -1,   2,  -2,   0,  -4,  -3,  -6,   0,  -5,   0,  -4,   0,  -7,   0,   8,   5,  10,  10,  -9,  10,  -3 },   /* E */
+    { -10,  -7,  -6,  -4,  -7,  -7,  -4,  -7,  -4, -10,  -8,  -8,  -4,  -4,  -6,  -9,   0,  -8,  -7,   8,   4,  10,  10, -10,  10,  -6 },   /* F */
+    {  -8,  -2,   3,   0,  -1,  -2,   4,  -2,   0,  -5,  -3,  -4,   0,   0,   2,  -4,   0,  -4,   0,   7,   6,  10,  10,  -6,   9,  -4 },   /* G */
+    {  -8,  -3,   1,  -2,  -4,  -4,   2,  -4,  -2,  -6,  -4,  -4,  -2,  -2,   1,  -5,   0,  -4,  -2,   8,   4,   9,   9,  -5,   8,  -4 },   /* H */
+    {  -8,  -2,   2,  -1,  -2,  -2,   3,  -2,  -1,  -4,  -3,  -4,  -1,  -4,  -3,  -4,   0,  -4,   0,   9,   6,   9,   9,  -4,   8,  -3 },   /* I */
+    { -10,  -4,   2,  -2,  -4,  -4,   2,  -4,  -2,  -6,  -5,  -6,  -2,  -2,   2,  -6,   0,  -5,  -2,   8,   6,  10,  10,  -7,   8,  -5 },   /* J */
+    { -10,  -4,  -4,  -2,  -4,  -4,  -2,  -4,  -9,  -6,  -4,  -5,  -2,  -2,  -4,  -6,   0,  -4,  -4,   3,   2,   6,   6,  -6,   6,  -4 },   /* K */
+    {   3,   8,  11,   8,   4,   6,  12,   6,   8,   4,   6,   6,   8,   8,   9,   5,   0,   6,   8,   6,  12,  10,  10,   4,   4,   2 },   /* L */
+    {  -8,  -2,   2,  -1,  -4,  -2,   4,  -2,   0,  -4,  -3,  -3,   0,   0,   2,  -4,   0,  -3,   0,   8,   6,   9,   9,  -4,   8,  -2 },   /* M */
+    {  -5,  -4,   0,  -3,  -5,  -4,   3,  -4,  -2,  -7, -11,  -6,  -2,  -2,   0,  -6,   0,  -6,  -2,   3,   4,   8,   8,  -7,   8,  -6 },   /* N */
+    {  -3,   2,   8,   2,   0,   2,   8,   1,   2,  -2,   0,   0,   2,   3,   6,  -1,   0,   1,   4,  12,  10,  13,  13,  -4,  12,  -2 },   /* O */
+    { -13,  -2,   5,   0,  -2,  -2,   6,  -2,   0,  -4,  -3,  -8,   0,   1,   5,  -4,   0,  -3,   0,  12,   9,  13,  13, -10,  12,  -5 },   /* P */
+    {   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0 },   /* Q */
+    {  -4,   2,   6,   2,   1,   1,   8,   1,   3,  -1,   0,   0,   3,   3,   3,   0,   0,   0,   4,  12,   9,  12,  12,  -2,  11,   0 },   /* R */
+    {  -3,  -1,   4,   0,  -5,  -2,   4,  -2,   0,  -4,  -3,  -4,   0,   0,   4,  -4,   0,  -3,   1,   5,   7,  10,  10,  -6,  10,  -4 },   /* S */
+    { -14,  -6,  -2,  -4,  -6,  -6,  -1,  -6,  -8,  -8,  -7,  -8,  -5,  -4,  -2,  -8,   0,  -8,  -4,  10,   4,  10,  10, -12,  10,  -6 },   /* T */
+    { -14,  -6,   0,  -4,  -6,  -6,   1,  -6,  -4,  -9,  -7,  -4,  -4,  -4,   0,  -8,   0,  -8,  -4,   8,   4,   8,   8, -10,   8,  -8 },   /* U */
+    { -14,  -9,  -5,  -7,  -9,  -9,  -4,  -9,  -7, -12, -10, -11,  -6,  -6,  -5, -12,   0, -10,  -8,   6,   1,   8,   8, -14,   8,  -9 },   /* V */
+    { -14,  -9,  -5,  -8, -10, -10,  -4, -10,  -9, -12, -10, -11,  -7,  -7,  -5, -12,   0, -11,  -8,   6,   1,   8,   7, -14,   7, -10 },   /* W */
+    { -10,  -2,  -2,  -2,  -3,  -3,   0,  -3,  -4,  -4,  -4,  -4,  -1,  -2,  -2,  -4,   0,  -4,  -2,   6,   3,   8,   8,  -4,   8,  -3 },   /* X */
+    { -14, -10,  -8,  -8, -10, -10,  -6, -10,  -8, -12, -11, -12,  -8,  -8,  -8, -12,   0, -12, -10,   5,   0,   7,   7, -14,   7, -10 },   /* Y */
+    {  -7,  -1,   0,   0,  -2,  -1,   2,  -2,   0,  -4,  -2,  -2,   0,   0,   0,  -3,   0,  -2,   0,   6,   5,   9,   9,  -3,   9,  -2 },   /* Z */
+};
+
 static const Glyph SLANT_GLYPHS[] = {
 SLANT
 };
@@ -289,17 +321,17 @@ SLANT
 };
 
 /* each style: its letters, the colours of their body and edge, the edge's width, shadow to the right and down, and the
-   space between two letters (hundredths of a capital's height) */
+   space between two letters (hundredths of a capital's height); the slanted face's pairs, and what is added to them */
 static const Style STYLES[] = {
     { SERIF_GLYPHS, sizeof SERIF_GLYPHS / sizeof(Glyph), 0xfff, 0x000, 2, 12, 12, 6 },
     { OPTION_GLYPHS, sizeof OPTION_GLYPHS / sizeof(Glyph), 0xfff, 0, 0, 0, 0, 8 },
-    { SLANT_GLYPHS, sizeof SLANT_GLYPHS / sizeof(Glyph), 0xfff, 0x000, 2, 12, 10, 8 },
-    { SLANT_GLYPHS, sizeof SLANT_GLYPHS / sizeof(Glyph), 0x000, 0xfff, 9, 0, 0, 9 },
+    { SLANT_GLYPHS, sizeof SLANT_GLYPHS / sizeof(Glyph), 0xfff, 0x000, 2, 12, 10, 8, SLANT_KERN, 0 },
+    { SLANT_GLYPHS, sizeof SLANT_GLYPHS / sizeof(Glyph), 0x000, 0xfff, 9, 0, 0, 9, SLANT_KERN, 4 },
     { MESSAGE_GLYPHS, sizeof MESSAGE_GLYPHS / sizeof(Glyph), 0x000, 0xff0, 7, 0, 0, 9 },
     { NET_GLYPHS, sizeof NET_GLYPHS / sizeof(Glyph), 0xfff, 0x000, 8, 0, 4, 15 },
-    { SLANT_GLYPHS, sizeof SLANT_GLYPHS / sizeof(Glyph), 0x000, 0xfff, 5, 8, 12, 17 },
+    { SLANT_GLYPHS, sizeof SLANT_GLYPHS / sizeof(Glyph), 0x000, 0xfff, 5, 8, 12, 17, SLANT_KERN, 0 },
     { HUDSMALL_GLYPHS, sizeof HUDSMALL_GLYPHS / sizeof(Glyph), 0x000, 0xfff, 8, 0, 0, 17 },
     { HOLLOW_GLYPHS, sizeof HOLLOW_GLYPHS / sizeof(Glyph), 0, 0, 0, 0, 0, 1 },
-    { GOLD_GLYPHS, sizeof GOLD_GLYPHS / sizeof(Glyph), 0xfc0, 0, 0, 0, 0, 4 },
-    { SLANT_GLYPHS, sizeof SLANT_GLYPHS / sizeof(Glyph), 0x000, 0, 0, 0, 0, 9 },
+    { GOLD_GLYPHS, sizeof GOLD_GLYPHS / sizeof(Glyph), 0xfc0, 0, 0, 0, 0, 4, SLANT_KERN, 0 },
+    { SLANT_GLYPHS, sizeof SLANT_GLYPHS / sizeof(Glyph), 0x000, 0, 0, 0, 0, 9, SLANT_KERN, 0 },
 };

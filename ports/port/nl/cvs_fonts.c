@@ -49,6 +49,8 @@ typedef struct {
     int round, right, down; /* hundredths of a capital's height: the edge's width all round (0 and no shadow: none),
                                and how far it is drawn out to the right and down */
     int gap;                /* hundredths too: the space after a letter */
+    const signed char (*kern)[26];  /* the space between two capitals, or NULL: gap */
+    int spread;             /* and what this style adds to it */
 } Style;
 
 #include "cvs_fonts_table.h"
@@ -435,6 +437,14 @@ static int find(const Style* st, char c) {
     return second;
 }
 
+/* the space after letter c, next the letter that follows as the style has it (0 none) */
+static int space(const Style* st, char c, char next) {
+    if (st->kern != NULL && c >= 'A' && c <= 'Z' && next >= 'A' && next <= 'Z') {
+        return st->kern[c - 'A'][next - 'A'] + st->spread;
+    }
+    return st->gap;
+}
+
 static float line(int style, float x, float y, float z, const char* str, float height, unsigned argb, int draw) {
     const float at = x;
     float after = 0.0f;     /* the space after the last letter, which is not the text's */
@@ -477,7 +487,8 @@ static float line(int style, float x, float y, float z, const char* str, float h
             a.base_color = (int32_t)argb;
             nlSprPut(&a);
         }
-        after = (float)st->gap * height / 100.0f;
+        i = str[1] == ' ' || str[1] == 0 ? -1 : find(st, str[1]);
+        after = (float)space(st, g->c, i < 0 ? 0 : st->glyph[i].c) * height / 100.0f;
         x += (float)g->w * k + after;
     }
     return x - at - after;
