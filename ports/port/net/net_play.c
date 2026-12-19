@@ -2123,10 +2123,6 @@ double net_step(void) {
     return ahead >= from || ahead <= -from ? 0.01 * ahead : 0;
 }
 
-int net_trailing(void) {
-    return net_step() < 0;
-}
-
 void net_keep_presses(const HOST_INPUT* in) {
     coin_left |= in->coin;
     press_left |= test_turn ? 0 : in->player[0] & ~press_given & PRESS_BITS;
@@ -2134,6 +2130,15 @@ void net_keep_presses(const HOST_INPUT* in) {
 
 int net_wait_holds(void) {
     return !peer_catches_up && net_step() > 0;
+}
+
+/* a wait isn't owed: this side is three quarters of a frame or more ahead of the other, so it can't make the wait up.
+   A side nearer even still catches up after a wait, which both sides may have shared (a late packet) */
+int net_wait_free(void) {
+    if (gs == NULL || role == STRESS || !started) {
+        return 0;
+    }
+    return gekko_frames_ahead(gs) >= 0.75f;
 }
 
 double net_slow(void) {

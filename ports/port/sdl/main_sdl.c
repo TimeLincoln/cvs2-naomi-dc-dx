@@ -370,15 +370,6 @@ static int holds_only(void) {
 #endif
 }
 
-/* netplay: this side a frame or more behind the other */
-static int behind(void) {
-#ifdef CVS2_NETPLAY
-    return net_trailing();
-#else
-    return 0;
-#endif
-}
-
 /* after cvs2.cfg is read: its rate, and each frame's sound as long */
 static void pace_init(void) {
     frame_rate = getenv("CVS2_FRAMES") != NULL && getenv("CVS2_FPS") == NULL ? 0 : config_rate();
@@ -400,11 +391,8 @@ static int pace(void) {
         /* netplay keeps the timer's steps, a little longer or shorter to keep in step with the other side */
         step = freq / frame_rate * (1.0 + pace_slow);
         now = (double)SDL_GetPerformanceCounter();
-        if (next_at == 0 || now > next_at + step * (holds_only() ? 1 : 30) || (now > next_at + step && !behind())) {
-            /* after a stall, don't catch up: past half a second, a frame when it holds only, or when this side isn't
-               behind the other. The side ahead waited on the other's input and can't make that time up: it would
-               leave every frame unshown till net_pace closed the gap, which at a session's start took seconds */
-            next_at = now;
+        if (next_at == 0 || now > next_at + step * (holds_only() ? 1 : 30)) {
+            next_at = now;  /* after a stall, don't catch up (up to half a second, unless it holds only) */
         }
     } else {
         step = sync_step > 0 ? sync_step : freq / frame_rate;
@@ -996,6 +984,19 @@ static void draw_borders(const SDL_FRect* r) {
 
 #endif
 
+/* in netplay a late frame isn't shown, so that it doesn't wait for the vsync: the time a stall cost is made up,
+   and the side that fell behind catches up. Every fourth late frame in a row is shown all the same, so that a long
+   catch-up doesn't freeze the picture */
+static int shown_now(int late) {
+    static int unshown;
+    if (!late || !netting() || holds_only() || unshown >= 3) {
+        unshown = 0;
+        return 1;
+    }
+    unshown++;
+    return 0;
+}
+
 /* t, and over (a 640 by 480 layer, or NULL) on top of it in the same place */
 static void show_over(SDL_Texture* t, SDL_Texture* over) {
 #ifdef CVS2_SDL3
@@ -1025,9 +1026,7 @@ static void show_over(SDL_Texture* t, SDL_Texture* over) {
         window_shot[0] = 0;
     }
 #endif
-    /* in netplay a late frame isn't shown, so that it doesn't wait for the vsync: the time a stall cost is made
-       up, and the side that fell behind catches up */
-    if (!pace() || !netting() || holds_only()) {
+    if (shown_now(pace())) {
         SDL_RenderPresent(renderer);
     }
 #ifdef CVS2_SDL3
@@ -2237,6 +2236,7 @@ int main(int argc, char** argv) {
 #ifdef CVS2_NETPLAY
         if (net_on()) {
             int shown;
+            Uint64 waited;
             diag_at(DIAG_NETPLAY);
             if (net_fixed) {
                 double s = net_step();
@@ -2268,6 +2268,7 @@ int main(int argc, char** argv) {
             if (stall_every > 0 && ++net_frames % stall_every == 0) {
                 SDL_Delay((Uint32)stall_ms);
             }
+            waited = SDL_GetPerformanceCounter();
             {
                 Uint64 t0 = SDL_GetPerformanceCounter(), presenting = present_ticks;
                 shown = net_frame(&input, test_run);
@@ -2283,6 +2284,11 @@ int main(int argc, char** argv) {
                 } else {
                     net_poll();
                     SDL_Delay(1);
+                    /* but not when this side is ahead: it can't make the wait up, and would leave its frames
+                       unshown till net_pace closed the gap (at a session's start, seconds) */
+                    if (next_at != 0 && net_wait_free()) {
+                        next_at += (double)(SDL_GetPerformanceCounter() - waited);
+                    }
                 }
             }
             pace_slow = net_fixed ? 0 : net_pace();
