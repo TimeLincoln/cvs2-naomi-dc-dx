@@ -635,13 +635,7 @@ int buAnalyzeBackupFileImage(BUS_BACKUPFILEHEADER* hdr, const void* buf) {
         return BUD_ERR_BUPFILE_ILLEGAL;
     }
     at = 0x80 + icons * 512 + visual;
-    /* the CRC is over the image with its own place as 0 */
-    memcpy(head, p, sizeof head);
-    put16(head + 0x46, 0);
-    crc = crc16(crc16(0, head, sizeof head), p + sizeof head, at + (int)size - (int)sizeof head);
-    if (crc != get16(p + 0x46)) {
-        return BUD_ERR_BUPFILE_CRC;
-    }
+    /* the header is given with a bad CRC too: the replay list reads only a file's first two blocks, and uses it (src/vms.c) */
     memset(hdr, 0, sizeof *hdr);
     memcpy(hdr->vms_comment, p, 16);
     memcpy(hdr->btr_comment, p + 0x10, 32);
@@ -654,5 +648,12 @@ int buAnalyzeBackupFileImage(BUS_BACKUPFILEHEADER* hdr, const void* buf) {
     hdr->visual_data = visual > 0 ? (void*)(p + 0x80 + icons * 512) : NULL;
     hdr->save_data = (void*)(p + at);
     hdr->save_size = size;
+    /* the CRC is over the image with its own place as 0 */
+    memcpy(head, p, sizeof head);
+    put16(head + 0x46, 0);
+    crc = crc16(crc16(0, head, sizeof head), p + sizeof head, at + (int)size - (int)sizeof head);
+    if (crc != get16(p + 0x46)) {
+        return BUD_ERR_BUPFILE_CRC;
+    }
     return BUD_ERR_OK;
 }
