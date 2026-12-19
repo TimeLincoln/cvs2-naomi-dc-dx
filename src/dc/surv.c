@@ -68,6 +68,8 @@ Sint8 surv_orig[3] = { 0, 1, 2 } ;
 static Sint8 surv_gone_type[3], surv_gone_color[3], surv_gone_ratio[3] ;	/* each fallen member, by the slot it began in */
 extern Sint8 mix_gr[2][3] ;	/* sel_side.c: each slot's groove, when mixed */
 static Sint8 surv_gone_gr[3] ;
+extern Sint8 tag_assist[2][3] ;	/* sel_side.c: each slot's assist type */
+static Sint8 surv_gone_as[3] ;
 Sint16 surv_hp[3] ;
 Sint8 surv_team ;	/* survival's ratio endless: your team, ratios and all, against a new random team each match */
 Sint8 surv_table ;
@@ -340,7 +342,7 @@ void surv_team_compact( PLAYER_WORK *pl )
 	int i, k, s, cur, now ;
 	Sint8 type[3], color[3], ratio[3], orig[3] ;
 	Sint16 hp[3] ;
-	Sint8 gr[3] ;
+	Sint8 gr[3], as[3] ;
 
 	if( !surv_lost ) return ;
 	cur = pl->team_order[pl->team_no] ;
@@ -353,6 +355,7 @@ void surv_team_compact( PLAYER_WORK *pl )
 			surv_gone_color[surv_orig[s]] = pl->team_color[s] ;
 			surv_gone_ratio[surv_orig[s]] = pl->team_ratio[s] ;
 			surv_gone_gr[surv_orig[s]] = mix_gr[pl->pl_id][s] ;
+			surv_gone_as[surv_orig[s]] = tag_assist[pl->pl_id][s] ;
 			continue ;
 		}
 		if( s == cur ) now = k ;
@@ -360,6 +363,7 @@ void surv_team_compact( PLAYER_WORK *pl )
 		color[k] = pl->team_color[s] ;
 		ratio[k] = pl->team_ratio[s] ;
 		gr[k] = mix_gr[pl->pl_id][s] ;
+		as[k] = tag_assist[pl->pl_id][s] ;
 		hp[k] = surv_hp[s] ;
 		orig[k] = surv_orig[s] ;
 		k ++ ;
@@ -372,6 +376,7 @@ void surv_team_compact( PLAYER_WORK *pl )
 		pl->team_order[i] = i < k ? i : -1 ;
 		surv_hp[i] = i < k ? hp[i] : 1000 ;
 		if( i < k ) mix_gr[pl->pl_id][i] = gr[i] ;
+		if( i < k ) tag_assist[pl->pl_id][i] = as[i] ;
 		surv_orig[i] = i < k ? orig[i] : i ;
 	}
 	pl->team_cnt = k ;
@@ -389,6 +394,7 @@ void surv_team_view( PLAYER_WORK *pl )
 		pl->team_color[k] = surv_gone_color[o] ;
 		pl->team_ratio[k] = surv_gone_ratio[o] ;
 		mix_gr[pl->pl_id][k] = surv_gone_gr[o] ;
+		tag_assist[pl->pl_id][k] = surv_gone_as[o] ;
 		pl->team_order[k] = k ;
 		surv_orig[k] = o ;
 		surv_hp[k] = 0 ;
@@ -1641,6 +1647,7 @@ static void gd_revive( PLAYER_WORK *pl )
 		pl->team_color[k] = surv_gone_color[o] ;
 		pl->team_ratio[k] = surv_gone_ratio[o] ;
 		mix_gr[pl->pl_id][k] = surv_gone_gr[o] ;
+		tag_assist[pl->pl_id][k] = surv_gone_as[o] ;
 		pl->team_order[k] = k ;
 		surv_orig[k] = o ;
 		pl->team_cnt ++ ;

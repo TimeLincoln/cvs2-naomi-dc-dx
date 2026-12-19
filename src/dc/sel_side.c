@@ -57,6 +57,7 @@ Sint8 mix_on[2] ;
 static Sint8 mix_full[2] ;	/* the team was complete as its last member was picked: said before the cursor moves off that member, which may land it on END */
 Sint8 mix_cursor[2] ;		/* the list's cursor is on that entry */
 Sint8 mix_gr[2][3] ;
+Sint8 tag_assist[2][3] ;	/* a tag match's: each slot's assist type, 0 to 2 for I to III */
 static Sint8 mix_meter_type[2] ;	/* the gauge the meter kept was filled in, -1 none yet */
 static Uint8 mix_set[2] ;			/* the slots whose groove is chosen, a bit each */
 Sint8 mix_list[2] ;				/* the arcade's groove list's cursor is on MIXED GROOVE */

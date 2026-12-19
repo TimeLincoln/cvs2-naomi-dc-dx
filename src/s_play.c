@@ -315,6 +315,8 @@ static void stage_init( void )
 /*==============================================================*/
 #ifdef TARGET_DC
 #include "../ports/port/include/cvs_fonts.h"
+extern int host_tag ;
+extern Sint8 tag_assist[2][3] ;	/* sel_side.c: each slot's assist type */
 #define VS_FACE_HALF	93.4f	/* from a portrait's middle to the middle of its border, along the axes, and between two portraits' middles */
 #define VS_FACE_IN	89.5f	/* to the border's inner edge */
 #define VS_FACE_Z	29.9f	/* just in front of the portraits, behind the VS */
@@ -341,9 +343,47 @@ static void vs_label( int style, Float x, Float y, Float height, const char *str
 	host_style_text( style, x + CS_Adjust_X, y + CS_Adjust_Y, VS_FACE_Z - 0.2f, str, height, 0xffffffffu ) ;
 }
 
-/* a ratio run's versus screen: each member's ratio in the bottom corner of its portrait, coloured by ratio (1 yellow, 2 green,
+#define VS_TAG_HALF	19.0f	/* an assist diamond's, from its middle to its points */
+
+/* a member's assist type, I to III, in a black diamond on the portrait's lower edge on the side away from its number (right for
+   player 1, left for player 2), halfway from the ratio's triangle to the corner. (x, y) the portrait's middle */
+static void vs_assist( Float x, Float y, int side, int type )
+{
+	static const char *const no[] = { "I", "II", "III" } ;
+	NLVERTEX00 v[4] ;
+	int i ;
+
+	x += side ? -0.8f * VS_FACE_HALF : 0.8f * VS_FACE_HALF ;
+	y += 0.2f * VS_FACE_HALF ;
+	v[0].x = x - VS_TAG_HALF ; v[0].y = y ;
+	v[1].x = x ; v[1].y = y - VS_TAG_HALF ;
+	v[2].x = x ; v[2].y = y + VS_TAG_HALF ;
+	v[3].x = x + VS_TAG_HALF ; v[3].y = y ;
+	for( i = 0 ; i < 4 ; i ++ ){
+		v[i].x += CS_Adjust_X ;
+		v[i].y += CS_Adjust_Y ;
+		v[i].z = VS_FACE_Z - 0.1f ;
+		v[i].col = 0xff000000 ;
+	}
+	nlDispStripCoordMode( 0 ) ;
+	nlDispStrip( 4, v ) ;
+	vs_label( CVS_FONT_NAME, x - host_style_width( CVS_FONT_NAME, no[type], 13.0f ) / 2.0f, y - 6.5f, 13.0f, no[type] ) ;
+}
+
+/* what the versus screen marks on the portraits: a ratio run's ratios, 3 on 3 having none to show, and a tag match's assists */
+static int vs_ratios( void )
+{
+	return surv_team && !Sys->battle_type ;
+}
+
+static int vs_assists( void )
+{
+	return host_tag && Sys->battle_type != BATTLE_SINGLE ;
+}
+
+/* a tag match's: each member's assist type. A ratio run's: each member's ratio in the bottom corner of its portrait, coloured by ratio (1 yellow, 2 green,
    3 light blue, 4 purple), a fallen one's grey */
-static void surv_vs_ratio_disp( void )
+static void vs_marks_disp( void )
 {
 	static const Uint32 fill[] = { 0xfffff809, 0xff20f809, 0xff09d2ff, 0xffb88cff } ;
 	static const Float mid[] = { 0.23f, 0.39f, 0.35f, 0.44f } ;	/* where each slanted digit is centred, from its left, to a height of 1: its centre of mass (0.29, 0.45, 0.46, 0.44), then by eye the 1 and the 2 a dot right and the 3 two. The word's is 1.91, set 2 dots right: 1.71 */
@@ -356,12 +396,13 @@ static void surv_vs_ratio_disp( void )
 		PLAYER_WORK *w = &player_work[side] ;
 
 		for( i = 0 ; i < w->team_cnt && i < 3 ; i ++ ){
-			ratio = w->team_ratio[i] ;
-			if( ratio < 0 || ratio > 3 ) continue ;
 			at = w->team_cnt == 1 ? 1 : w->team_cnt == 2 ? i * 2 : i ;	/* its place of the three, as the faces' (vs_obj.c) */
 			x = at == 1 ? 117.6f : 211.0f ;
 			if( side ) x = 640.0f - x ;
 			y = 168.0f + at * VS_FACE_HALF ;
+			if( vs_assists() ) vs_assist( x, y, side, tag_assist[side][i] ) ;
+			ratio = w->team_ratio[i] ;
+			if( !vs_ratios() || ratio < 0 || ratio > 3 ) continue ;
 			vs_triangle( x, y + VS_FACE_HALF, 56.0f, VS_FACE_Z, 0xff000000 ) ;
 			vs_triangle( x, y + VS_FACE_IN, 46.4f, VS_FACE_Z - 0.1f, surv_fallen( w, i ) ? 0xff606060 : fill[ratio] ) ;
 			vs_label( CVS_FONT_BLACK, x - 1.71f * 10.0f, y + VS_FACE_IN - 43.0f, 10.0f, "RATIO" ) ;
@@ -429,9 +470,8 @@ static void start_demo( void )
 		Sys->r_no_4 ++ ;
 		Dm03_set() ;
 #ifdef TARGET_DC
-		if( surv_team && !Sys->battle_type ){
-			host_style_load( CVS_FONT_BLACK ) ;
-		}
+		if( vs_ratios() ) host_style_load( CVS_FONT_BLACK ) ;
+		if( vs_assists() ) host_style_load( CVS_FONT_NAME ) ;
 #endif
 		Sys->r_no_5 = 0 ;
 		Sys->r_no_6 = 0 ;
@@ -472,7 +512,7 @@ static void start_demo( void )
 		break ;
 	case 1 :
 #ifdef TARGET_DC
-		if( surv_team && !Sys->battle_type ) surv_vs_ratio_disp() ;	/* 3 on 3 has no ratios to show */
+		vs_marks_disp() ;
 		if( Sys->cs_mode_flag == HOME_NETWORK ){
 			switch( match_IO_read() ){
 			case 1 :
@@ -511,7 +551,7 @@ static void start_demo( void )
 		break ;
 	case 2 :
 #ifdef TARGET_DC
-		if( surv_team && !Sys->battle_type ) surv_vs_ratio_disp() ;	/* 3 on 3 has no ratios to show */
+		vs_marks_disp() ;
 		if( Sys->cs_mode_flag == HOME_NETWORK ){
 			switch( match_IO_read() ){
 			case 1 :
