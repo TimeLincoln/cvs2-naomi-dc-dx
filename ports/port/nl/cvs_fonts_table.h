@@ -255,6 +255,9 @@ static const Glyph HOLLOW_GLYPHS[] = {
     { 'G', 13, 8, 6, 32, 41, -40, 39 }, \
     { 'H', 10, 19, 57, 20, 20, -20, 20 }, \
     { 'I', 14, 88, 7, 17, 39, -39, 39 }, \
+    { 1, 14, 88, 7, 17 + 6, 39, -39, 39, 0, 1, 14, 5, 3 }, \
+    { 2, 14, 88, 7, 17 + 6 + 14, 39, -39, 39, 0, 2, 14, 5, 3 }, \
+    { 3, 14, 88, 7, 17 + 6 + 28, 39, -39, 39, 0, 3, 14, 5, 3 }, \
     { 'J', 14, 196, 7, 19, 39, -39, 39 }, \
     { 'K', 5, 149, 122, 54, 56, -56, 56 }, \
     { 'L', 6, 73, 67, 31, 39, -39, 39 }, \
@@ -393,5 +396,5 @@ static const Style STYLES[] = {
     { HUDSMALL_GLYPHS, sizeof HUDSMALL_GLYPHS / sizeof(Glyph), 0x000, 0xfff, 8, 0, 0, 17 },
     { HOLLOW_GLYPHS, sizeof HOLLOW_GLYPHS / sizeof(Glyph), 0, 0, 0, 0, 0, 1 },
     { GOLD_GLYPHS, sizeof GOLD_GLYPHS / sizeof(Glyph), 0xfc0, 0, 0, 0, 0, 4, SLANT_KERN, 0 },
-    { SLANT_GLYPHS, sizeof SLANT_GLYPHS / sizeof(Glyph), 0x000, 0, 0, 0, 0, 9, SLANT_KERN, 0 },
+    { SLANT_GLYPHS, sizeof SLANT_GLYPHS / sizeof(Glyph), 0xfff, 0, 0, 0, 0, 9, SLANT_KERN, 0 },
 };

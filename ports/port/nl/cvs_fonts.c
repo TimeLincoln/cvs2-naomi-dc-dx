@@ -30,6 +30,9 @@ typedef struct {
     unsigned char cap;                  /* a capital's height on that line */
     unsigned char more;                 /* percent its ink is read stronger by, and only in its rectangle: a thin stroke
                                            printed across two texels is faint in both */
+    unsigned char times, step, bar, out;    /* a numeral of I's (0: a letter): how many, the texels from one to the next, the
+                                           rows at the top and foot that are bars joining them, and how far those stick
+                                           out each side. x and y are its one I's, w all of it */
 } Glyph;
 
 /* what of a texel is the letter's */
@@ -134,13 +137,18 @@ static int ink_of(const RD_TEXTURE* t, const Sheet* sh, int x, int y) {
     }
 }
 
+/* the one I of a numeral's */
+static int one_wide(const Glyph* g) {
+    return g->times ? g->w - (g->times - 1) * g->step - 2 * g->out : g->w;
+}
+
 /* the letter's ink (its rectangle and MARGIN round it): the strokes mostly in the rectangle are its own, and each
    fainter texel goes to the strokes it runs down from, so that letters printed touching share none */
 static void cut(const RD_TEXTURE* t, const Glyph* g, uint8_t ink[BOX][BOX]) {
     const Sheet* sh = &SHEETS[g->sheet];
     static uint8_t mine[BOX][BOX];      /* 1 the letter's, 2 another's */
     static short stack[BOX * BOX][2], found[BOX * BOX][2];
-    const int w = g->w + 2 * MARGIN, h = g->h + 2 * MARGIN;
+    const int w = one_wide(g) + 2 * MARGIN, h = g->h + 2 * MARGIN;
     int x, y, dx, dy, level, i;
     memset(ink, 0, BOX * BOX);
     memset(mine, 0, sizeof mine);
@@ -211,6 +219,32 @@ static void cut(const RD_TEXTURE* t, const Glyph* g, uint8_t ink[BOX][BOX]) {
             if (mine[y][x] != 1 || x < MARGIN - 1 || y < MARGIN - 1 || x > w - MARGIN || y > h - MARGIN) {
                 ink[y][x] = 0;
             }
+        }
+    }
+}
+
+/* a numeral out of its one I: as many as it has, side by side, and the bars across their serifs */
+static void join(const Glyph* g, uint8_t ink[BOX][BOX]) {
+    const int w = one_wide(g) + 2 * MARGIN;
+    int x, y, i;
+    for (y = 0; y < g->h + 2 * MARGIN; y++) {
+        const int row = y - MARGIN, barred = (row >= 0 && row < g->bar) || (row >= g->h - g->bar && row < g->h);
+        uint8_t one[BOX];
+        int first = -1, last = -1;
+        memcpy(one, ink[y], sizeof one);
+        memset(ink[y], 0, sizeof one);
+        for (x = 0; x < w; x++) {
+            for (i = 0; i < g->times; i++) {
+                uint8_t* to = &ink[y][x + g->out + i * g->step];
+                *to = one[x] > *to ? one[x] : *to;
+            }
+            if (one[x] >= 192) {
+                first = first < 0 ? x : first;
+                last = x;
+            }
+        }
+        for (x = first; barred && first >= 0 && x <= last + (g->times - 1) * g->step + 2 * g->out; x++) {
+            ink[y][x] = 255;
         }
     }
 }
@@ -327,6 +361,9 @@ static void draw(const RD_TEXTURE* t, const Style* st, const Glyph* g, const Pla
     int x, y, i;
     if (SHEETS[g->sheet].ink != INK_TILE) {
         cut(t, g, ink);
+        if (g->times) {
+            join(g, ink);
+        }
         enlarge(ink, p, big);
         if (edged) {
             spread(st, g, p, big, edge);

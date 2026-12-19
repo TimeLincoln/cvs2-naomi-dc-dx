@@ -17,9 +17,14 @@ enum {
     CVS_FONT_HUDSMALL,  /* and its small ones */
     CVS_FONT_HOLLOW,    /* outlined digits */
     CVS_FONT_GOLD,      /* "Groove Point Ranking" */
-    CVS_FONT_BLACK,     /* TITLE's, NAME's and HUD's letters and digits, black alone */
+    CVS_FONT_PLAIN,     /* TITLE's, NAME's and HUD's letters and digits alone, white for the caller's colour */
     CVS_FONT_COUNT
 };
+
+/* the slanted styles' Roman I, II and III, each one character: the I's apart, joined by bars a little wider than them */
+#define CVS_ROMAN_1 "\001"
+#define CVS_ROMAN_2 "\002"
+#define CVS_ROMAN_3 "\003"
 
 void host_style_load(int style);    /* home_menu.c: host_style_build with the game's reader of a screen's texture */
 void host_style_build(int style, void (*read)(int scene, int texture, int slot));

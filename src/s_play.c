@@ -337,37 +337,40 @@ static void vs_triangle( Float x, Float y, Float h, Float z, Uint32 col )
 	nlDispStrip( 3, v ) ;
 }
 
-/* a lettering style's text from x */
-static void vs_label( int style, Float x, Float y, Float height, const char *str )
+/* text from x in the plain slanted lettering */
+static void vs_label( Float x, Float y, Float height, const char *str, Uint32 col )
 {
-	host_style_text( style, x + CS_Adjust_X, y + CS_Adjust_Y, VS_FACE_Z - 0.2f, str, height, 0xffffffffu ) ;
+	host_style_text( CVS_FONT_PLAIN, x + CS_Adjust_X, y + CS_Adjust_Y, VS_FACE_Z - 0.2f, str, height, col ) ;
 }
 
-#define VS_TAG_HALF	19.0f	/* an assist diamond's, from its middle to its points */
+#define VS_TAG_HALF	18.5f	/* an assist diamond's, from its middle to its points: as the number's across from it */
+#define VS_TAG_X	69.7f	/* and its middle from the portrait's, as that one's */
+#define VS_TAG_H	15.0f	/* its numeral's height */
 
-/* a member's assist type, I to III, in a black diamond on the portrait's lower edge on the side away from its number (right for
-   player 1, left for player 2), halfway from the ratio's triangle to the corner. (x, y) the portrait's middle */
+/* a member's assist type, I to III, in white in a black diamond in the portrait's side corner across from its number's (the right for
+   player 1, the left for player 2), level with it. (x, y) the portrait's middle */
 static void vs_assist( Float x, Float y, int side, int type )
 {
-	static const char *const no[] = { "I", "II", "III" } ;
+	static const char *const no[] = { CVS_ROMAN_1, CVS_ROMAN_2, CVS_ROMAN_3 } ;
 	NLVERTEX00 v[4] ;
+	Float half ;
 	int i ;
 
-	x += side ? -0.8f * VS_FACE_HALF : 0.8f * VS_FACE_HALF ;
-	y += 0.2f * VS_FACE_HALF ;
-	v[0].x = x - VS_TAG_HALF ; v[0].y = y ;
-	v[1].x = x ; v[1].y = y - VS_TAG_HALF ;
-	v[2].x = x ; v[2].y = y + VS_TAG_HALF ;
-	v[3].x = x + VS_TAG_HALF ; v[3].y = y ;
+	x += side ? -VS_TAG_X : VS_TAG_X ;
+	half = VS_TAG_HALF + 1.0f ;	/* a dot larger and that much further out: its outer sides run under the portrait's border, leaving no seam */
+	v[0].x = x - half ; v[0].y = y ;
+	v[1].x = x ; v[1].y = y - half ;
+	v[2].x = x ; v[2].y = y + half ;
+	v[3].x = x + half ; v[3].y = y ;
 	for( i = 0 ; i < 4 ; i ++ ){
-		v[i].x += CS_Adjust_X ;
+		v[i].x += CS_Adjust_X + ( side ? -1.0f : 1.0f ) ;
 		v[i].y += CS_Adjust_Y ;
 		v[i].z = VS_FACE_Z - 0.1f ;
 		v[i].col = 0xff000000 ;
 	}
 	nlDispStripCoordMode( 0 ) ;
 	nlDispStrip( 4, v ) ;
-	vs_label( CVS_FONT_NAME, x - host_style_width( CVS_FONT_NAME, no[type], 13.0f ) / 2.0f, y - 6.5f, 13.0f, no[type] ) ;
+	vs_label( x - host_style_width( CVS_FONT_PLAIN, no[type], VS_TAG_H ) / 2.0f, y - VS_TAG_H / 2.0f, VS_TAG_H, no[type], 0xffffffff ) ;
 }
 
 /* what the versus screen marks on the portraits: a ratio run's ratios, 3 on 3 having none to show, and a tag match's assists */
@@ -405,10 +408,10 @@ static void vs_marks_disp( void )
 			if( !vs_ratios() || ratio < 0 || ratio > 3 ) continue ;
 			vs_triangle( x, y + VS_FACE_HALF, 56.0f, VS_FACE_Z, 0xff000000 ) ;
 			vs_triangle( x, y + VS_FACE_IN, 46.4f, VS_FACE_Z - 0.1f, surv_fallen( w, i ) ? 0xff606060 : fill[ratio] ) ;
-			vs_label( CVS_FONT_BLACK, x - 1.71f * 10.0f, y + VS_FACE_IN - 43.0f, 10.0f, "RATIO" ) ;
+			vs_label( x - 1.71f * 10.0f, y + VS_FACE_IN - 43.0f, 10.0f, "RATIO", 0xff000000 ) ;
 			no[0] = '1' + ratio ;
 			no[1] = 0 ;
-			vs_label( CVS_FONT_BLACK, x - mid[ratio] * 18.0f, y + VS_FACE_IN - 30.0f, 18.0f, no ) ;
+			vs_label( x - mid[ratio] * 18.0f, y + VS_FACE_IN - 30.0f, 18.0f, no, 0xff000000 ) ;
 		}
 	}
 }
@@ -470,8 +473,7 @@ static void start_demo( void )
 		Sys->r_no_4 ++ ;
 		Dm03_set() ;
 #ifdef TARGET_DC
-		if( vs_ratios() ) host_style_load( CVS_FONT_BLACK ) ;
-		if( vs_assists() ) host_style_load( CVS_FONT_NAME ) ;
+		if( vs_ratios() || vs_assists() ) host_style_load( CVS_FONT_PLAIN ) ;
 #endif
 		Sys->r_no_5 = 0 ;
 		Sys->r_no_6 = 0 ;
