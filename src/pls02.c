@@ -1,6 +1,10 @@
 /* Chun-Li's effects: the thing she throws up in one of her entrances, which lands, waits for her
    and flies off across the screen when she kicks it. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 #include "pl02_def.h"
 
 static void pls02_move( PLAYER_WORK *ew ) ;

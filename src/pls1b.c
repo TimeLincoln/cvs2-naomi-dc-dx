@@ -1,7 +1,12 @@
 /* Benimaru's effects: works drawn from his pictures, each kind by its own routines, that follow his
    frames or fly from him; and against Kyo on stages 1 and 2, someone watching in the stage, with a
    shadow, who turns to follow the fight. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "chrmove.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 no, Uint8 kind, Uint8 pos ) ;
 static PLAYER_WORK *efct_set( PLAYER_WORK *w, Uint8 no, Uint8 kind, Uint8 pos ) ;

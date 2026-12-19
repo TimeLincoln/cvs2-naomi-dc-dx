@@ -2,7 +2,8 @@
    checks, whether a work is on the screen, the direction between two places and a move along one,
    the LZ unpacker and the board's settings copied into Sys; on the Dreamcast also the replays, the
    network game's colours and data, and the downloaded patches. */
-#include "player.h"
+#include "work.h"
+#include "o_sub1.h"
 #include "scr.h"
 #include "key.h"
 #ifndef TARGET_DC

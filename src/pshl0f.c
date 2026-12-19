@@ -1,6 +1,9 @@
 /* Evil Ryu's shots: the Hadouken (0), the Shakunetsu (1), the Shinkuu Hadouken (2 to 4),
    which hits more than once, and the level 3 one (5). */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl0f_00_move( PLAYER_WORK *ew ) ;

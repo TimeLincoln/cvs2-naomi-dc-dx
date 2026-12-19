@@ -1,6 +1,8 @@
 /* The effects of Chun-Li, E. Honda and Geese: a loose part, a work drawn from pictures their frames
    name just behind the fighter, following him each frame. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void efct_move( PLAYER_WORK *ew ) ;
 static void efct_int( PLAYER_WORK *ew ) ;

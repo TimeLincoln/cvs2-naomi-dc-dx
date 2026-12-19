@@ -3,7 +3,8 @@
    messages of the country's file, put on the screen line by line. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
+#include "o_sub1.h"
+#include "stg_ef.h"
 #include "scr.h"
 #include "font.h"
 

@@ -1,7 +1,6 @@
 /* The home game's character select: the faces of each side's members. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 
 void esel_work_mov11( PLAYER_WORK *w ) ;
 

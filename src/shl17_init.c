@@ -1,6 +1,8 @@
 /* Iori's effects: his loose parts, two works drawn twice his size from pictures his frames name,
    one behind him and one in front, following him each frame. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static PLAYER_WORK *free_set( PLAYER_WORK *w ) ;
 static PLAYER_WORK *efct_set( PLAYER_WORK *w ) ;

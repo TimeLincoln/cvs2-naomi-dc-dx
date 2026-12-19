@@ -1,6 +1,11 @@
 /* Rolento's effects: works drawn from his pictures, each kind by its own steps (0 to 7), the part
    of him his frames name, and four puffs round a fighter at its frame's places. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 #include "pl2f_def.h"
 
 /* where each of the four puffs stands, by the fighter's frame */

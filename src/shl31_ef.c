@@ -1,7 +1,8 @@
 /* Orochi Iori's effects: works drawn from his pictures at twice his size, each kind by its own
    routines, behind him or in front, that follow his moves' frames; a fire at a place by him, and
    his picture left at an effect's place, which nothing in the game sets. */
-#include "player.h"
+#include "pl_char.h"
+#include "effect.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 no, Uint8 kind ) ;
 static void efct_set( PLAYER_WORK *w, Uint8 no, Uint8 kind ) ;

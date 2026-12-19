@@ -1,7 +1,9 @@
 /* The effects of Ryu, Ken, Evil Ryu, Nakoruru, Joe, Kyosuke, Athena, Rock, Haohmaru and Yun: their
    loose parts (a headband's tails, hair), two works drawn from pictures their frames name, one behind
    the fighter and one in front, following him each frame. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static PLAYER_WORK *free_set( PLAYER_WORK *w ) ;
 static PLAYER_WORK *efct_set( PLAYER_WORK *w ) ;

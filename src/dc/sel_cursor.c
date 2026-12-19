@@ -3,7 +3,6 @@
    the colours flashed and faded on them. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 #ifdef HOST_PORT
 extern int host_tag ;	/* training with tag picks whole teams */
 #define TAG_TEAMS	host_tag

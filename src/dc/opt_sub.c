@@ -2,7 +2,6 @@
    text in a colour, and the works that blink or slide away and come back. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 #include "font.h"
 
 static char *yes_no_str[2] = { "YES", " NO" } ;

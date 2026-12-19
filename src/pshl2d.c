@@ -1,6 +1,10 @@
 /* Shin Gouki's shots, as Akuma's (pshl0d.c), but placed in floats and burst at twice
    his size, or 1.6 times for those from the air. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 #include "ef_char.h"
 
 static void pshl2d_00_move( PLAYER_WORK *ew ) ;

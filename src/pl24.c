@@ -1,6 +1,14 @@
 /* Maki (character 36): her win poses, entrances, normal attacks, special moves and super combos, each a run
    of steps by routine_3 from the tables the shared player code calls. */
 #include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "pl_com.h"
+#include "effect.h"
+#include "se_req.h"
+#include "hit.h"
+#include "pl_nml.h"
 
 static void pl24_win0( PLAYER_WORK *w ) ;
 static void pl24_win1( PLAYER_WORK *w ) ;

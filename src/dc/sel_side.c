@@ -2,7 +2,7 @@
    the stage and the handicap, and the cursor moves for them. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
+#include "o_sub1.h"
 
 extern Sint8 USER_PL_ID ;	/* in a network game, the side that is this console's */
 extern Sint32 cursor_point[2][2] ;	/* select.c: each side's cursor's place, x then y */

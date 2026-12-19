@@ -1,7 +1,10 @@
 /* Kyosuke's effects: works drawn from his pictures at his size and colour, each kind by its own
    steps: picture no following him (0) or left where it was set (1), and one on the floor under the
    opponent, shown with a sound once his hop's hit_flag is set (2). */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "effect.h"
+#include "se_req.h"
 
 static void pls25_move( PLAYER_WORK *ew ) ;
 static void type00_move( PLAYER_WORK *ew ) ;

@@ -1,6 +1,8 @@
 /* Each side's entry during a game: the messages of an empty side (insert coin, press start), joining
    in, the continue count, the name entry for the rankings and the game over. */
-#include "player.h"
+#include "work.h"
+#include "o_sub1.h"
+#include "cpu_level.h"
 #include "naomi.h"
 #include "key.h"
 

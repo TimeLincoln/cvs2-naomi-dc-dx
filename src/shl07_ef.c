@@ -1,6 +1,7 @@
 /* Blanka's effects: the sparks of his Ground Shave Rolling, the glow over him as it starts and
    the bursts its roll gives off, each at twice its size while its cg_type is set. */
-#include "player.h"
+#include "pl_char.h"
+#include "effect.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 type ) ;
 static void pls07_move( PLAYER_WORK *ew ) ;

@@ -4,7 +4,7 @@
 #include "system.h"
 #include "work.h"
 #include "scr.h"
-#include "player.h"
+#include "o_sub1.h"
 #include "select.h"
 #if defined( HOST_PORT ) && defined( TARGET_DC )
 #include "../ports/port/include/cvs_fonts.h"

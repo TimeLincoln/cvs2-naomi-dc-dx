@@ -1,6 +1,6 @@
 /* The files of the scenes, the fighters' data, the country's texts and the team members: each read
    to its place in memory, now or asked for. */
-#include "player.h"
+#include "work.h"
 #include "scr.h"
 
 extern void *memcpy( void *s1, const void *s2, unsigned long n ) ;

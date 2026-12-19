@@ -1,7 +1,11 @@
 /* Rugal's shots: the Reppuken (0), the Kaiser Wave (1), the Dark Barrier (2), which sends shots
    back, special move 5's (3), special move 6's from the air (4) and the Gigantic Pressure's
    blast (5). His unk_14 holds the one that is out. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 #include "ef_char.h"
 #include "pl19_def.h"
 

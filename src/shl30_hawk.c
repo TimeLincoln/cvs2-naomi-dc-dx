@@ -1,7 +1,12 @@
 /* Mamahaha, Nakoruru's hawk: a work that follows her about and does what her moves ask of it, by
    act: flies at the opponent, dives, carries her, perches on her arm and waits by her.  It keeps
    the strength of the move that sent it in its pl_color byte, which picks its speeds and times. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 #include "pl1e_def.h"
 
 static void pet1e_move( PLAYER_WORK *ew ) ;

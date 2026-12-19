@@ -4,7 +4,7 @@
 #include "nl.h"
 #include "work.h"
 #include "scr.h"
-#include "player.h"
+#include "effect.h"
 
 static void cam_shake_move( void ) ;
 

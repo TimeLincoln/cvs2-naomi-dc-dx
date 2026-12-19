@@ -2,7 +2,7 @@
    the fighters it picks, and its end, with the time and the score. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
+#include "o_sub1.h"
 
 /* a colour, without its alpha */
 typedef struct SURV_COL {

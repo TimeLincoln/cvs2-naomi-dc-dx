@@ -2,7 +2,9 @@
    and one in front, following her each frame (her own copy of shl00_init.c's); and two more, one
    on the floor under her, and one at her place through her move 7. */
 #define SHL36_EF_SET_NEW
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static PLAYER_WORK *free_set( PLAYER_WORK *w ) ;
 static PLAYER_WORK *efct_set( PLAYER_WORK *w ) ;

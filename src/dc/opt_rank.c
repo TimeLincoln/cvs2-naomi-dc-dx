@@ -2,7 +2,6 @@
    shown, or the rankings cleared; its works, run by his_mode_move. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 #include "key.h"
 #include "font.h"
 

@@ -1,7 +1,11 @@
 /* Akuma's shots: the Gou Hadouken (0), the Zankuu Hadouken from the air (1), the Shakunetsu
    (2 to 4), the Messatsu Gou Hadou (5 to 7) and the Tenma Gou Zankuu (8 to 10), the last three
    by strength; those from the air end on the floor. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 #include "ef_char.h"
 
 static void pshl0d_00_move( PLAYER_WORK *ew ) ;

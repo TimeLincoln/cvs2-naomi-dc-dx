@@ -2,7 +2,7 @@
    and the rest, each a work of list 5 set from a table and moved by the select's steps. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
+#include "o_sub1.h"
 #include "select.h"
 
 static void sel_item00( PLAYER_WORK *w ) ;

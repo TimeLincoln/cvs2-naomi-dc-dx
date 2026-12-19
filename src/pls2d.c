@@ -1,7 +1,10 @@
 /* Shin Gouki's effects: works drawn from his pictures, each kind by its own steps: pieces sliding
    off both ways and fading (0, 1 and 4), one growing in and out (2), ones at twice his size (3), one
    at the screen's middle above his floor (7), and ones that follow him (5 and 6). */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 type, Uint8 no ) ;
 static void free_set2( PLAYER_WORK *w, Uint8 type, Uint8 no ) ;

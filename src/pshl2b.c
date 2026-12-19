@@ -1,6 +1,10 @@
 /* Haohmaru's shot: the Senpuu Retsuzan's tornado, on along the floor for three seconds or
    till it leaves the screen, its hit by what it met. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 #include "ef_char.h"
 
 static void pshl2b_move( PLAYER_WORK *ew ) ;

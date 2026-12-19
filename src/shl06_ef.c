@@ -1,5 +1,6 @@
 /* E. Honda's effects: the picture shown with his stamp, as he comes in and in his taunt. */
-#include "player.h"
+#include "pl_char.h"
+#include "effect.h"
 
 static void pls06_move( PLAYER_WORK *ew ) ;
 static void type00_move( PLAYER_WORK *ew ) ;

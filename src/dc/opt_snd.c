@@ -2,7 +2,7 @@
    each song's name; its works, run by op_sound_move. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
+#include "effect.h"
 #include "key.h"
 #include "font.h"
 

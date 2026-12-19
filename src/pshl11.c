@@ -1,7 +1,10 @@
 /* Iori's shots: the Yami Barai (0), which runs along the floor leaving flames, and the Saika's
    flame (1), which at level 1 leaves a pillar of flame and at levels 2 and 3 a run of them,
    pillars which catch the opponent. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 #include "pl11_def.h"
 

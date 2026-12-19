@@ -1,6 +1,8 @@
 /* M. Bison's effects: a loose part, a work drawn from pictures his frames name just behind
    him, following him each frame, tinted purple. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void efct0a_move( PLAYER_WORK *ew ) ;
 static void efct0a_int( PLAYER_WORK *ew ) ;

@@ -2,7 +2,6 @@
    first of the order's pieces. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 #ifdef HOST_PORT
 #include "../../ports/port/include/cvs_fonts.h"
 extern Sint8 as_home[2] ;	/* sel_side.c */

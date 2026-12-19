@@ -1,6 +1,8 @@
 /* Orochi Iori's effects: his loose parts, two works drawn from pictures his frames name, one
    behind him and one in front, following him each frame, see-through from picture 9 on. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static PLAYER_WORK *free_set( PLAYER_WORK *w ) ;
 static PLAYER_WORK *efct_set( PLAYER_WORK *w ) ;

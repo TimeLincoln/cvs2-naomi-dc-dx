@@ -3,7 +3,9 @@
    ones that turn, bob and run through their models after. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
+#include "effect.h"
+#include "se_req.h"
+#include "stg_ef.h"
 #include "scr.h"
 
 /* a model's number, which the Dreamcast's set routines read as a short */

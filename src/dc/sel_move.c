@@ -2,7 +2,6 @@
    pieces of the select's screen. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 
 extern void esel_work_mov03( PLAYER_WORK *w ) ;
 extern void esel_work_mov04( PLAYER_WORK *w ) ;

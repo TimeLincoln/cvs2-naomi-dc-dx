@@ -2,7 +2,10 @@
    and one in front, following her each frame (her own copy of shl00_init.c's); and works drawn from
    her pictures at her size and colour, each kind by its own steps, among them one over the screen
    and one at a mark on the opponent. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static PLAYER_WORK *free_set( PLAYER_WORK *w ) ;
 static PLAYER_WORK *efct_set( PLAYER_WORK *w ) ;

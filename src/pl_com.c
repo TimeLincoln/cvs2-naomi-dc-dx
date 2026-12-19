@@ -1,6 +1,8 @@
 /* The commands read from the stick and the buttons: the dashes, the super jump, the buttons pressed
    together, the special moves' motions, charges, turns of the stick and mashing, and a button held. */
-#include "player.h"
+#include "work.h"
+#include "o_sub1.h"
+#include "pl_com.h"
 
 /* the mashing of a button: the presses counted and the frames allowed between them */
 typedef struct RENDA_WORK {

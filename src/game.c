@@ -1,5 +1,6 @@
 /* Task 2, the game: its set-up and its scenes, and the computer's teams. */
-#include "player.h"
+#include "work.h"
+#include "o_sub1.h"
 #include "scr.h"
 #include "key.h"
 

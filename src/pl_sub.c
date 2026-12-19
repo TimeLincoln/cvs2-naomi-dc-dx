@@ -2,7 +2,18 @@
    gauge's max), the wall jump, the guard, the walk, the round's end, a fighter set up for a round, and
    the commands read each frame: the custom combo, the max mode, the parry's and Just Defend's windows,
    the guard cancels, and the special moves and super combos set. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "pl_com.h"
+#include "effect.h"
+#include "se_req.h"
+#include "hit.h"
+#include "pl_main.h"
+#include "pl_nml.h"
+#include "pl_sub.h"
+#include "cpu_level.h"
 #include "pl05_def.h"
 #include "pl08_def.h"
 #ifdef HOST_PORT

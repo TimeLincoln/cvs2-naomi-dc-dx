@@ -1,6 +1,9 @@
 /* Kyo's shots: the Orochinagi's flame (0), which goes with him, and the flame he throws (1),
    which flies straight. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 
 /* this module's callers declared the animation's number signed (ef_char.h has it unsigned) */
 extern void shell_char_set( PLAYER_WORK *w, Sint32 *tbl, Sint32 no ) ;

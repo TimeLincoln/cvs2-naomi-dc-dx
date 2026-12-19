@@ -1,7 +1,9 @@
 /* Haohmaru's effects: works drawn from his pictures at his size, each kind by its own steps: one 64
    ahead of him while he is in a move's first part (0), and the next it sets off (1); and one at his
    place (2). */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "effect.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 type ) ;
 static void pls2b_move( PLAYER_WORK *ew ) ;

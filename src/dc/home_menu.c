@@ -5,7 +5,7 @@
 #include "../../ports/port/include/cvs_fonts.h"
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
+#include "o_sub1.h"
 #include "call.h"
 #include "shinobi.h"
 

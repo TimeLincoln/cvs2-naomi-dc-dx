@@ -2,7 +2,10 @@
    stage's frame (its turns, its timed shake, flashes and sounds). */
 #include "system.h"
 #include "work.h"
-#include "player.h"
+#include "o_sub1.h"
+#include "effect.h"
+#include "se_req.h"
+#include "stg_ef.h"
 #include "scr.h"
 
 /* a model a stage sets: its model, its place and turn in the stage's lists (0 for none, and

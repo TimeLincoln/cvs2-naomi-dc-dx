@@ -1,6 +1,8 @@
 /* Sakura's effects: a loose part, a work drawn from pictures her frames name just behind
    her, following her each frame, and the part her third win pose throws. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void efct0b_move( PLAYER_WORK *ew ) ;
 static void efct0b_int( PLAYER_WORK *ew ) ;

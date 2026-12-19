@@ -3,7 +3,7 @@
    match's damage rates, each a work of list 5. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
+#include "pl_sub.h"
 
 /* the score's own data */
 typedef struct {

@@ -1,5 +1,6 @@
 /* Ken's effects: the flame of his Shoryuken, set at his place and run on while he rises. */
-#include "player.h"
+#include "pl_char.h"
+#include "effect.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 type ) ;
 static void pls01_move( PLAYER_WORK *ew ) ;

@@ -2,7 +2,12 @@
    gust at his hand as he throws it (2), the Raging Storm's blast (3) and a blast no move
    throws (4). In his entrance (type0 1) the Reppuken shakes the screen at the opponent's
    place and tells him so (his timer1). */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
+#include "chrmove.h"
 #include "ef_char.h"
 #include "pl16_def.h"
 

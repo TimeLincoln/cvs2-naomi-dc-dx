@@ -3,7 +3,6 @@
    the auto save, and the card's works. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
 #include "key.h"
 
 extern char *strcpy( char *s1, const char *s2 ) ;

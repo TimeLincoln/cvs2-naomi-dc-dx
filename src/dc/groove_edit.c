@@ -3,7 +3,7 @@
    pages' works: titles, choices, marks and moves, each run by gr_edit_move. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
+#include "stg_ef.h"
 #include "call.h"
 #include "font.h"
 

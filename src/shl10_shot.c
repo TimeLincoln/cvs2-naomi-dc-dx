@@ -1,5 +1,6 @@
 /* M. Bison's Psycho Shot: a shot held on him while his move's frame lasts. */
-#include "player.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl0a_move( PLAYER_WORK *ew ) ;

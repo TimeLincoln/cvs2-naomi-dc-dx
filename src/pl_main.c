@@ -1,6 +1,18 @@
 /* The fighters' frame: who faces where, their stick and buttons read, the order they move in, a
    fighter's start, its move by routine, its guard, and the commands' works cleared. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "pl_com.h"
+#include "se_req.h"
+#include "hit.h"
+#include "pl_main.h"
+#include "pl_nml.h"
+#include "pl_sub.h"
+#include "cpu.h"
+#include "cpu_level.h"
+#include "chrmove.h"
 #include "pl2d_def.h"
 #include "pl1e_def.h"	/* Nakoruru's hawk, which an assist of hers brings */
 #ifdef HOST_PORT

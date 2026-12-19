@@ -1,5 +1,7 @@
 /* Evil Ryu's effect: the mark at the middle of the screen after one of his moves. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "effect.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 type ) ;
 static void pls0f_fr4_move( PLAYER_WORK *ew ) ;

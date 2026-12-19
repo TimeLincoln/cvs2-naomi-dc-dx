@@ -1,6 +1,6 @@
 /* The developers' switches: all cleared, and every check of one 0. Their menu is left out of the
    arcade's build. */
-#include "player.h"
+#include "work.h"
 
 #define DBG_FLAG_MAX	56
 

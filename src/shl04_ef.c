@@ -1,6 +1,7 @@
 /* Zangief's effects: the whirl on the floor under his Double Lariat, following him across until
    his spin ends. */
-#include "player.h"
+#include "pl_char.h"
+#include "effect.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 type ) ;
 static void pls04_move( PLAYER_WORK *ew ) ;

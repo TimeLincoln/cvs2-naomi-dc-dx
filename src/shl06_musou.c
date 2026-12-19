@@ -1,5 +1,6 @@
 /* E. Honda's Oni-Musou: a shot held on him while his move lasts, which takes any number of hits. */
-#include "player.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl06_move( PLAYER_WORK *ew ) ;

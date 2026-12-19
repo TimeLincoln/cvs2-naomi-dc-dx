@@ -3,7 +3,7 @@
 #ifndef NET_WK_H
 #define NET_WK_H
 
-#include "player.h"
+#include "pl_work.h"
 
 extern PLAYER_WORK *tk_eff_set( Sint8 kind, Sint16 no, void ( *func )( PLAYER_WORK *w ) ) ;
 

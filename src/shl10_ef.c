@@ -1,6 +1,8 @@
 /* M. Bison's effects: the glow on him through one of his moves, the cape he throws off as he
    comes in, and the two shadows his warp leaves. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void pls0a_move( PLAYER_WORK *ew ) ;
 static void type00_move( PLAYER_WORK *ew ) ;

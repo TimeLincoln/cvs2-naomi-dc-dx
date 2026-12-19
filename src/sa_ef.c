@@ -1,7 +1,9 @@
 /* The flash of a super combo or of the max mode: rings, rays and sparks that swell and fade by
    tables of points around the fighter, by its groove and its attack's strength, while the screen
    is held. */
-#include "player.h"
+#include "work.h"
+#include "pl_act.h"
+#include "se_req.h"
 #include "scr.h"
 
 static void ef_comn_set( PLAYER_WORK *w, Sint16 x, Sint16 y, int kind, int no ) ;

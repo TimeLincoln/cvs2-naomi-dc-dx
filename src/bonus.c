@@ -1,7 +1,9 @@
 /* The bonus messages by each side's gauge: a first attack, a reversal, a combo's hits and the rest,
    each with its points, three lines of them at once; the round's bonuses; and the points flying
    to the score. */
-#include "player.h"
+#include "work.h"
+#include "bonus.h"
+#include "pl_sub.h"
 
 /* a bonus work's own data, over the fighter's fields from 090 */
 typedef struct BONUS_WORK {

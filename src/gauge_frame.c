@@ -2,7 +2,6 @@
    Sys's vs_flag is set. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
 
 static void gauge_frame_main( PLAYER_WORK *ew ) ;
 

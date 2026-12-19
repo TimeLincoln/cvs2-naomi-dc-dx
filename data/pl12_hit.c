@@ -17,7 +17,7 @@
    pl12_box_set_tbl    other forms of its frame boxes, body boxes and attacks (pshl_tbl_set):
                           for each, a set of the three for each vitality
    pl12_unk_14, pl12_unk_20, pl12_unk_24  what the program is not seen to read */
-#include "player.h"
+#include "work.h"
 #include "char_tbl.h"
 
 extern const void *const pl12_data_head[], *const pl12_box_set_tbl[], *const pl12_box_set_00[],

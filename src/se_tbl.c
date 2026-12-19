@@ -2,7 +2,7 @@
    character's voices. A file of data alone, linked after sys_trans. */
 #include "system.h"
 #include "pl_work.h"
-#include "player.h"
+#include "se_req.h"
 
 /* the common pack's sounds */
 SE_DATA sys_se_tbl[160] = {

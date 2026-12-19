@@ -1,6 +1,10 @@
 /* Vice's effects: the flashes and dust of her grabs and slams, placed from her opponent, and the
    pictures her frames ask for (43 on), shown while she holds the one asked for. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 no ) ;
 static void pls1a_move( PLAYER_WORK *ew ) ;

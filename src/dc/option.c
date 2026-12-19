@@ -3,7 +3,7 @@
    of pages' pieces, each run by op_mode_move. */
 #include "dc.h"
 #include "scr.h"
-#include "player.h"
+#include "stg_ef.h"
 #include "font.h"
 
 extern int joy_ok_ck_each( Sint8 id ) ;	/* the side pressed its decide button */

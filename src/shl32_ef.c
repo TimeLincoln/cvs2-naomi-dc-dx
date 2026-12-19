@@ -2,7 +2,11 @@
    the first step they share: two thrown up in his win pose that fall to the floor (0, 1), two at
    the screen's x that wait for him (2, 3), one rising from the floor (4), the Gigaton Blow's two
    at his place (5, 6), and one held before him (7). */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 
 /* an effect's own data, from base_mtx on */
 typedef struct SHL32_EF_WORK {

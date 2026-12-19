@@ -1,6 +1,8 @@
 /* The sparks of a guarded hit, and the sparks the fighters' moves set: a flash that grows and fades,
    and bursts drawn frame by frame. */
-#include "player.h"
+#include "work.h"
+#include "effect.h"
+#include "se_req.h"
 
 /* a frame of a burst: its time, the end of them (0x80) and its picture; the work keeps the frame
    it shows, over the fighter's fields from 090 */

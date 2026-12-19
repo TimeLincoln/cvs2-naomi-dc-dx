@@ -1,6 +1,8 @@
 /* The sparks of a hit: a flash, a burst and rings that swell and fade by tables of points, by the
    kind of the attack, and the pieces that fly off it; and the same sparks set by a fighter's moves. */
-#include "player.h"
+#include "work.h"
+#include "o_sub1.h"
+#include "effect.h"
 #include "scr.h"
 
 /* a spark's picture and size */

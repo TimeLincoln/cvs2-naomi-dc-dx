@@ -1,7 +1,7 @@
 /* Stage 10's models: it has only the one kind, still. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
+#include "stg_ef.h"
 
 static void st0a_00_move( PLAYER_WORK *ew ) ;
 

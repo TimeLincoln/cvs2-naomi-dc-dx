@@ -1,6 +1,9 @@
 /* Guile's shots: the Sonic Boom (also thrown in his entrance) and the Sonic Hurricane, which
    stays at his hands and hits more than once while his move lasts. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl03_00_move( PLAYER_WORK *ew ) ;

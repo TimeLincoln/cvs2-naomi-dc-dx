@@ -1,6 +1,8 @@
 /* The dust where a fighter lands, is slammed down or hits the screen's side, and the pad's shake
    with it: an effect that steps through a few pictures of the scene's models. */
-#include "player.h"
+#include "work.h"
+#include "pl_act.h"
+#include "effect.h"
 
 /* a kind of dust */
 typedef struct DUST_DATA {

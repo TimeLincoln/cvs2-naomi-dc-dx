@@ -1,6 +1,8 @@
 /* A blow's spark: a flash that grows and fades, and a burst of sparks drawn frame by frame, turned
    one of sixteen ways. */
-#include "player.h"
+#include "work.h"
+#include "o_sub1.h"
+#include "pl_act.h"
 
 /* a frame of a blow's sparks: its time, the end of them (0x80) and its picture; the work keeps
    the frame it shows, over the fighter's fields from 090 */

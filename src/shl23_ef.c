@@ -1,6 +1,8 @@
 /* Ryuji Yamazaki's effects: the flashes of his kicks and his grab, the paler ones and the one
    thrown in his entrance against character 18. */
-#include "player.h"
+#include "pl_char.h"
+#include "effect.h"
+#include "se_req.h"
 
 static void efct_set( PLAYER_WORK *w, Uint8 no ) ;
 static void pls17_move( PLAYER_WORK *ew ) ;

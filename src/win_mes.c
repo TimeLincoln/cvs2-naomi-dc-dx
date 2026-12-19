@@ -3,7 +3,7 @@
 #include "system.h"
 #include "work.h"
 #include "scr.h"
-#include "player.h"
+#include "o_sub1.h"
 #include "font.h"
 #ifdef TARGET_DC
 #include "dc.h"

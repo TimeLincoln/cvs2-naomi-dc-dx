@@ -1,6 +1,13 @@
 /* The computer's play: the scripts of commands it runs, read a word or a byte at a time from its
    fighter's data, and the checks by which it answers the opponent. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "se_req.h"
+#include "pl_nml.h"
+#include "pl_sub.h"
+#include "cpu.h"
 extern int abs( int x ) ;
 
 extern const Uint8 pl_delta_tbl[] ;	/* 1 for each character that jumps off the walls */

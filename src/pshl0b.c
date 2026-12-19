@@ -1,6 +1,9 @@
 /* Sakura's shots: the Hadouken (0), by its size, the Shinkuu Hadouken (1 to 3), which hits more
    than once, and the Hadouken that stays at her hands (4) till its animation ends. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 #include "pl0b_def.h"
 

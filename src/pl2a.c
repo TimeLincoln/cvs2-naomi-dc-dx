@@ -1,6 +1,15 @@
 /* Hibiki (character 42): her win poses, entrances, normal attacks, special moves, super combos and
    throws, each a run of steps by routine_3 from the tables the shared player code calls. */
 #include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "pl_com.h"
+#include "effect.h"
+#include "se_req.h"
+#include "hit.h"
+#include "pl_nml.h"
+#include "pl_main.h"
+#include "chrmove.h"
 
 static void pl2a_win0( PLAYER_WORK *w ) ;
 static void pl2a_win1( PLAYER_WORK *w ) ;

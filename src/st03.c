@@ -3,7 +3,7 @@
    one that flashes while a fighter's team is shown. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
+#include "stg_ef.h"
 #include "scr.h"
 
 static void st03_00_move( PLAYER_WORK *ew ) ;

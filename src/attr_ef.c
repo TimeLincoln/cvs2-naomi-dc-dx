@@ -1,6 +1,7 @@
 /* The glow of a hit's element on the fighter it struck: fire, electricity and others, four pictures round
    the fighter at its frame's places, tinted by the element, till the element ends or the fighter falls. */
-#include "player.h"
+#include "work.h"
+#include "pl_act.h"
 
 /* a picture's first frames while it glows and as it ends */
 typedef struct ATTR_NO {

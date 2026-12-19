@@ -1,6 +1,7 @@
 /* Geese Howard's effects: the flashes of his Shippuken, his Reppuken, his three shots and his
    Raging Storm, and the one of his entrance. */
-#include "player.h"
+#include "pl_char.h"
+#include "effect.h"
 #include "pl16_def.h"
 
 static void pls16_move( PLAYER_WORK *ew ) ;

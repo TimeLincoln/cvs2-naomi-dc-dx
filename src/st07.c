@@ -4,7 +4,8 @@
    fighters. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
+#include "se_req.h"
+#include "stg_ef.h"
 #include "scr.h"
 
 static void st07_00_move( PLAYER_WORK *ew ) ;

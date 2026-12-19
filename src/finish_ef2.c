@@ -1,7 +1,7 @@
 /* The finishes of a round won with a super (Sys->akebono_type 2 and 3; akebono_pull makes them): for
    the first, a spinning mark that swells and two models that grow and fade; for the second, the
    screen's colour that flashes and fades. */
-#include "player.h"
+#include "work.h"
 #include "finish.h"
 
 /* a size in x and y */

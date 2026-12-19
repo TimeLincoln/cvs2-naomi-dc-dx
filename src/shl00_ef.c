@@ -1,6 +1,7 @@
 /* Ryu's effects: the whirl on the floor under his air Shinkuu Tatsumaki, following him across
    until his move ends. */
-#include "player.h"
+#include "pl_char.h"
+#include "effect.h"
 
 static void free_set( PLAYER_WORK *w, Uint8 type ) ;
 static void pls00_move( PLAYER_WORK *ew ) ;

@@ -3,6 +3,18 @@
    and the KO, the super combo gauge); the fighters pushed apart, the shots against each other and
    the fighters, the boxes met, and whether an attack would beat the opponent. */
 #include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "pl_com.h"
+#include "effect.h"
+#include "bonus.h"
+#include "se_req.h"
+#include "hit.h"
+#include "pl_main.h"
+#include "pl_nml.h"
+#include "pl_sub.h"
+#include "cpu_level.h"
 #include "pl08_def.h"
 #ifdef HOST_PORT
 #include "groove_run.h"	/* Groove Endless's cards (port/sys/groove_run.c): each hook below is inert until a run starts */

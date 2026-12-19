@@ -1,7 +1,9 @@
 /* Joe's effects: works drawn from his pictures at his size and colour, each kind by its own steps:
    those on one of his tornados, at its place till it ends (0 to 2, 5 and 6), one thrown off from
    him (3), one by him in his moves 7 and 8 (4), and his level 3 super combo's (ef2). */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void pls22_move( PLAYER_WORK *ew ) ;
 static void type00_move( PLAYER_WORK *ew ) ;

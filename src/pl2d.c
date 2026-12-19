@@ -1,6 +1,14 @@
 /* Shin Gouki (character 45): his win poses, entrance, normal attacks, special moves, super combos and
    throws, each a run of steps by routine_3 from the tables the shared player code calls. */
 #include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "pl_com.h"
+#include "effect.h"
+#include "se_req.h"
+#include "hit.h"
+#include "pl_main.h"
 #include "pl2d_def.h"
 
 static void pl2d_win0( PLAYER_WORK *w ) ;

@@ -1,5 +1,8 @@
 /* Morrigan's Soul Fist and the Finishing Shower's shots, each with a trail that follows it. */
-#include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 
 static void pshl0e_000_move( PLAYER_WORK *ew ) ;

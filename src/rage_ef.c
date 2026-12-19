@@ -1,6 +1,7 @@
 /* The burst as the K groove's rage starts: six rays turned around the fighter that stretch out after a
    short wait, and a flash at their middle. */
-#include "player.h"
+#include "work.h"
+#include "pl_act.h"
 
 /* its own work, over the fighter's fields from 090 */
 typedef struct RAGE_WORK {

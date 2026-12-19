@@ -2,7 +2,7 @@
    its palette lines mixed with that kind's colour, or put back as they were. */
 #include "system.h"
 #include "scr.h"
-#include "player.h"
+#include "work.h"
 
 /* each side's colour effect */
 typedef struct {

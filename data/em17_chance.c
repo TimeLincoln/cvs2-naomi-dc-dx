@@ -1,7 +1,7 @@
 /* Iori Yagami (fighter 17): the computer's play, its chances (kakuritu_sub): for each level of
    play, 32 bits, of which one is taken at random. A part of EM11_DAT.BIN on the Dreamcast; PL_ADRS's
    bin_emr points here. */
-#include "player.h"
+#include "work.h"
 
 extern const Sint32 em17_chance[];
 

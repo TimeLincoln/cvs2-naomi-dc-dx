@@ -1,6 +1,8 @@
 /* Raiden's effects: a loose part, a work drawn from pictures his frames name, following him each
    frame, at priority 2 and last in it. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void efct18_move( PLAYER_WORK *ew ) ;
 static void efct18_int( PLAYER_WORK *ew ) ;

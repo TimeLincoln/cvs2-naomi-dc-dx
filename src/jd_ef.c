@@ -1,6 +1,6 @@
 /* The flash of a just defend: three pictures of the scene's models that swell, stretch and fade
    by tables of points, in front of the fighter. */
-#include "player.h"
+#include "work.h"
 
 static void ef_just_dif_public( PLAYER_WORK *w, Sint16 x, Sint16 y, int kind ) ;
 static void ef_just_dif_move( PLAYER_WORK *ew ) ;

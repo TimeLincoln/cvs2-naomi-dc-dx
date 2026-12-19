@@ -3,7 +3,7 @@
    its parts, each a work of list 5 or 6. */
 #include "system.h"
 #include "work.h"
-#include "player.h"
+#include "se_req.h"
 
 /* a part of a groove's power gauge: its routine, its kind, and its draw_type */
 typedef struct {

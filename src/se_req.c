@@ -1,7 +1,9 @@
 /* The requests for sounds: the music, the fighters' shared sounds and their own voices panned to
    where they stand, the stage's, the menus' and the narrator's, and the sounds of a hit, a jump, a
    landing, a fall and an animation's frame. */
-#include "player.h"
+#include "work.h"
+#include "o_sub1.h"
+#include "se_req.h"
 #include "scr.h"
 
 #define PAN_W	384	/* the width the pan is reckoned over, in 16 steps */

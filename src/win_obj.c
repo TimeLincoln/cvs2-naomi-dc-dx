@@ -4,7 +4,7 @@
 #include "nl.h"
 #include "work.h"
 #include "scr.h"
-#include "player.h"
+#include "o_sub1.h"
 #include "select.h"
 #include "vs.h"
 #include "rank.h"

@@ -1,6 +1,8 @@
 /* Morrigan's bats as she leaves the Darkness Illusion: a work drawn from her pictures at her place,
    turned over and raised for its second type, gone once its animation ends. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 static void darkness_eff_main( PLAYER_WORK *ew ) ;
 

@@ -1,6 +1,8 @@
 /* Ryo's effects: a loose part, a work drawn from pictures his frames name just behind him, set
    at his place and way while it is shown. */
-#include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "effect.h"
 
 /* its own work, over the fighter's fields from obj_mtx */
 typedef struct SHL19_WORK {

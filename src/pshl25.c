@@ -1,7 +1,11 @@
 /* Kyosuke's shots: the Cross Cutter's pair of cutters (0), the rising cutter (1), the cutter in the
    air (2), the level 3 super combo's (3, 4), the super combo by punches (5), the super combos by
    kicks (6) and the super combo of cutters (7). */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
 #include "ef_char.h"
 #include "pl25_def.h"
 

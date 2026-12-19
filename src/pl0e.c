@@ -1,6 +1,15 @@
 /* Morrigan (character 14): her win poses, entrances, normal attacks, special moves, supers and
    throws, as the per-fighter tables call them. */
 #include "player.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "pl_com.h"
+#include "effect.h"
+#include "se_req.h"
+#include "hit.h"
+#include "pl_nml.h"
+#include "pl_sub.h"
 #include "pl0e_def.h"
 
 static void pl0e_win0( PLAYER_WORK *w ) ;

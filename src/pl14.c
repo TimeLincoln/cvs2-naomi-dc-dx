@@ -1,6 +1,11 @@
 /* Mai Shiranui (character 20): her win poses, entrances, normal attacks, special moves, super combos
    and throws, each a run of steps by routine_3 from the tables the shared player code calls. */
 #include "player.h"
+#include "pl_char.h"
+#include "pl_act.h"
+#include "pl_com.h"
+#include "effect.h"
+#include "hit.h"
 #include "pl14_def.h"
 
 static void pl14_win0( PLAYER_WORK *w ) ;

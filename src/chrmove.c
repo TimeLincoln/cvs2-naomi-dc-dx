@@ -2,7 +2,9 @@
    knocked away at, an attack's damage, the places the fighters start at, each character's jumps',
    walk's, step dashes', roll's and run's speeds, and the tables of each character's own routines. A
    file of data alone, linked after cpu_level. */
-#include "player.h"
+#include "work.h"
+#include "pl_main.h"
+#include "pl_nml.h"
 #include "chrmove.h"
 
 /* by character; nothing reads it */

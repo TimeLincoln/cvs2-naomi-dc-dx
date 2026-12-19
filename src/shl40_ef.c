@@ -1,7 +1,12 @@
 /* Todoh's effects: his loose parts, two works drawn from pictures his frames name, following him
    each frame (his own copy of shl00_init.c's); and two more, a picture thrown back off him once
    his frame is done with it, and one coming in from the screen's side. */
-#include "player.h"
+#include "work.h"
+#include "pl_char.h"
+#include "o_sub1.h"
+#include "pl_act.h"
+#include "effect.h"
+#include "se_req.h"
 
 static PLAYER_WORK *free_set( PLAYER_WORK *w ) ;
 static PLAYER_WORK *efct_set( PLAYER_WORK *w ) ;

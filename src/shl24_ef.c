@@ -1,6 +1,7 @@
 /* Raiden's effects: a flash on him, picture 1 or 2, shown until his frame's cg_type is 2. Nothing
    in either program sets it; it sits between Yamazaki's effects and Rugal's. */
-#include "player.h"
+#include "pl_char.h"
+#include "effect.h"
 
 static void ef24_set( PLAYER_WORK *w, Uint8 no ) ;
 static void ef24_main( PLAYER_WORK *ew ) ;

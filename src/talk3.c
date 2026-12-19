@@ -5,7 +5,6 @@
 #include "work.h"
 #include "scr.h"
 #include "font.h"
-#include "player.h"
 
 /* a key of the camera: its frames, its place and the point it looks at, set at once or moved to
    from the key before, the screen faded as it starts, the camera shaken (2: dying away), and the
