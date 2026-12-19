@@ -2250,6 +2250,17 @@ Uint32 file_load( Sint32 no, void *adrs, Sint32 a )
 	if( a ) cache_purge( adrs, file->size ) ;
 	return file->size ;
 }
+#ifdef HOST_PORT
+/* the same for the port's own art, read when it is first wanted and kept outside the game: the game's state is left as it
+   was, as a frame rollback runs again does not read it again, and the two sides of a match would differ */
+void host_file_load( Sint32 no, void *adrs )
+{
+	Sint32 was = gd_drv_req ;
+
+	file_load( no, adrs, 1 ) ;
+	gd_drv_req = was ;
+}
+#endif
 #else
 /****************************************************************/
 /*			Read a file to adrs, and with a, make the cache		*/

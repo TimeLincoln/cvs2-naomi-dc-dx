@@ -149,6 +149,7 @@ uint32_t state_mode_id(void);           /* hash of the state list and no-draw se
 extern int state_must_draw;             /* replayed frames are drawn (start.c, the Dreamcast's program) */
 int state_resim_nodraw(void);           /* 1: replayed frames aren't drawn */
 extern const char state_min_text[];     /* the built-in state list (state_min.c) */
+extern const char state_dx_text[];        /* and this fork's own variables (state_dx.c) */
 void state_checksum_step(unsigned frame);
 void state_checksum_later_report(void);
 extern int state_sums_only;             /* set before state_init: no saves, only state_sum_rolling (delay-based play) */

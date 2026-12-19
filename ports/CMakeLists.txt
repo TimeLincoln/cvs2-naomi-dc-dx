@@ -537,7 +537,7 @@ elseif(NOT NINTENDO_3DS)
 endif()
 # the coroutines and the division by zero, which keep their state when the rest starts again; and the game's state
 # for rollback, which outlasts a restart too
-add_library(cvs2_sys OBJECT ${SYS_SOURCES} ${PORT}/naomi/naomi_state.c ${PORT}/naomi/state_min.c ${PORT}/naomi/state_undo.c ${PORT}/sys/state_watch.c)
+add_library(cvs2_sys OBJECT ${SYS_SOURCES} ${PORT}/naomi/naomi_state.c ${PORT}/naomi/state_min.c ${PORT}/naomi/state_dx.c ${PORT}/naomi/state_undo.c ${PORT}/sys/state_watch.c)
 target_include_directories(cvs2_sys PRIVATE ${PORT}/include ${PORT}/sys)
 target_compile_options(cvs2_sys PRIVATE -O2 -std=gnu17 -Wall ${HOST_FLOAT})
 if(CVS2_MTRACE)

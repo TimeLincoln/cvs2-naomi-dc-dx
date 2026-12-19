@@ -1346,6 +1346,7 @@ void menu_model_set01( void )
    slots from slot: the Groove Edit scene's labels for the EX after SURVIVAL, and the ranking's letters (surv.c) */
 #define EX_SLOT	3000
 extern int nl_tex_offset ;
+extern void host_file_load( Sint32 no, void *adrs ) ;	/* system.c */
 static void scene_sprites( int scene, int first, int slot, int count )
 {
 	const Sint16 *file = &scene_file_tbl[scene * 2] ;
@@ -1355,9 +1356,9 @@ static void scene_sprites( int scene, int first, int slot, int count )
 	int i, was = nl_tex_offset ;
 
 	if( comp != NULL && buf != NULL ){
-		file_load( file[1], comp, 1 ) ;
+		host_file_load( file[1], comp ) ;
 		lz_unpack16( ( Sint16 * )comp, ( Uint16 * )buf ) ;
-		file_load( file[0], buf + 0x500000, 1 ) ;
+		host_file_load( file[0], buf + 0x500000 ) ;
 		obj_file_reloc( buf + 0x500000, buf ) ;
 		head = ( SCENE_HEAD * )( buf + 0x500000 ) ;
 		nlSetCommonTextureOffset( slot ) ;
@@ -1422,9 +1423,9 @@ void *host_borrow( Uint8 **keep, int scene, int no, int slot )
 		comp = ( Uint8 * )host_temp_alloc( stream_tbl[file[1]].size + 4096 ) ;
 		buf = ( Uint8 * )host_kept( keep ) ;
 		if( comp == NULL || buf == NULL || stream_tbl[file[0]].size > BORROW_SIZE - BORROW_OBJ ) return NULL ;
-		file_load( file[1], comp, 1 ) ;
+		host_file_load( file[1], comp ) ;
 		lz_unpack16( ( Sint16 * )comp, ( Uint16 * )buf ) ;
-		file_load( file[0], buf + BORROW_OBJ, 1 ) ;
+		host_file_load( file[0], buf + BORROW_OBJ ) ;
 		obj_file_reloc( buf + BORROW_OBJ, buf ) ;
 		host_temp_free( comp ) ;
 		*keep = buf ;

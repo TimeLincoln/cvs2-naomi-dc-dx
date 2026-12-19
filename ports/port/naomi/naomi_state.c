@@ -214,7 +214,7 @@ static const STATE_SYM* sym_find(const STATE_SYM* syms, unsigned n, uint32_t id)
    are kept too. A bad line, or a range outside its variable or main RAM, rejects the whole list */
 enum { STATE_MIN_MOST = 4 << 20 };  /* cap on the ranges' total (all the game's data is less) */
 
-/* The list's text: the built-in one (state_min.c) if CVS2_STATE_MIN is unset, a file's if it names one, NULL for
+/* The list's text: the built-in one (state_min.c, then the fork's state_dx.c) if CVS2_STATE_MIN is unset, a file's if it names one, NULL for
    CVS2_STATE_MIN=all (save the whole state). Sets *bad if the file can't be read. The caller frees it */
 static char* min_lines(int* bad) {
     const char* path = getenv("CVS2_STATE_MIN");
@@ -223,10 +223,14 @@ static char* min_lines(int* bad) {
     long n = -1;
     *bad = 0;
     if (path == NULL) {
-        size_t k = strlen(state_min_text) + 1;
-        text = malloc(k);
+        size_t k = strlen(state_min_text), x = strlen(state_dx_text) + 1;
+        text = malloc(k + x);
         *bad = text == NULL;
-        return text != NULL ? memcpy(text, state_min_text, k) : NULL;
+        if (text != NULL) {
+            memcpy(text, state_min_text, k);
+            memcpy(text + k, state_dx_text, x);
+        }
+        return text;
     }
     if (strcmp(path, "all") == 0) {
         return NULL;
