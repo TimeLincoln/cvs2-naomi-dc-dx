@@ -2067,8 +2067,8 @@ void host_setup_draw( int mode, int setup_row, int team_kind, int ex_on, int vs_
 	host_box( 0.0f, 66.0f, 640.0f, 69.0f, 1.8f, 0xffe8e8e8u ) ;
 	host_box( 52.0f, 80.0f, 588.0f, 336.0f, 106.0f, 0x90200800u ) ;
 	setup_scroll( mode, setup_row ) ;
-	if( setup_top > 0 ) for( i = 0 ; i < 6 ; i ++ ) host_box( 320.0f - i * 2.0f - 1.0f, 90.0f - i, 320.0f + i * 2.0f + 1.0f, 91.0f - i, 1.2f, 0xff707070u ) ;	/* more above */
-	if( setup_top + SETUP_VIS < setup_pos( mode, SETUP_FOOT ) ) for( i = 0 ; i < 6 ; i ++ ) host_box( 320.0f - i * 2.0f - 1.0f, 286.0f + i, 320.0f + i * 2.0f + 1.0f, 287.0f + i, 1.2f, 0xff707070u ) ;	/* and below */
+	if( setup_top > 0 ) for( i = 0 ; i < 6 ; i ++ ) host_box( 320.0f - i * 2.0f - 1.0f, 85.0f + i, 320.0f + i * 2.0f + 1.0f, 86.0f + i, 1.2f, 0xff707070u ) ;	/* more above */
+	if( setup_top + SETUP_VIS < setup_pos( mode, SETUP_FOOT ) ) for( i = 0 ; i < 6 ; i ++ ) host_box( 320.0f - i * 2.0f - 1.0f, 291.0f - i, 320.0f + i * 2.0f + 1.0f, 292.0f - i, 1.2f, 0xff707070u ) ;	/* and below */
 	for( row = 0 ; row <= ROW_EXIT ; row ++ ){
 		int here = row == setup_row ;
 		Uint32 name = here ? 0xffffffffu : 0xff707070u, lit = 0xffffc800u, off = here ? 0xffffffffu : 0xff707070u ;
