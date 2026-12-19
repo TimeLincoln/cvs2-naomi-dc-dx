@@ -87,7 +87,7 @@ static int is_body(int kind, uint32_t c) {
         return c >> 24 != 0;    /* a tile's letter: whatever is drawn there, outline and shadow with it */
     }
     if (kind >= 4) {
-        kind -= 4;              /* a word's letters: their bodies of this kind, the rest shared out by the nearest */
+        kind &= 3;              /* a word's letters: their bodies of this kind, the rest shared out by the nearest */
     }
     if (c >> 24 < 128) {
         return 0;
@@ -141,7 +141,7 @@ static void body_of(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_
         /* what is drawn round and inside the body (the region is the rectangle and the margin round it) goes to the
            letter whose body is nearest (a body of another letter in the region claims its own), so letters printed into
            one word share no pixel */
-        static uint8_t label[BOX][BOX];
+        static uint8_t label[BOX][BOX], depth[BOX][BOX];
         static short queue[BOX * BOX][2];
         const int rw = g->w + 2 * margin, rh = g->h + 2 * margin;
         int head = 0, tail = 0;
@@ -149,6 +149,7 @@ static void body_of(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_
             return;
         }
         memset(label, 0, sizeof label);
+        memset(depth, 0, sizeof depth);
         for (y = 0; y < rh; y++) {
             for (x = 0; x < rw; x++) {
                 if (own[y][x]) {
@@ -164,12 +165,16 @@ static void body_of(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_
         while (head < tail) {
             int px = queue[head][0], py = queue[head][1], dx, dy;
             head++;
+            if ((st->body & 16) && depth[py][px] >= margin) {
+                continue;       /* a style whose sheet is a plain page: only the outline's width */
+            }
             for (dy = -1; dy <= 1; dy++) {
                 for (dx = -1; dx <= 1; dx++) {
                     int qx = px + dx, qy = py + dy;
                     if (qx >= 0 && qy >= 0 && qx < rw && qy < rh && !label[qy][qx] &&
                         texel(t, g->x + qx - margin, g->y + qy - margin) >> 24 != 0) {
                         label[qy][qx] = label[py][px];
+                        depth[qy][qx] = (uint8_t)(depth[py][px] + 1);
                         queue[tail][0] = (short)qx, queue[tail][1] = (short)qy, tail++;
                     }
                 }
@@ -236,6 +241,25 @@ static int build(int style, void (*read)(int, int, int)) {
                 for (px = 0; px < p->w; px++) {
                     uint32_t c = texel(&sheet->tex, g->x + px - r, g->y + py - r);
                     int dx, dy, near = own[py][px];
+                    if (near && (st->body & 8) && st->body >= 4) {
+                        /* a dithered sheet: each colour the weighted mean of its 3 by 3 round it (a checkerboard's
+                           drops out of it), its own coverage kept */
+                        static const int wt[3] = { 1, 2, 1 };
+                        int sr = 0, sg = 0, sb = 0, sw = 0;
+                        for (dy = -1; dy <= 1; dy++) {
+                            for (dx = -1; dx <= 1; dx++) {
+                                uint32_t q = texel(&sheet->tex, g->x + px - r + dx, g->y + py - r + dy);
+                                int w2 = wt[dx + 1] * wt[dy + 1];
+                                if (q >> 24) {
+                                    sr += (int)(q >> 16 & 255) * w2, sg += (int)(q >> 8 & 255) * w2, sb += (int)(q & 255) * w2;
+                                    sw += w2;
+                                }
+                            }
+                        }
+                        if (sw) {
+                            c = (c & 0xff000000u) | (uint32_t)(sr / sw) << 16 | (uint32_t)(sg / sw) << 8 | (uint32_t)(sb / sw);
+                        }
+                    }
                     if (!near && is_body(st->body, c)) {
                         continue;       /* another letter's */
                     }
