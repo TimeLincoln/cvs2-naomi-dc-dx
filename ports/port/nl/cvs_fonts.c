@@ -26,6 +26,8 @@ typedef struct {
     unsigned char sheet, x, y, w, h;    /* its rectangle, the edges' faint texels in it */
     signed char dy;                     /* its top, from the line's baseline */
     unsigned char cap;                  /* a capital's height on that line */
+    unsigned char more;                 /* percent its ink is read stronger by, and only in its rectangle: a thin stroke
+                                           printed across two texels is faint in both */
 } Glyph;
 
 /* what of a texel is the letter's */
@@ -140,7 +142,9 @@ static void cut(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_t in
     memset(mine, 0, sizeof mine);
     for (y = 0; y < h; y++) {
         for (x = 0; x < w; x++) {
-            ink[y][x] = (uint8_t)ink_of(t, st, g->x + x - MARGIN, g->y + y - MARGIN);
+            const int in = x >= MARGIN && y >= MARGIN && x < w - MARGIN && y < h - MARGIN;
+            const int v = g->more && !in ? 0 : ink_of(t, st, g->x + x - MARGIN, g->y + y - MARGIN);
+            ink[y][x] = (uint8_t)clamped(v * (100 + g->more) / 100);
         }
     }
     for (y = 0; y < h; y++) {
