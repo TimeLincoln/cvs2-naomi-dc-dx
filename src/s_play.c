@@ -347,32 +347,39 @@ static void vs_label( Float x, Float y, Float height, const char *str, Uint32 co
 #define VS_TAG_X	69.7f	/* and its middle from the portrait's, as that one's */
 #define VS_TAG_H	15.0f	/* its numeral's height */
 
-/* a member's assist type, I to III, in white in a black diamond in the portrait's side corner across from its number's (the right for
-   player 1, the left for player 2), level with it. (x, y) the portrait's middle */
-static void vs_assist( Float x, Float y, int side, int type )
+/* the assist types' numerals, I to III, and colours: yellow, orange, red (the arcade's select draws them too, select.c) */
+const char *const assist_no[3] = { CVS_ROMAN_1, CVS_ROMAN_2, CVS_ROMAN_3 } ;
+const Uint32 assist_col[3] = { 0xfff0ef07, 0xffcb6a07, 0xffef2f00 } ;
+
+/* a diamond round (x, y), half from its middle to its points */
+void assist_diamond( Float x, Float y, Float z, Float half, Uint32 col )
 {
-	static const char *const no[] = { CVS_ROMAN_1, CVS_ROMAN_2, CVS_ROMAN_3 } ;
-	static const Uint32 col[] = { 0xfff0ef07, 0xffcb6a07, 0xffef2f00 } ;	/* yellow, orange, red */
 	NLVERTEX00 v[4] ;
-	Float half ;
 	int i ;
 
-	x += side ? -VS_TAG_X : VS_TAG_X ;
-	half = VS_TAG_HALF + 1.0f ;	/* a dot larger and that much further out: its outer sides run under the portrait's border, leaving no seam */
 	v[0].x = x - half ; v[0].y = y ;
 	v[1].x = x ; v[1].y = y - half ;
 	v[2].x = x ; v[2].y = y + half ;
 	v[3].x = x + half ; v[3].y = y ;
 	for( i = 0 ; i < 4 ; i ++ ){
-		v[i].x += CS_Adjust_X + ( side ? -1.0f : 1.0f ) ;
+		v[i].x += CS_Adjust_X ;
 		v[i].y += CS_Adjust_Y ;
-		v[i].z = VS_FACE_Z - 0.1f ;
-		v[i].col = 0xff000000 ;
+		v[i].z = z ;
+		v[i].col = col ;
 	}
 	nlDispStripCoordMode( 0 ) ;
 	nlDispStrip( 4, v ) ;
+}
+
+/* a member's assist type in its colour in a black diamond in the portrait's side corner across from its number's (the right for
+   player 1, the left for player 2), level with it. (x, y) the portrait's middle */
+static void vs_assist( Float x, Float y, int side, int type )
+{
+	x += side ? -VS_TAG_X : VS_TAG_X ;
+	/* a dot larger and that much further out: its outer sides run under the portrait's border, leaving no seam */
+	assist_diamond( x + ( side ? -1.0f : 1.0f ), y, VS_FACE_Z - 0.1f, VS_TAG_HALF + 1.0f, 0xff000000 ) ;
 	x += side ? -2.0f : 2.0f ;	/* toward the corner: the border there is black too, and the numeral sits in the middle of both */
-	vs_label( x - host_style_width( CVS_FONT_PLAIN, no[type], VS_TAG_H ) / 2.0f, y - VS_TAG_H / 2.0f, VS_TAG_H, no[type], col[type] ) ;
+	vs_label( x - host_style_width( CVS_FONT_PLAIN, assist_no[type], VS_TAG_H ) / 2.0f, y - VS_TAG_H / 2.0f, VS_TAG_H, assist_no[type], assist_col[type] ) ;
 }
 
 /* what the versus screen marks on the portraits: a ratio run's ratios, 3 on 3 having none to show, and a tag match's assists */

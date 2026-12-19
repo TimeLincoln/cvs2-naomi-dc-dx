@@ -1131,7 +1131,7 @@ static void sel_item10_09( PLAYER_WORK *w )
 				else w->in_screen = 0 ;
 			} else if( SelectWork.sel_wait_flag[w->pl_type] == 2 && !( SelectWork.sel_status & ( 1 << w->pl_type ) ) ) w->in_screen = 0 ;
 			else if( SelectWork.now_sel_no[w->pl_type] >= 3 ) w->in_screen = 0 ;
-			else if( SelectWork.sel_wait_flag[w->pl_type] == 1 ) w->in_screen = 0 ;
+			else if( SelectWork.sel_wait_flag[w->pl_type] == 1 || SelectWork.sel_wait_flag[w->pl_type] == 4 ) w->in_screen = 0 ;	/* 4: its assist being chosen (select.c) */
 			else w->in_screen = 1 ;
 		} else if( w->type0 >= SelectWork.now_sel_no[w->pl_type] ) w->in_screen = 1 ;
 		else if( SelectWork.sel_wait_flag[w->pl_type] == 0 && !( SelectWork.sel_status & ( 1 << w->pl_type ) ) ){
@@ -1143,7 +1143,7 @@ static void sel_item10_09( PLAYER_WORK *w )
 		else if( SelectWork.sel_status & ( 1 << w->pl_type ) ) w->in_screen = 0 ;
 		else if( SelectWork.end_sel_pl & ( 1 << w->pl_type ) ) w->in_screen = 0 ;
 		else if( SelectWork.sel_wait_flag[w->pl_type] == 3 ) w->in_screen = 0 ;
-		else if( SelectWork.sel_wait_flag[w->pl_type] == 1 ) w->in_screen = 0 ;
+		else if( SelectWork.sel_wait_flag[w->pl_type] == 1 || SelectWork.sel_wait_flag[w->pl_type] == 4 ) w->in_screen = 0 ;
 		else w->in_screen = 1 ;
 		break ;
 	}

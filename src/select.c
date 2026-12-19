@@ -6,6 +6,9 @@
 #include "scr.h"
 #include "player.h"
 #include "select.h"
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+#include "../ports/port/include/cvs_fonts.h"
+#endif
 
 /* a ratio run's select has no time limit (as survival's) */
 #ifdef TARGET_DC
@@ -130,6 +133,9 @@ extern void mix_list_set( void ) ;
 extern void mix_list_frame( void ) ;
 extern int mix_list_leave( void ) ;
 extern void host_font_load( void ) ;
+static int as_on( void ) ;	/* the assists, below */
+static void as_reset( void ) ;
+static void as_disp( void ) ;
 #endif
 
 /****************************************************************/
@@ -471,7 +477,13 @@ static void pl_sel_init2( void )
 	Uint8 *pd ;
 	int i ;
 
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	as_reset() ;
+#endif
 	sel_item00_set() ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	if( as_on() ) host_style_load( CVS_FONT_PLAIN ) ;
+#endif
 	sel_item10_set() ;
 	sel_item14_set() ;
 	sel_item05_set() ;
@@ -654,6 +666,9 @@ static void pl_sel_main( void )
 	}
 	Work_move( 5 ) ;
 	SelectWork.sel_timer ++ ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	as_disp() ;
+#endif
 	GameTransSet( scene_disp_e ) ;
 }
 
@@ -670,6 +685,9 @@ static void pl_sel_wait( void )
 	}
 	Work_move( 5 ) ;
 	SelectWork.sel_timer ++ ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	as_disp() ;
+#endif
 	GameTransSet( scene_disp_e ) ;
 }
 
@@ -728,6 +746,9 @@ static void rs_sel_init( void )
 disp :
 	Work_move( 5 ) ;
 	SelectWork.sel_timer ++ ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	as_disp() ;
+#endif
 	GameTransSet( scene_disp_e ) ;
 }
 
@@ -762,6 +783,9 @@ static void rs_sel_end( void )
 	}
 	Work_move( 5 ) ;
 	SelectWork.sel_timer ++ ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	as_disp() ;
+#endif
 	GameTransSet( scene_disp_e ) ;
 }
 
@@ -919,6 +943,150 @@ static void pl_sel_sub_grv_end( PLAYER_WORK *w )
 	SelectWork.pl_r_no[w->pl_id] = 3 ;
 }
 
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+/*--------------------------------------------------------------*/
+/*			A tag match's assists: each member's type chosen	*/
+/*			as the member is. Three diamonds slide out from		*/
+/*			behind its portrait and stand round the corner		*/
+/*			toward the grid, I at the top, II at the corner and	*/
+/*			III at the bottom; the one chosen is then a badge	*/
+/*			on the portrait's lower outer edge					*/
+/*--------------------------------------------------------------*/
+extern int host_tag ;
+extern Sint8 tag_assist[2][3] ;	/* dc/sel_side.c: each slot's assist type */
+extern const char *const assist_no[3] ;	/* s_play.c */
+extern const Uint32 assist_col[3] ;
+extern void assist_diamond( Float x, Float y, Float z, Float half, Uint32 col ) ;
+#define AS_FACE_X	59.5f	/* the portraits' middles: player 1's (player 2's the mirror of it), the first one's height for each, and from one to the next */
+#define AS_FACE_STEP	103.2f
+#define AS_FACE_HALF	50.0f
+#define AS_HALF	24.0f	/* a choice's diamond */
+#define AS_OUT	75.0f	/* the three's middles from the portrait's, across and down added up: against its edge */
+#define AS_BADGE	24.0f	/* the one chosen's numeral on the portrait: as high as a mixed groove's letter there (dc/sel_side.c), and in a black edge like it */
+#define AS_SLIDE	10	/* frames, in and out, at one speed: as the random mark opens */
+#define AS_BEHIND	10.03f	/* behind the portraits (9.99), in front of the sides' red and blue (10.05) and the grid (13.25) */
+#define AS_FRONT	9.9f
+static const Float as_face_y[2] = { 179.0f, 71.8f } ;
+#define AS_FLASH	22	/* the one chosen blinks before they slide back, 4 frames on and 4 off as a fighter chosen does: with the slide, the game's own wait after a choice */
+static Sint8 as_step[2], as_cur[2], as_member[2] ;	/* 0 none, 1 sliding in, 2 choosing, 3 chosen: the blink and the slide back */
+static Sint16 as_cnt[2] ;
+
+static int as_on( void )
+{
+	return host_tag && Sys->battle_type != BATTLE_SINGLE ;
+}
+
+static void as_reset( void )
+{
+	int i, j ;
+
+	for( i = 0 ; i < 2 ; i ++ ){
+		as_step[i] = 0 ;
+		if( Sys->sanka_flag & ( 1 << i ) ) for( j = 0 ; j < 3 ; j ++ ) tag_assist[i][j] = 0 ;
+	}
+}
+
+/* a member was just chosen */
+static void as_start( PLAYER_WORK *w )
+{
+	if( !as_on() || SelectWork.now_sel_no[w->pl_id] > 2 ) return ;
+	as_step[w->pl_id] = 1 ;
+	as_cur[w->pl_id] = 0 ;
+	as_cnt[w->pl_id] = 0 ;
+	as_member[w->pl_id] = SelectWork.now_sel_no[w->pl_id] ;
+}
+
+/* the choice: 1 while it goes on */
+static int as_move( PLAYER_WORK *w )
+{
+	int side = w->pl_id ;
+
+	switch( as_step[side] ){
+	case 1:
+		SelectWork.sel_wait_flag[side] = 4 ;	/* the fighter's own blink has been started (1) */
+		if( ++ as_cnt[side] >= AS_SLIDE ) as_step[side] = 2 ;
+		return 1 ;
+	case 2:
+		as_cnt[side] ++ ;
+		if( ( w->sys_sw_buff->on & ( KEY_START | KEY_BUTTON ) ) || ( Sys->cnt_3 <= 0 && !SEL_NO_TIME ) ){
+			tag_assist[side][as_member[side]] = as_cur[side] ;
+			host_log( "select: side %d, member %d, character %d, assist %d", side, as_member[side], w->pl_type, as_cur[side] + 1 ) ;
+			CpSnd_sl_vo_Req( side * 4 + 3, 8, 0 ) ;
+			as_step[side] = 3 ;
+			as_cnt[side] = 0 ;
+			return 0 ;
+		} else if( ( w->sys_sw_buff->on | w->sys_sw_buff->repeat ) & ( KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT ) ){
+			/* down or right the next, up or left the one before, round and round */
+			as_cur[side] = ( as_cur[side] + ( ( w->sys_sw_buff->on | w->sys_sw_buff->repeat ) & ( KEY_UP | KEY_LEFT ) ? 2 : 1 ) ) % 3 ;
+			CpSnd_sl_vo_Req( side << 2, 8, 0 ) ;
+		}
+		return 1 ;
+	case 3:
+		if( ++ as_cnt[side] >= AS_FLASH + AS_SLIDE ) as_step[side] = 0 ;
+		break ;
+	}
+	return 0 ;
+}
+
+static Uint32 as_dim( Uint32 col, int lit )
+{
+	return lit ? col : 0xff000000 | ( ( col >> 1 ) & 0x7f7f7f ) ;
+}
+
+/* a type's numeral with its middle at (x, y), h high: in its colour, in a black edge that wide and a white one round it */
+static void as_numeral( Float x, Float y, Float z, Float h, int type, int lit, Float black, Float white )
+{
+	int i, n ;
+	Float r ;
+
+	x += CS_Adjust_X - host_style_width( CVS_FONT_PLAIN, assist_no[type], h ) / 2.0f ;
+	y += CS_Adjust_Y - h / 2.0f ;
+	for( n = 0 ; n < 2 ; n ++ ){
+		if( n == 0 && white == 0.0f ) continue ;
+		r = n ? black : black + white ;
+		for( i = 0 ; i < 16 ; i ++ ){
+			host_style_text( CVS_FONT_PLAIN, x + r * nlSin( DEG_ANG( i * 22.5f ) ), y + r * nlCos( DEG_ANG( i * 22.5f ) ), z + ( n ? 0.002f : 0.004f ),
+				assist_no[type], h, as_dim( n ? 0xff000000 : 0xffffffff, lit ) ) ;
+		}
+	}
+	host_style_text( CVS_FONT_PLAIN, x, y, z, assist_no[type], h, as_dim( assist_col[type], lit ) ) ;
+}
+
+static void as_disp( void )
+{
+	static const Float dx[3] = { AS_OUT - 24.5f, AS_OUT, AS_OUT - 24.5f }, dy[3] = { -24.5f, 0.0f, 24.5f } ;
+	int side, m, k, n, lit ;
+	Float x, y, t, d, half, z ;
+
+	if( !as_on() ) return ;
+	for( side = 0 ; side < 2 ; side ++ ){
+		if( !( Sys->sanka_flag & ( 1 << side ) ) ) continue ;
+		n = SelectWork.now_sel_no[side] ;
+		d = side ? -1.0f : 1.0f ;
+		x = side ? 640.0f - AS_FACE_X : AS_FACE_X ;
+		for( m = 0 ; m < 3 && ( m < n || ( m == as_member[side] && as_step[side] == 3 ) ) ; m ++ ){
+			Float bx = x - d * AS_FACE_HALF / 2.0f, by = as_face_y[side] + m * AS_FACE_STEP + AS_FACE_HALF / 2.0f ;
+
+			as_numeral( bx, by, AS_FRONT, AS_BADGE, tag_assist[side][m], 1, 3.5f, 0.0f ) ;
+		}
+		if( !as_step[side] ) continue ;
+		y = as_face_y[side] + as_member[side] * AS_FACE_STEP ;
+		t = as_step[side] == 1 ? ( Float )as_cnt[side] / AS_SLIDE : as_step[side] == 2 || as_cnt[side] < AS_FLASH ? 1.0f :
+			1.0f - ( Float )( as_cnt[side] - AS_FLASH ) / AS_SLIDE ;
+		for( k = 0 ; k < 3 ; k ++ ){
+			lit = k == as_cur[side] ;
+			if( lit && as_step[side] == 3 && as_cnt[side] < AS_FLASH && as_cnt[side] & 4 ) continue ;
+			half = lit ? AS_HALF + 2.0f + nlSin( DEG_ANG( as_cnt[side] * 4.0f ) ) : AS_HALF ;	/* pulsing as the panel's marks do */
+			z = AS_BEHIND - ( lit ? 0.015f : 0.0f ) ;
+			assist_diamond( x + d * dx[k] * t, y + dy[k] * t, z, half, 0xff000000 ) ;
+			assist_diamond( x + d * dx[k] * t, y + dy[k] * t, z - 0.002f, half - 1.5f, as_dim( 0xffffffff, lit ) ) ;
+			assist_diamond( x + d * dx[k] * t, y + dy[k] * t, z - 0.004f, half - 4.0f, 0xff000000 ) ;
+			as_numeral( x + d * dx[k] * t, y + dy[k] * t, z - 0.010f, 14.0f, k, lit, 1.0f, 1.0f ) ;
+		}
+	}
+}
+#endif
+
 /*--------------------------------------------------------------*/
 /*			A side's team: its step								*/
 /*--------------------------------------------------------------*/
@@ -1060,6 +1228,9 @@ static void pl_sel_sub_pl( PLAYER_WORK *w )
 		SelectWork.pl_r_no[w->pl_id] ++ ;
 		CpSnd_sl_vo_Req( w->pl_id * 4 + 3, 8, 0 ) ;
 		SelectWork.sel_wait_flag[w->pl_id] = 1 ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+		as_start( w ) ;
+#endif
 	} else if( Sys->cnt_3 <= 0 ){
 		w->team_color[SelectWork.now_sel_no[w->pl_id]] = sel_color_set( w->pl_id, SelectWork.now_sel_no[w->pl_id], 0 ) ;
 		CpSnd_sl_vo_Req( w->pl_id * 4 + 3, 8, 0 ) ;
@@ -1072,6 +1243,9 @@ static void pl_sel_sub_pl( PLAYER_WORK *w )
 /*--------------------------------------------------------------*/
 static void pl_sel_sub_end( PLAYER_WORK *w )
 {
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	if( as_move( w ) ) return ;
+#endif
 	if( w->timer0 == 28 ){
 #ifdef CVS2_REV2
 		if( Sys->back_load_flag ) load_req_player_face_once( w, SelectWork.now_sel_no[w->pl_id] ) ;
