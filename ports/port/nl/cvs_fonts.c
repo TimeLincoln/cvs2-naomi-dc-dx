@@ -437,6 +437,7 @@ static int find(const Style* st, char c) {
 
 static float line(int style, float x, float y, float z, const char* str, float height, unsigned argb, int draw) {
     const float at = x;
+    float after = 0.0f;     /* the space after the last letter, which is not the text's */
     const Style* st;
     int slot;
     if (style < 0 || style >= CVS_FONT_COUNT) {
@@ -451,6 +452,7 @@ static float line(int style, float x, float y, float z, const char* str, float h
         float k;
         if (i < 0 || i >= GLYPHS_MOST) {
             x += 0.45f * height;
+            after = 0.0f;
             continue;
         }
         g = &st->glyph[i];
@@ -475,9 +477,10 @@ static float line(int style, float x, float y, float z, const char* str, float h
             a.base_color = (int32_t)argb;
             nlSprPut(&a);
         }
-        x += (float)g->w * k + (float)st->gap * height / 100.0f;
+        after = (float)st->gap * height / 100.0f;
+        x += (float)g->w * k + after;
     }
-    return x - at;
+    return x - at - after;
 }
 
 float host_style_text(int style, float x, float y, float z, const char* str, float height, unsigned argb) {
