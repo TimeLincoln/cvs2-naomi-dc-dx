@@ -133,7 +133,7 @@ extern void mix_list_set( void ) ;
 extern void mix_list_frame( void ) ;
 extern int mix_list_leave( void ) ;
 extern void host_font_load( void ) ;
-static int as_on( void ) ;	/* the assists, below */
+extern int assists_on( void ) ;	/* s_play.c */
 static void as_reset( void ) ;
 static void as_disp( void ) ;
 #endif
@@ -482,7 +482,7 @@ static void pl_sel_init2( void )
 #endif
 	sel_item00_set() ;
 #if defined( HOST_PORT ) && defined( TARGET_DC )
-	if( as_on() ) host_style_load( CVS_FONT_PLAIN ) ;
+	if( assists_on() ) host_style_load( CVS_FONT_PLAIN ) ;
 #endif
 	sel_item10_set() ;
 	sel_item14_set() ;
@@ -952,7 +952,6 @@ static void pl_sel_sub_grv_end( PLAYER_WORK *w )
 /*			III at the bottom; the one chosen is then a badge	*/
 /*			on the portrait's lower outer edge					*/
 /*--------------------------------------------------------------*/
-extern int host_tag ;
 extern Sint8 tag_assist[2][3] ;	/* dc/sel_side.c: each slot's assist type */
 extern const char *const assist_no[3] ;	/* s_play.c */
 extern const Uint32 assist_col[3] ;
@@ -971,11 +970,6 @@ static const Float as_face_y[2] = { 179.0f, 71.8f } ;
 static Sint8 as_step[2], as_cur[2], as_member[2] ;	/* 0 none, 1 sliding in, 2 choosing, 3 chosen: the blink and the slide back */
 static Sint16 as_cnt[2] ;
 
-static int as_on( void )
-{
-	return host_tag && Sys->battle_type != BATTLE_SINGLE ;
-}
-
 static void as_reset( void )
 {
 	int i, j ;
@@ -989,7 +983,7 @@ static void as_reset( void )
 /* a member was just chosen */
 static void as_start( PLAYER_WORK *w )
 {
-	if( !as_on() || SelectWork.now_sel_no[w->pl_id] > 2 ) return ;
+	if( !assists_on() || SelectWork.now_sel_no[w->pl_id] > 2 ) return ;
 	as_step[w->pl_id] = 1 ;
 	as_cur[w->pl_id] = 0 ;
 	as_cnt[w->pl_id] = 0 ;
@@ -1033,8 +1027,8 @@ static Uint32 as_dim( Uint32 col, int lit )
 	return lit ? col : 0xff000000 | ( ( col >> 1 ) & 0x7f7f7f ) ;
 }
 
-/* a type's numeral with its middle at (x, y), h high: in its colour, in a black edge that wide and a white one round it */
-static void as_numeral( Float x, Float y, Float z, Float h, int type, int lit, Float black, Float white )
+/* a type's numeral with its middle at (x, y), h high: in its colour (lit 0 dimmed, 2 white), in a black edge that wide and a white one round it */
+void assist_numeral( Float x, Float y, Float z, Float h, int type, int lit, Float black, Float white )
 {
 	int i, n ;
 	Float r ;
@@ -1049,7 +1043,7 @@ static void as_numeral( Float x, Float y, Float z, Float h, int type, int lit, F
 				assist_no[type], h, as_dim( n ? 0xff000000 : 0xffffffff, lit ) ) ;
 		}
 	}
-	host_style_text( CVS_FONT_PLAIN, x, y, z, assist_no[type], h, as_dim( assist_col[type], lit ) ) ;
+	host_style_text( CVS_FONT_PLAIN, x, y, z, assist_no[type], h, lit == 2 ? 0xffffffff : as_dim( assist_col[type], lit ) ) ;
 }
 
 static void as_disp( void )
@@ -1058,7 +1052,7 @@ static void as_disp( void )
 	int side, m, k, n, lit ;
 	Float x, y, t, d, half, z ;
 
-	if( !as_on() ) return ;
+	if( !assists_on() ) return ;
 	for( side = 0 ; side < 2 ; side ++ ){
 		if( !( Sys->sanka_flag & ( 1 << side ) ) ) continue ;
 		n = SelectWork.now_sel_no[side] ;
@@ -1067,7 +1061,7 @@ static void as_disp( void )
 		for( m = 0 ; m < 3 && ( m < n || ( m == as_member[side] && as_step[side] == 3 ) ) ; m ++ ){
 			Float bx = x - d * AS_FACE_HALF / 2.0f, by = as_face_y[side] + m * AS_FACE_STEP + AS_FACE_HALF / 2.0f ;
 
-			as_numeral( bx, by, AS_FRONT, AS_BADGE, tag_assist[side][m], 1, 3.5f, 0.0f ) ;
+			assist_numeral( bx, by, AS_FRONT, AS_BADGE, tag_assist[side][m], 1, 3.5f, 0.0f ) ;
 		}
 		if( !as_step[side] ) continue ;
 		y = as_face_y[side] + as_member[side] * AS_FACE_STEP ;
@@ -1081,7 +1075,7 @@ static void as_disp( void )
 			assist_diamond( x + d * dx[k] * t, y + dy[k] * t, z, half, 0xff000000 ) ;
 			assist_diamond( x + d * dx[k] * t, y + dy[k] * t, z - 0.002f, half - 1.5f, as_dim( 0xffffffff, lit ) ) ;
 			assist_diamond( x + d * dx[k] * t, y + dy[k] * t, z - 0.004f, half - 4.0f, 0xff000000 ) ;
-			as_numeral( x + d * dx[k] * t, y + dy[k] * t, z - 0.010f, 14.0f, k, lit, 1.0f, 1.0f ) ;
+			assist_numeral( x + d * dx[k] * t, y + dy[k] * t, z - 0.010f, 14.0f, k, lit, 1.0f, 1.0f ) ;
 		}
 	}
 }

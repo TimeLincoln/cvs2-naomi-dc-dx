@@ -68,6 +68,10 @@ EDIT_GROOVE ex_was[2] ;			/* and what it was */
 static Sint8 mix_from ;				/* the arcade's list handed over to this select */
 static Sint8 mix_side[2], mix_kept[2] ;	/* what each side chose there: mixed, else its groove */
 static Sint8 mix_easy ;				/* Sys->easy_sel_flag to put back */
+Sint8 as_home[2] ;					/* the side is choosing its last fighter's assist type, in the groove's place */
+Sint8 as_home_cur[2] ;				/* and the type its cursor is on */
+extern int assists_on( void ) ;		/* s_play.c */
+extern void assist_numeral( Float x, Float y, Float z, Float h, int type, int lit, Float black, Float white ) ;	/* select.c */
 extern Float host_outline_text( Float x, Float y, Float z, const char *str, Float height, Uint32 argb ) ;
 extern void *host_borrow( Uint8 **keep, int scene, int no, int slot ) ;
 extern void mix_label( Float cx, Float y, Float z, Float height, Uint32 argb ) ;
@@ -203,6 +207,8 @@ void esel_gr( PLAYER_WORK *w )
 #ifdef HOST_PORT
 		mix_on[w->pl_id] = mix_cursor[w->pl_id] = 0 ;
 		mix_set[w->pl_id] = 0 ;
+		as_home[w->pl_id] = 0 ;
+		memset( tag_assist[w->pl_id], 0, sizeof( tag_assist[0] ) ) ;
 		mix_meter_type[w->pl_id] = -1 ;
 		ex_pick[w->pl_id] = w->pl_id ;
 		host_font_load() ;	/* the EX grooves' names, and the mixed entry's */
@@ -254,6 +260,64 @@ void esel_gr( PLAYER_WORK *w )
 	}
 }
 
+#ifdef HOST_PORT
+/*==============================================================*/
+/*	What a fighter just picked is asked, in the groove's place: its	*/
+/*	groove (10 and 11), if the side mixes them, then its assist type	*/
+/*	(12 and 13), if the match has them								*/
+/*==============================================================*/
+static int as_ask( void )	/* whole teams only */
+{
+	return assists_on() && SelectWork.end_ratio != 1 ;
+}
+
+static void ask_start( PLAYER_WORK *w, int step )
+{
+	w->routine_0 = step ;
+	w->rate_y = 0 ;
+	SelectWork.groove_cur[w->pl_id] = 0 ;
+	SelectWork.rnd_pl_type[w->pl_id] = 0 ;
+	SelectWork.free_timer1[w->pl_id] = 4 ;
+	SelectWork.sel_wait_flag[w->pl_id] = 0 ;
+	as_home[w->pl_id] = step == 12 ;
+	as_home_cur[w->pl_id] = 0 ;
+	if( step == 10 ) esel_sel_gv_inick( w ) ;
+}
+
+/* chosen: the choice flashes */
+static void ask_done( PLAYER_WORK *w )
+{
+	cs_snd_ok2( w->pl_id ) ;
+	w->routine_0 ++ ;
+	w->timer0 = 16 ;
+	SelectWork.sel_wait_flag[w->pl_id] = 1 ;
+}
+
+/* back to the grid, or done */
+static void ask_end( PLAYER_WORK *w )
+{
+	SEL_WORK *sw = &SelectWork ;
+
+	as_home[w->pl_id] = 0 ;
+	w->rate_y = 1 ;
+	sw->groove_cur[w->pl_id] = 0 ;
+	sw->rnd_pl_type[w->pl_id] = 0 ;
+	sw->free_timer1[w->pl_id] = 1 ;
+	esel_char_rnd( w ) ;
+	if( mix_full[w->pl_id] ){
+		w->routine_0 = 3 ;
+		w->timer0 = 32 ;
+		sw->sel_wait_flag[w->pl_id] = 1 ;
+		w->pl_type = -1 ;
+		net_col_copy( w->pl_id ) ;
+	} else {
+		w->routine_0 = 1 ;
+		w->timer0 = 0 ;
+		sw->sel_wait_flag[w->pl_id] = 0 ;
+	}
+}
+#endif
+
 /*==============================================================*/
 /*	The characters														*/
 /*==============================================================*/
@@ -296,18 +360,12 @@ void esel_char( PLAYER_WORK *w )
 			sw->free_timer1[w->pl_id] = 1 ;
 			esel_char_rnd( w ) ;
 			if( w->pl_type != SEL_DC_END || Sys->fix_mode || !w->team_cnt ) w->team_cnt ++ ;
-#ifdef HOST_PORT	/* mixed: the groove of the one just picked, before going on */
-			if( mix_on[w->pl_id] && w->pl_type != SEL_DC_END && w->team_cnt ){
+#ifdef HOST_PORT	/* the groove and the assist type of the one just picked, before going on */
+			if( ( mix_on[w->pl_id] || as_ask() ) && w->pl_type != SEL_DC_END && w->team_cnt ){
 				mix_full[w->pl_id] = esel_char_exit_ck( w ) ;
 				esel_same_char_ck( w ) ;
 				if( Sys->cs_mode_flag != HOME_COLOR_EDIT && Sys->back_load_flag ) load_req_player_face_once( w, w->team_cnt - 1 ) ;
-				w->routine_0 = 10 ;
-				w->rate_y = 0 ;
-				sw->groove_cur[w->pl_id] = 0 ;
-				sw->rnd_pl_type[w->pl_id] = 0 ;
-				sw->free_timer1[w->pl_id] = 4 ;
-				sw->sel_wait_flag[w->pl_id] = 0 ;
-				esel_sel_gv_inick( w ) ;
+				ask_start( w, mix_on[w->pl_id] ? 10 : 12 ) ;
 				break ;
 			}
 #endif
@@ -357,33 +415,33 @@ void esel_char( PLAYER_WORK *w )
 			esel_sel_gv( w ) ;
 			break ;
 		}
-		cs_snd_ok2( w->pl_id ) ;
 		if( w->team_cnt >= 1 && w->team_cnt <= 3 ){
 			mix_gr[w->pl_id][w->team_cnt - 1] = w->groove < 6 ? w->groove : 6 + ex_pick[w->pl_id] ;
 			mix_set[w->pl_id] |= 1 << ( w->team_cnt - 1 ) ;
 		}
-		w->routine_0 = 11 ;
-		w->timer0 = 16 ;
-		sw->sel_wait_flag[w->pl_id] = 1 ;
+		ask_done( w ) ;
 		break ;
-	case 11 :	/* and back to the grid, or done */
+	case 11 :
 		if( -- w->timer0 > 0 ) break ;
-		w->rate_y = 1 ;
-		sw->groove_cur[w->pl_id] = 0 ;
-		sw->rnd_pl_type[w->pl_id] = 0 ;
-		sw->free_timer1[w->pl_id] = 1 ;
-		esel_char_rnd( w ) ;
-		if( mix_full[w->pl_id] ){
-			w->routine_0 = 3 ;
-			w->timer0 = 32 ;
-			sw->sel_wait_flag[w->pl_id] = 1 ;
-			w->pl_type = -1 ;
-			net_col_copy( w->pl_id ) ;
-		} else {
-			w->routine_0 = 1 ;
-			w->timer0 = 0 ;
-			sw->sel_wait_flag[w->pl_id] = 0 ;
+		if( as_ask() ) ask_start( w, 12 ) ;
+		else ask_end( w ) ;
+		break ;
+	case 12 :	/* the fighter's assist type */
+		key = w->sys_sw_buff->on ;
+		if( !sw->sel_timer ) key = KEY_BUTTON ;
+		if( !( key & KEY_BUTTON ) ){	/* down or right the next, up or left the one before, as on the arcade's */
+			key = ( key | w->sys_sw_buff->repeat ) & KEY_LEVER ;
+			if( !key ) break ;
+			as_home_cur[w->pl_id] = ( as_home_cur[w->pl_id] + ( key & ( KEY_UP | KEY_LEFT ) ? 2 : 1 ) ) % 3 ;
+			cs_snd_cur3( w->pl_id ) ;
+			break ;
 		}
+		if( w->team_cnt >= 1 && w->team_cnt <= 3 ) tag_assist[w->pl_id][w->team_cnt - 1] = as_home_cur[w->pl_id] ;
+		host_log( "select: side %d, member %d, character %d, assist %d", w->pl_id, w->team_cnt - 1, w->team_pl_type[w->team_cnt - 1], as_home_cur[w->pl_id] + 1 ) ;
+		ask_done( w ) ;
+		break ;
+	case 13 :
+		if( -- w->timer0 <= 0 ) ask_end( w ) ;
 		break ;
 #endif
 	}
@@ -1346,6 +1404,14 @@ void mix_select_badges( void )
 	char s[4] ;
 	int side, slot, g ;
 
+	/* and its assist type on the corner below, once chosen */
+	for( side = 0 ; as_ask() && side < 2 ; side ++ ){
+		const PLAYER_WORK *w = &player_work[side] ;
+
+		if( !( SelectWork.keep_sanka_flag & ( 1 << side ) ) ) continue ;
+		for( slot = 0 ; slot < 3 && slot < w->team_cnt - ( w->routine_0 >= 10 && w->routine_0 <= 12 ) ; slot ++ )
+			assist_numeral( side ? 600.0f : 40.0f, row[slot] + 68.0f, 3.0f, 24.0f, tag_assist[side][slot], 1, 3.5f, 0.0f ) ;
+	}
 	for( side = 0 ; side < 2 ; side ++ ){
 		if( !mix_on[side] ) continue ;
 		/* the side's choice, under the column's GROOVE SELECT */

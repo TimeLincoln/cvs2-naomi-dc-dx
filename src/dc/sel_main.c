@@ -3,6 +3,9 @@
 #include "dc.h"
 #include "scr.h"
 #include "player.h"
+#ifdef HOST_PORT
+#include "../../ports/port/include/cvs_fonts.h"
+#endif
 
 extern Sint32 cursor_point[2][2] ;	/* select.c: each side's cursor's place, x then y */
 
@@ -44,6 +47,8 @@ static int esel_crsini_sub( int side, Sint8 dy, Sint8 dx ) ;
 static void esel_pl_main( PLAYER_WORK *w ) ;
 #ifdef HOST_PORT
 extern int host_tag ;
+extern int assists_on( void ) ;			/* s_play.c */
+extern void host_style_load( int style ) ;	/* home_menu.c */
 #endif
 
 /* the select's type, by Sys->cs_mode_flag */
@@ -148,6 +153,9 @@ static void esel_wait( void )
 	if( SelectWork.freeDT == 0 ) Sys->no_attend_flag = 0 ;
 	sel_item00_set() ;
 	esel_work_set() ;
+#ifdef HOST_PORT
+	if( assists_on() ) host_style_load( CVS_FONT_PLAIN ) ;
+#endif
 	Sys->cnt_4 = 30 ;
 	screen_fade_set( -1, Sys->cnt_4, SCREEN_FADE_IN ) ;
 	if( SelectWork.freeDT != 4 ){

@@ -100,6 +100,16 @@ void esel_work_mov0a( PLAYER_WORK *w )
 		w->in_screen = 0 ;
 		return ;
 	}
+#ifdef HOST_PORT	/* the assist types are all in sight: no arrows */
+	{	extern Sint8 as_home[2] ;	/* sel_side.c */
+
+		if( as_home[side] ){
+			w->routine_3 = 1 ;
+			w->in_screen = 0 ;
+			return ;
+		}
+	}
+#endif
 	w->in_screen = 1 ;
 	flag = 1 ;
 	if( player_work[side].rate_y == 0 && SelectWork.rnd_pl_type[side] ) flag = 0 ;

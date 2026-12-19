@@ -3,6 +3,9 @@
 #include "dc.h"
 #include "scr.h"
 #include "player.h"
+#ifdef HOST_PORT
+#include "../../ports/port/include/cvs_fonts.h"
+#endif
 
 
 void esel_work_mov02_01( PLAYER_WORK *w ) ;
@@ -77,8 +80,97 @@ void esel_work_mov03( PLAYER_WORK *w )
 #ifdef HOST_PORT
 extern Sint8 ex_pick[2] ;
 extern Sint8 mix_cursor[2] ;
+extern Sint8 as_home[2], as_home_cur[2] ;
+extern void assist_numeral( Float x, Float y, Float z, Float h, int type, int lit, Float black, Float white ) ;	/* select.c */
 extern void mix_label( Float cx, Float y, Float z, Float height, Uint32 argb ) ;
 extern void ex_label( int k, Float cx, Float y, Float z, Float height, Uint32 argb ) ;
+#endif
+
+#ifdef HOST_PORT
+/* what each character's assists are, I to III, by the kinds Marvel vs. Capcom 2 names them: by the moves in the notes' assist set */
+static const char as_kind[PL_MAX][4] = {
+	[PL_RYU] = "APE",
+	[PL_KEN] = "APE",
+	[PL_CHUN_LI] = "PGE",
+	[PL_GUILE] = "PAR",
+	[PL_ZANGIEF] = "GTD",
+	[PL_DHALSIM] = "PGA",
+	[PL_HONDA] = "GDT",
+	[PL_BLANKA] = "ADG",
+	[PL_VEGA] = "ADE",
+	[PL_SAGAT] = "PAD",
+	[PL_BISON] = "DVE",
+	[PL_SAKURA] = "DPE",
+	[PL_CAMMY] = "ADE",
+	[PL_AKUMA] = "PAE",
+	[PL_MORRIGAN] = "APT",
+	[PL_EVIL_RYU] = "APE",
+	[PL_KYO] = "ADE",
+	[PL_IORI] = "APT",
+	[PL_TERRY] = "APD",
+	[PL_RYO] = "APD",
+	[PL_MAI] = "GPD",
+	[PL_KIM] = "AGE",
+	[PL_GEESE] = "PDE",
+	[PL_YAMAZAKI] = "EDT",
+	[PL_RAIDEN] = "VDT",
+	[PL_RUGAL] = "APD",
+	[PL_VICE] = "EDT",
+	[PL_BENIMARU] = "ADT",
+	[PL_YURI] = "APD",
+	[PL_KING] = "APE",
+	[PL_NAKORURU] = "PDE",
+	[PL_OROCHI_IORI] = "APD",
+	[PL_BALROG] = "DAG",
+	[PL_DAN] = "PAE",
+	[PL_JOE] = "APD",
+	[PL_EAGLE] = "GDE",
+	[PL_MAKI] = "GER",
+	[PL_KYOSUKE] = "PAE",
+	[PL_ATHENA] = "APT",
+	[PL_CHANG] = "GDT",
+	[PL_TODOH] = "APT",
+	[PL_ROCK] = "APD",
+	[PL_HIBIKI] = "GDE",
+	[PL_HAOHMARU] = "APE",
+	[PL_YUN] = "ADT",
+	[PL_SHIN_GOUKI] = "PAE",
+	[PL_GOD_RUGAL] = "APD",
+	[PL_ROLENTO] = "GPE",
+} ;
+
+static const char *as_kind_name( char kind )
+{
+	switch( kind ){
+	case 'A': return "ANTI-AIR" ;
+	case 'P': return "PROJECTILE" ;
+	case 'E': return "EXPANSION" ;
+	case 'D': return "DASH" ;
+	case 'G': return "GROUND" ;
+	case 'T': return "THROW" ;
+	case 'R': return "AIR THROW" ;
+	}
+	return "VARIETY" ;
+}
+
+/* the three of the side's last fighter, where the team's names stand, the cursor's lit: flash in the flash of the one chosen */
+static void as_rows( int side, int flash )
+{
+	const PLAYER_WORK *p = &player_work[side] ;
+	int i, lit, no = p->team_cnt > 0 ? p->team_pl_type[p->team_cnt - 1] : 0 ;
+	Float x = side ? 282.0f : 0.0f, y ;
+
+	if( no < 0 || no >= PL_MAX ) return ;
+	for( i = 0 ; i < 3 ; i ++ ){
+		const char *str = as_kind_name( as_kind[no][i] ) ;
+
+		lit = i == as_home_cur[side] ;
+		y = 349.0f + i * 23.0f ;
+		assist_numeral( x + 127.0f, y + 7.5f, 3.0f, 15.0f, i, lit ? 1 + flash : 0, 2.0f, 0.0f ) ;
+		host_style_text( CVS_FONT_PLAIN, x + 145.0f, y + 2.0f, 3.01f, str, 13.0f, 0xff000000 ) ;
+		host_style_text( CVS_FONT_PLAIN, x + 144.0f, y + 1.0f, 3.0f, str, 13.0f, !lit ? 0xff707070 : flash ? 0xffffff00 : 0xffffffff ) ;
+	}
+}
 #endif
 
 /* a side's piece by its fighter's groove, flashing once the side is done */
@@ -145,6 +237,10 @@ void esel_work_mov04( PLAYER_WORK *w )
 					w->routine_0 == 2 && ( w->timer0 / 2 ) % 2 ? 0xffffff00 : 0 ) ;
 			} else w->in_screen = 1 ;
 		} else w->in_screen = 1 ;
+		if( as_home[w->id] ){	/* a fighter's assist type, chosen in the same place */
+			w->in_screen = 0 ;
+			as_rows( w->id, w->routine_0 == 2 && ( w->timer0 / 2 ) % 2 ) ;
+		}
 		if( mix_cursor[w->id] ){
 			w->in_screen = 0 ;
 			mix_label( w->id ? 461.0f : 179.0f, 369.0f, 3.0f, 15.0f, w->routine_0 == 2 && ( w->timer0 / 2 ) % 2 ? 0xffffff00 : 0 ) ;

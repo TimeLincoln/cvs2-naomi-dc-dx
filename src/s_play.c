@@ -388,7 +388,8 @@ static int vs_ratios( void )
 	return surv_team && !Sys->battle_type ;
 }
 
-static int vs_assists( void )
+/* the match has assists, each fighter one of three types */
+int assists_on( void )
 {
 	return host_tag && Sys->battle_type != BATTLE_SINGLE ;
 }
@@ -412,7 +413,7 @@ static void vs_marks_disp( void )
 			x = at == 1 ? 117.6f : 211.0f ;
 			if( side ) x = 640.0f - x ;
 			y = 168.0f + at * VS_FACE_HALF ;
-			if( vs_assists() ) vs_assist( x, y, side, tag_assist[side][i] ) ;
+			if( assists_on() ) vs_assist( x, y, side, tag_assist[side][i] ) ;
 			ratio = w->team_ratio[i] ;
 			if( !vs_ratios() || ratio < 0 || ratio > 3 ) continue ;
 			vs_triangle( x, y + VS_FACE_HALF, 56.0f, VS_FACE_Z, 0xff000000 ) ;
@@ -482,7 +483,7 @@ static void start_demo( void )
 		Sys->r_no_4 ++ ;
 		Dm03_set() ;
 #ifdef TARGET_DC
-		if( vs_ratios() || vs_assists() ) host_style_load( CVS_FONT_PLAIN ) ;
+		if( vs_ratios() || assists_on() ) host_style_load( CVS_FONT_PLAIN ) ;
 #endif
 		Sys->r_no_5 = 0 ;
 		Sys->r_no_6 = 0 ;

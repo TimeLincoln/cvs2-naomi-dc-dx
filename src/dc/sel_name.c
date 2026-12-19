@@ -3,6 +3,10 @@
 #include "dc.h"
 #include "scr.h"
 #include "player.h"
+#ifdef HOST_PORT
+#include "../../ports/port/include/cvs_fonts.h"
+extern Sint8 as_home[2] ;	/* sel_side.c */
+#endif
 
 
 void esel_work_mov07( PLAYER_WORK *w ) ;
@@ -80,6 +84,17 @@ void esel_work_mov08( PLAYER_WORK *w )
 	esel_com_blink00_mov( w ) ;
 	if( SelectWork.sel_wait_flag[side] ) w->draw_type &= ~OBJ_FADE ;
 	else w->draw_type |= OBJ_FADE ;
+#ifdef HOST_PORT	/* the groove's step, for an assist type: its own name, in the same letters and pulse */
+	if( step == 0 && w->in_screen && as_home[side] ){
+		static const char str[] = "ASSIST SELECT" ;
+		Float x = ( side ? 463.0f : 181.0f ) - host_style_width( CVS_FONT_PLAIN, str, 13.0f ) / 2.0f ;
+		int c = SelectWork.sel_wait_flag[side] ? 255 : ( int )( w->col.r * 255.0f ) ;
+
+		w->in_screen = 0 ;
+		host_style_text( CVS_FONT_PLAIN, x + 1.0f, 427.0f, 3.01f, str, 13.0f, 0xff000000 ) ;
+		host_style_text( CVS_FONT_PLAIN, x, 426.0f, 3.0f, str, 13.0f, 0xff000000 | c << 16 | c << 8 | c ) ;
+	}
+#endif
 }
 
 /* the order's pieces (id: the piece by sixteen, and the side), shown in the order's step */
