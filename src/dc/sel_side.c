@@ -39,6 +39,7 @@ static void esel_sel_col( PLAYER_WORK *w, Uint16 key ) ;
 static Sint8 esel_color_set( PLAYER_WORK *w, Sint8 col ) ;
 static void esel_same_char_ck( PLAYER_WORK *w ) ;
 static void esel_sel_gv( PLAYER_WORK *w ) ;
+static void esel_sel_gv_cur( PLAYER_WORK *w, Sint8 n ) ;
 static void esel_sel_gv_sub0( Sint8 *list, Sint8 *n, Sint8 side ) ;
 static int esel_sel_gv_inick( PLAYER_WORK *w ) ;
 #ifdef HOST_PORT
@@ -69,7 +70,6 @@ static Sint8 mix_from ;				/* the arcade's list handed over to this select */
 static Sint8 mix_side[2], mix_kept[2] ;	/* what each side chose there: mixed, else its groove */
 static Sint8 mix_easy ;				/* Sys->easy_sel_flag to put back */
 Sint8 as_home[2] ;					/* the side is choosing its last fighter's assist type, in the groove's place */
-Sint8 as_home_cur[2] ;				/* and the type its cursor is on */
 extern int assists_on( void ) ;		/* s_play.c */
 extern void assist_numeral( Float x, Float y, Float z, Float h, int type, int lit, Float black, Float white ) ;	/* select.c */
 extern Float host_outline_text( Float x, Float y, Float z, const char *str, Float height, Uint32 argb ) ;
@@ -266,6 +266,8 @@ void esel_gr( PLAYER_WORK *w )
 /*	groove (10 and 11), if the side mixes them, then its assist type	*/
 /*	(12 and 13), if the match has them								*/
 /*==============================================================*/
+static Sint8 ask_rnd[2] ;	/* the fighter came by the random cell: so do the rest, each shown and flashed as a choice is */
+
 static int as_ask( void )	/* whole teams only */
 {
 	return assists_on() && SelectWork.end_ratio != 1 ;
@@ -280,7 +282,6 @@ static void ask_start( PLAYER_WORK *w, int step )
 	SelectWork.free_timer1[w->pl_id] = 4 ;
 	SelectWork.sel_wait_flag[w->pl_id] = 0 ;
 	as_home[w->pl_id] = step == 12 ;
-	as_home_cur[w->pl_id] = 0 ;
 	if( step == 10 ) esel_sel_gv_inick( w ) ;
 }
 
@@ -365,6 +366,7 @@ void esel_char( PLAYER_WORK *w )
 				mix_full[w->pl_id] = esel_char_exit_ck( w ) ;
 				esel_same_char_ck( w ) ;
 				if( Sys->cs_mode_flag != HOME_COLOR_EDIT && Sys->back_load_flag ) load_req_player_face_once( w, w->team_cnt - 1 ) ;
+				ask_rnd[w->pl_id] = sw->now_sel_no[w->pl_id] == SEL_DC_RANDOM_C || sw->now_sel_no[w->pl_id] == SEL_DC_RANDOM_S || w->rate_gx ;
 				ask_start( w, mix_on[w->pl_id] ? 10 : 12 ) ;
 				break ;
 			}
@@ -411,7 +413,8 @@ void esel_char( PLAYER_WORK *w )
 	case 10 :	/* the fighter's groove */
 		key = w->sys_sw_buff->on ;
 		if( !sw->sel_timer ) key = KEY_BUTTON ;
-		if( !( key & KEY_BUTTON ) ){
+		if( ask_rnd[w->pl_id] ) esel_sel_gv( w ) ;
+		else if( !( key & KEY_BUTTON ) ){
 			esel_sel_gv( w ) ;
 			break ;
 		}
@@ -429,15 +432,13 @@ void esel_char( PLAYER_WORK *w )
 	case 12 :	/* the fighter's assist type */
 		key = w->sys_sw_buff->on ;
 		if( !sw->sel_timer ) key = KEY_BUTTON ;
-		if( !( key & KEY_BUTTON ) ){	/* down or right the next, up or left the one before, as on the arcade's */
-			key = ( key | w->sys_sw_buff->repeat ) & KEY_LEVER ;
-			if( !key ) break ;
-			as_home_cur[w->pl_id] = ( as_home_cur[w->pl_id] + ( key & ( KEY_UP | KEY_LEFT ) ? 2 : 1 ) ) % 3 ;
-			cs_snd_cur3( w->pl_id ) ;
+		if( ask_rnd[w->pl_id] ) esel_sel_gv_cur( w, 3 ) ;
+		else if( !( key & KEY_BUTTON ) ){	/* a list of three, moved as the grooves' */
+			esel_sel_gv_cur( w, 3 ) ;
 			break ;
 		}
-		if( w->team_cnt >= 1 && w->team_cnt <= 3 ) tag_assist[w->pl_id][w->team_cnt - 1] = as_home_cur[w->pl_id] ;
-		host_log( "select: side %d, member %d, character %d, assist %d", w->pl_id, w->team_cnt - 1, w->team_pl_type[w->team_cnt - 1], as_home_cur[w->pl_id] + 1 ) ;
+		if( w->team_cnt >= 1 && w->team_cnt <= 3 ) tag_assist[w->pl_id][w->team_cnt - 1] = sw->groove_cur[w->pl_id] ;
+		host_log( "select: side %d, member %d, character %d, assist %d", w->pl_id, w->team_cnt - 1, w->team_pl_type[w->team_cnt - 1], sw->groove_cur[w->pl_id] + 1 ) ;
 		ask_done( w ) ;
 		break ;
 	case 13 :
@@ -1269,32 +1270,16 @@ extern void ex_bank_take( int side, int k ) ;
 static void esel_sel_gv( register PLAYER_WORK *w )
 {
 	Sint8 n ;
-	Uint16 on, ex, key ;
-	Sint8 old ;
 	Sint8 list[15] ;	/* six grooves, eight EX and the mixed entry */
 	Sint8 cur ;
 
-	on = w->sys_sw_buff->on ;
-	key = ( on | w->sys_sw_buff->repeat ) & ( KEY_UP | KEY_DOWN ) ;
-	ex = on & KEY_START ;
-	old = SelectWork.groove_cur[w->pl_id] ;
 	n = 0 ;
 	esel_sel_gv_sub0( list, &n, w->pl_id ) ;
 #ifdef HOST_PORT
 	if( w->rate_y == 0 && w->routine_0 < 10 && mix_mode() ) list[n ++] = MIX_ENTRY ;
 	mix_cursor[w->pl_id] = 0 ;
 #endif
-	if( ex ) SelectWork.rnd_pl_type[w->pl_id] ^= 1 ;
-	if( SelectWork.rnd_pl_type[w->pl_id] ){
-		if( -- SelectWork.free_timer1[w->pl_id] <= 0 ){
-			SelectWork.free_timer1[w->pl_id] = 4 ;
-			SelectWork.groove_cur[w->pl_id] = ( SelectWork.groove_cur[w->pl_id] + n - 1 ) % n ;
-		}
-	} else if( key & KEY_UP ){
-		SelectWork.groove_cur[w->pl_id] = ( SelectWork.groove_cur[w->pl_id] + n - 1 ) % n ;
-	} else if( key & KEY_DOWN ){
-		SelectWork.groove_cur[w->pl_id] = ( SelectWork.groove_cur[w->pl_id] + 1 ) % n ;
-	}
+	esel_sel_gv_cur( w, n ) ;
 	cur = SelectWork.groove_cur[w->pl_id] ;
 	w->groove = list[cur] ;
 #ifdef HOST_PORT
@@ -1310,7 +1295,39 @@ static void esel_sel_gv( register PLAYER_WORK *w )
 		ex_pick[w->pl_id] = list[cur] - 6 ;
 	}
 #endif
-	if( old != cur ) cs_snd_cur3( w->pl_id ) ;
+}
+
+/* the cursor of a list of n: up and down, round its ends, or spun by the start button */
+static void esel_sel_gv_cur( PLAYER_WORK *w, Sint8 n )
+{
+	Uint16 on, ex, key ;
+	Sint8 old ;
+
+	on = w->sys_sw_buff->on ;
+	key = ( on | w->sys_sw_buff->repeat ) & ( KEY_UP | KEY_DOWN ) ;
+	ex = on & KEY_START ;
+	old = SelectWork.groove_cur[w->pl_id] ;
+#ifdef HOST_PORT
+	if( w->rate_y == 0 && w->routine_0 >= 10 ){	/* a fighter's own: not spun, the random cell picks it */
+		ex = 0 ;
+		if( ask_rnd[w->pl_id] ){
+			SelectWork.groove_cur[w->pl_id] = Rnd() % n ;
+			return ;
+		}
+	}
+#endif
+	if( ex ) SelectWork.rnd_pl_type[w->pl_id] ^= 1 ;
+	if( SelectWork.rnd_pl_type[w->pl_id] ){
+		if( -- SelectWork.free_timer1[w->pl_id] <= 0 ){
+			SelectWork.free_timer1[w->pl_id] = 4 ;
+			SelectWork.groove_cur[w->pl_id] = ( SelectWork.groove_cur[w->pl_id] + n - 1 ) % n ;
+		}
+	} else if( key & KEY_UP ){
+		SelectWork.groove_cur[w->pl_id] = ( SelectWork.groove_cur[w->pl_id] + n - 1 ) % n ;
+	} else if( key & KEY_DOWN ){
+		SelectWork.groove_cur[w->pl_id] = ( SelectWork.groove_cur[w->pl_id] + 1 ) % n ;
+	}
+	if( old != SelectWork.groove_cur[w->pl_id] ) cs_snd_cur3( w->pl_id ) ;
 }
 
 /* the grooves a side may choose, in order */

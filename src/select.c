@@ -969,6 +969,7 @@ static const Float as_face_y[2] = { 179.0f, 71.8f } ;
 #define AS_FLASH	22	/* the one chosen blinks before they slide back, 4 frames on and 4 off as a fighter chosen does: with the slide, the game's own wait after a choice */
 static Sint8 as_step[2], as_cur[2], as_member[2] ;	/* 0 none, 1 sliding in, 2 choosing, 3 chosen: the blink and the slide back */
 static Sint16 as_cnt[2] ;
+static Sint8 as_rnd[2] ;	/* the fighter came by the random cell: so does its assist type */
 
 static void as_reset( void )
 {
@@ -985,7 +986,9 @@ static void as_start( PLAYER_WORK *w )
 {
 	if( !assists_on() || SelectWork.now_sel_no[w->pl_id] > 2 ) return ;
 	as_step[w->pl_id] = 1 ;
-	as_cur[w->pl_id] = 0 ;
+	as_rnd[w->pl_id] = sel_char_grid[SelectWork.cursor_pos[w->pl_id][1]][SelectWork.cursor_pos[w->pl_id][0]] == SEL_RANDOM_C
+		|| sel_char_grid[SelectWork.cursor_pos[w->pl_id][1]][SelectWork.cursor_pos[w->pl_id][0]] == SEL_RANDOM_S ;
+	as_cur[w->pl_id] = as_rnd[w->pl_id] ? Rnd() % 3 : 0 ;
 	as_cnt[w->pl_id] = 0 ;
 	as_member[w->pl_id] = SelectWork.now_sel_no[w->pl_id] ;
 }
@@ -1002,7 +1005,7 @@ static int as_move( PLAYER_WORK *w )
 		return 1 ;
 	case 2:
 		as_cnt[side] ++ ;
-		if( ( w->sys_sw_buff->on & ( KEY_START | KEY_BUTTON ) ) || ( Sys->cnt_3 <= 0 && !SEL_NO_TIME ) ){
+		if( as_rnd[side] || ( w->sys_sw_buff->on & ( KEY_START | KEY_BUTTON ) ) || ( Sys->cnt_3 <= 0 && !SEL_NO_TIME ) ){
 			tag_assist[side][as_member[side]] = as_cur[side] ;
 			host_log( "select: side %d, member %d, character %d, assist %d", side, as_member[side], w->pl_type, as_cur[side] + 1 ) ;
 			CpSnd_sl_vo_Req( side * 4 + 3, 8, 0 ) ;
@@ -1025,6 +1028,11 @@ static int as_move( PLAYER_WORK *w )
 static Uint32 as_dim( Uint32 col, int lit )
 {
 	return lit ? col : 0xff000000 | ( ( col >> 1 ) & 0x7f7f7f ) ;
+}
+
+Uint32 assist_colour( int type )
+{
+	return assist_col[type] ;
 }
 
 /* a type's numeral with its middle at (x, y), h high: in its colour (lit 0 dimmed, 2 white), in a black edge that wide and a white one round it */

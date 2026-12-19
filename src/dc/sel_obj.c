@@ -80,8 +80,9 @@ void esel_work_mov03( PLAYER_WORK *w )
 #ifdef HOST_PORT
 extern Sint8 ex_pick[2] ;
 extern Sint8 mix_cursor[2] ;
-extern Sint8 as_home[2], as_home_cur[2] ;
-extern void assist_numeral( Float x, Float y, Float z, Float h, int type, int lit, Float black, Float white ) ;	/* select.c */
+extern Sint8 as_home[2] ;
+extern const char *const assist_no[3] ;	/* s_play.c */
+extern Uint32 assist_colour( int type ) ;	/* select.c */
 extern void mix_label( Float cx, Float y, Float z, Float height, Uint32 argb ) ;
 extern void ex_label( int k, Float cx, Float y, Float z, Float height, Uint32 argb ) ;
 #endif
@@ -139,6 +140,8 @@ static const char as_kind[PL_MAX][4] = {
 	[PL_ROLENTO] = "GPE",
 } ;
 
+#define AS_LETTER 17.0f		/* the height of its letters */
+
 static const char *as_kind_name( char kind )
 {
 	switch( kind ){
@@ -153,23 +156,33 @@ static const char *as_kind_name( char kind )
 	return "VARIETY" ;
 }
 
-/* the three of the side's last fighter, where the team's names stand, the cursor's lit: flash in the flash of the one chosen */
-static void as_rows( int side, int flash )
+/* the one the side's cursor is on, where a groove's name stands and in its letters: the numeral and the kind */
+static void as_label( int side, Uint32 argb )
 {
 	const PLAYER_WORK *p = &player_work[side] ;
-	int i, lit, no = p->team_cnt > 0 ? p->team_pl_type[p->team_cnt - 1] : 0 ;
-	Float x = side ? 282.0f : 0.0f, y ;
+	int cur = SelectWork.groove_cur[side], no = p->team_cnt > 0 ? p->team_pl_type[p->team_cnt - 1] : 0 ;
+	char str[24] ;
+	Float x ;
 
-	if( no < 0 || no >= PL_MAX ) return ;
-	for( i = 0 ; i < 3 ; i ++ ){
-		const char *str = as_kind_name( as_kind[no][i] ) ;
+	if( no < 0 || no >= PL_MAX || cur < 0 || cur > 2 ) return ;
+	sprintf( str, "%s %s", assist_no[cur], as_kind_name( as_kind[no][cur] ) ) ;
+	x = ( side ? 462.0f : 180.0f ) - host_style_width( CVS_FONT_PLAIN, str, AS_LETTER ) / 2.0f ;
+	host_style_text( CVS_FONT_PLAIN, x + 1.5f, 378.0f - AS_LETTER / 2.0f, 3.01f, str, AS_LETTER, 0xff000000 ) ;
+	host_style_text( CVS_FONT_PLAIN, x, 376.5f - AS_LETTER / 2.0f, 3.0f, str, AS_LETTER, argb ) ;
+}
 
-		lit = i == as_home_cur[side] ;
-		y = 349.0f + i * 23.0f ;
-		assist_numeral( x + 127.0f, y + 7.5f, 3.0f, 15.0f, i, lit ? 1 + flash : 0, 2.0f, 0.0f ) ;
-		host_style_text( CVS_FONT_PLAIN, x + 145.0f, y + 2.0f, 3.01f, str, 13.0f, 0xff000000 ) ;
-		host_style_text( CVS_FONT_PLAIN, x + 144.0f, y + 1.0f, 3.0f, str, 13.0f, !lit ? 0xff707070 : flash ? 0xffffff00 : 0xffffffff ) ;
-	}
+/* its pulse, as the groove names': from its colour to white and back */
+static void as_blink_ini( PLAYER_WORK *w, int type )
+{
+	Uint32 c = assist_colour( type ) ;
+
+	esel_com_blink00_ini( w, 0, 0, 32 ) ;
+	w->col.r = ( c >> 16 & 255 ) / 255.0f ;
+	w->col.g = ( c >> 8 & 255 ) / 255.0f ;
+	w->col.b = ( c & 255 ) / 255.0f ;
+	w->acc.x = ( 1.0f - w->col.r ) / 32.0f ;
+	w->acc.y = ( 1.0f - w->col.g ) / 32.0f ;
+	w->acc.z = ( 1.0f - w->col.b ) / 32.0f ;
 }
 #endif
 
@@ -190,6 +203,7 @@ void esel_work_mov04( PLAYER_WORK *w )
 			key = 6 + ex_pick[w->id] ;
 			obj = ex_pick[w->id] < 2 ? 6 + ex_pick[w->id] : no ;
 		}
+		if( as_home[w->id] ) key = 14 + SelectWork.groove_cur[w->id] ;	/* a fighter's assist type, chosen in the same place */
 #endif
 		switch( w->routine_0 ){
 		case 0:
@@ -205,6 +219,11 @@ void esel_work_mov04( PLAYER_WORK *w )
 				w->routine_0 ++ ;
 				w->timer0 = 0 ;
 				w->col = ( esel_fad_tbl + 9 )[no] ;
+#ifdef HOST_PORT	/* chosen as it changed: by the random cell */
+				w->dir = key ;
+				w->obj_no = w->rate_x + obj ;
+				w->obj = scene_head->obj[w->rate_x + obj] ;
+#endif
 				return ;
 			}
 			if( w->dir != key ){
@@ -212,6 +231,9 @@ void esel_work_mov04( PLAYER_WORK *w )
 				esel_com_blink00_ini( w, no + 9, 0, 32 ) ;
 				w->obj_no = w->rate_x + obj ;
 				w->obj = scene_head->obj[w->rate_x + obj] ;
+#ifdef HOST_PORT
+				if( as_home[w->id] ) as_blink_ini( w, SelectWork.groove_cur[w->id] ) ;
+#endif
 			} else {
 				esel_com_blink00_mov( w ) ;
 			}
@@ -233,13 +255,17 @@ void esel_work_mov04( PLAYER_WORK *w )
 		if( no >= 6 ){
 			if( ex_pick[w->id] >= 2 ){
 				w->in_screen = 0 ;
-				ex_label( ex_pick[w->id], w->id ? 462.0f : 180.0f, 366.0f, 3.0f, 22.0f,
+				if( !as_home[w->id] ) ex_label( ex_pick[w->id], w->id ? 462.0f : 180.0f, 366.0f, 3.0f, 22.0f,
 					w->routine_0 == 2 && ( w->timer0 / 2 ) % 2 ? 0xffffff00 : 0 ) ;
 			} else w->in_screen = 1 ;
 		} else w->in_screen = 1 ;
-		if( as_home[w->id] ){	/* a fighter's assist type, chosen in the same place */
+		if( as_home[w->id] ){
+			Uint32 argb = assist_colour( SelectWork.groove_cur[w->id] ) ;
+
 			w->in_screen = 0 ;
-			as_rows( w->id, w->routine_0 == 2 && ( w->timer0 / 2 ) % 2 ) ;
+			if( w->routine_0 == 2 && ( w->timer0 / 2 ) % 2 ) argb = 0xffffffff ;
+			else if( w->routine_0 == 1 && w->dir == key ) argb = 0xff000000 | ( int )( w->col.r * 255.0f ) << 16 | ( int )( w->col.g * 255.0f ) << 8 | ( int )( w->col.b * 255.0f ) ;
+			as_label( w->id, argb ) ;
 		}
 		if( mix_cursor[w->id] ){
 			w->in_screen = 0 ;
