@@ -211,13 +211,17 @@ static void cut(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_t in
     }
 }
 
-/* a smoothing cubic (a B-spline): the weights of the four texels round a place f past the second */
+/* a cubic between a smoothing and an exact one (Mitchell's, B 0.6 and C 0.2): corners stay square, and slants don't
+   show the sheet's steps */
+static float cubic(float x) {
+    x = fabsf(x);
+    return x < 1.0f ? (0.9000f * x - 1.6000f) * x * x + 0.8000f
+         : x < 2.0f ? ((1.6000f - 0.3000f * x) * x - 2.8000f) * x + 1.6000f : 0.0f;
+}
+
+/* the weights of the four texels round a place f past the second */
 static void weights(float f, float k[4]) {
-    const float e = 1.0f - f;
-    k[0] = e * e * e / 6.0f;
-    k[1] = (4.0f + f * f * (3.0f * f - 6.0f)) / 6.0f;
-    k[2] = (4.0f + e * e * (3.0f * e - 6.0f)) / 6.0f;
-    k[3] = f * f * f / 6.0f;
+    k[0] = cubic(f + 1.0f), k[1] = cubic(f), k[2] = cubic(1.0f - f), k[3] = cubic(2.0f - f);
 }
 
 /* the ink at the atlas's size, 0 to 1: a letter kept as it is copied, a smaller one drawn larger without the steps of
