@@ -852,8 +852,8 @@ static void tag_check( PLAYER_WORK *w )
 		tag_computer( w ) ;
 		return ;
 	}
-	for( k = 0 ; host_assist && k < 2 ; k ++ ){	/* LK+MP calls the next member as an assist, LP+MK the one after, the same way */
-		static const Uint32 call[2] = { KEY_LK | KEY_MP, KEY_LP | KEY_MK } ;
+	for( k = 0 ; host_assist && k < 2 ; k ++ ){	/* LK+HP calls the next member as an assist, LP+HK the one after, the same way */
+		static const Uint32 call[2] = { KEY_LK | KEY_HP, KEY_LP | KEY_HK } ;
 		int pressed = ( w->pl_sw_buff.on & call[k] ) != 0 ;
 
 		j = w->team_no + 1 + k ;

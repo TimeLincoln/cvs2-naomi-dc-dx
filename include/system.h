@@ -27,7 +27,7 @@ extern int host_framedata ;	/* the host's frame data readout (disp.c's framedata
 extern int host_inputs ;	/* the host's input history (disp.c's inputs_move): 1 shows each side's last frames' stick and buttons */
 extern int host_hitboxes ;	/* the host's hitbox overlay (disp.c's hitbox_disp): 1 draws the boxes the hit checks use */
 extern void *host_tag_bank( int i ) ;
-extern int host_assist ;	/* tag assists on: LK+MP and LP+MK call a waiting member to do a move (pl_main.c) */
+extern int host_assist ;	/* tag assists on: LK+HP and LP+HK call a waiting member to do a move (pl_main.c) */
 extern int host_assist_test( int what ) ;	/* restart.c: the test run's CVS2_ASSIST_TEST: 0 the sweep's, 1 its type, 2 its character, 3 its vitality (-1 none) */
 extern int host_tag ;	/* the host's tag = on: MP+HK or HP+MK brings a waiting team member in (pl_main.c) */
 extern int host_red ;	/* red health on (the setup screen's RED HEALTH row, or a replay's): a part of each hit can come back (hit.c, pl_main.c) */

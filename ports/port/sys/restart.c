@@ -75,7 +75,7 @@ int host_assist_test(int what) {
 }
 
 int host_tag;       /* the match is a tag one, chosen in the mode menu (or a replay's) */
-int host_assist = 1;    /* tag assists on: LK+MP and LP+MK call a waiting member to do a move (pl_main.c); with 0 a tag match is as it was */
+int host_assist = 1;    /* tag assists on: LK+HP and LP+HK call a waiting member to do a move (pl_main.c); with 0 a tag match is as it was */
 int host_red;       /* red health on, from the setup screen's RED HEALTH row (or a replay's) */
 int host_red_cap[2]; /* each side's fighter's red health ceiling: the most it can heal back to, in vitality */
 int host_dmg = 4;   /* the match's damage, in quarters (4 is as the game has it), chosen on the setup screen (or a replay's) */

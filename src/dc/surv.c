@@ -2053,7 +2053,7 @@ void host_setup_draw( int mode, int setup_row, int team_kind, int ex_on, int vs_
 		{ "First to win 5 rounds wins.", "" },
 		{ "First to win 10 rounds wins.", "" } } ;
 	static const char *const exit_help[2] = { "Back to the mode select.", "" } ;
-	static const char *const assist_help[2] = { "", "LK+MP or LP+MK to call assist." } ;	/* the first line left for its words to be set */
+	static const char *const assist_help[2] = { "Call a teammate in to attack.", "LK+HP or LP+HK to call assist." } ;
 	static const char *const red_help[2] = { "", "" } ;	/* the red health row's: left for its words to be set */
 	static const char *const dmg_help[2] = { "", "" } ;	/* the damage row's: left for its words to be set */
 	extern char **home_help[] ;	/* home_menu.c */
