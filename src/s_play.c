@@ -314,47 +314,60 @@ static void stage_init( void )
 /*			until a key, its sounds, and the fade out			*/
 /*==============================================================*/
 #ifdef TARGET_DC
-extern void win_box_disp( NLVERTEX01 *vt ) ;	/* a box from corner vt[0] to vt[1], in vt[0]'s colour */
+#include "../ports/port/include/cvs_fonts.h"
+#define VS_FACE_HALF	93.4f	/* from a portrait's middle to the middle of its border, along the axes, and between two portraits' middles */
+#define VS_FACE_IN	89.5f	/* to the border's inner edge */
+#define VS_FACE_Z	29.9f	/* just in front of the portraits, behind the VS */
 
-/* a box of one colour */
-static void surv_vs_box( Float x0, Float y0, Float x1, Float y1, Float z, Uint32 col )
+/* a triangle pointing down to (x, y), its top edge h above */
+static void vs_triangle( Float x, Float y, Float h, Float z, Uint32 col )
 {
-	NLVERTEX01 vt[2] ;
+	NLVERTEX00 v[3] ;
 
-	vt[0].x = x0 ;
-	vt[0].y = y0 ;
-	vt[1].x = x1 ;
-	vt[1].y = y1 ;
-	vt[0].z = vt[1].z = z ;
-	vt[0].col = vt[1].col = col ;
-	win_box_disp( vt ) ;
+	v[0].x = x - h + CS_Adjust_X ;
+	v[1].x = x + h + CS_Adjust_X ;
+	v[2].x = x + CS_Adjust_X ;
+	v[0].y = v[1].y = y - h + CS_Adjust_Y ;
+	v[2].y = y + CS_Adjust_Y ;
+	v[0].z = v[1].z = v[2].z = z ;
+	v[0].col = v[1].col = v[2].col = col ;
+	nlDispStripCoordMode( 0 ) ;
+	nlDispStrip( 3, v ) ;
 }
 
-/* a ratio run's versus screen: the select's ratio bar of each side, still: its members' ratios, coloured by ratio: 1 yellow,
-   2 green, 3 light blue, 4 purple */
+/* a lettering style's text about x */
+static void vs_label( int style, Float x, Float y, Float height, const char *str )
+{
+	host_style_text( style, x - host_style_width( style, str, height ) / 2.0f + CS_Adjust_X, y + CS_Adjust_Y, VS_FACE_Z - 0.2f, str, height, 0xffffffffu ) ;
+}
+
+/* a ratio run's versus screen: each member's ratio in the bottom corner of its portrait, coloured by ratio (1 yellow, 2 green,
+   3 light blue, 4 purple), a fallen one's grey */
 static void surv_vs_ratio_disp( void )
 {
-	int side, i, n, sum, share ;
-	Float x, x0, x1, w ;
+	static const Uint32 fill[] = { 0xfffff809, 0xff20f809, 0xff09d2ff, 0xffb88cff } ;
+	int side, i, at, ratio ;
+	char no[2] ;
+	Float x, y ;
 
+	if( Sys->cnt_3 < 127 || Sys->cnt_3 > 175 ) return ;	/* while the portraits stand in their places */
 	for( side = 0 ; side < 2 ; side ++ ){
-		PLAYER_WORK *w_ = &player_work[side] ;
+		PLAYER_WORK *w = &player_work[side] ;
 
-		if( w_->team_cnt < 1 ) continue ;
-		for( i = 0, sum = 0 ; i < w_->team_cnt && i < 3 ; i ++ ) sum += w_->team_ratio[w_->team_order[i]] + 1 ;
-		if( sum < 1 ) continue ;
-		x0 = side ? 386.0f : 107.0f ;
-		w = 148.0f ;
-		surv_vs_box( x0 - 6.0f, 407.0f, x0 + w + 6.0f, 437.0f, 3.2f, 0xff000000 ) ;
-		x = x0 ;
-		for( i = 0 ; i < w_->team_cnt && i < 3 ; i ++ ){
-			share = w_->team_ratio[w_->team_order[i]] + 1 ;
-			x1 = x + w * share / sum ;
-			surv_vs_box( x + 1.0f, 411.0f, x1 - 1.0f, 433.0f, 3.1f, surv_fallen( w_, w_->team_order[i] ) ? 0xff606060 : share == 1 ? 0xfffff809 : share == 2 ? 0xff20f809 : share == 3 ? 0xff09d2ff : 0xffb88cff ) ;
-			GTrPrint( ( int )( ( x + x1 ) / 2.0f - 8.0f ), 414, 9, "%d", share ) ;
-			x = x1 ;
+		for( i = 0 ; i < w->team_cnt && i < 3 ; i ++ ){
+			ratio = w->team_ratio[i] ;
+			if( ratio < 0 || ratio > 3 ) continue ;
+			at = w->team_cnt == 1 ? 1 : w->team_cnt == 2 ? i * 2 : i ;	/* its place of the three, as the faces' (vs_obj.c) */
+			x = at == 1 ? 117.6f : 211.0f ;
+			if( side ) x = 640.0f - x ;
+			y = 168.0f + at * VS_FACE_HALF ;
+			vs_triangle( x, y + VS_FACE_HALF, 56.0f, VS_FACE_Z, 0xff000000 ) ;
+			vs_triangle( x, y + VS_FACE_IN, 46.4f, VS_FACE_Z - 0.1f, surv_fallen( w, i ) ? 0xff606060 : fill[ratio] ) ;
+			vs_label( CVS_FONT_NAME, x, y + VS_FACE_IN - 43.0f, 9.0f, "RATIO" ) ;
+			no[0] = '1' + ratio ;
+			no[1] = 0 ;
+			vs_label( CVS_FONT_HUD, x, y + VS_FACE_IN - 31.0f, 20.0f, no ) ;
 		}
-		GTrPrint( ( int )x0, 392, 9, "RATIO" ) ;
 	}
 }
 #endif
@@ -414,6 +427,12 @@ static void start_demo( void )
 		scene_load( SCENE_COMMON ) ;
 		Sys->r_no_4 ++ ;
 		Dm03_set() ;
+#ifdef TARGET_DC
+		if( surv_team && !Sys->battle_type ){
+			host_style_load( CVS_FONT_NAME ) ;
+			host_style_load( CVS_FONT_HUD ) ;
+		}
+#endif
 		Sys->r_no_5 = 0 ;
 		Sys->r_no_6 = 0 ;
 		Sys->r_no_7 = 0 ;
