@@ -465,6 +465,10 @@ void Player_trans( void )
 		w = &player_work[i] ;
 		if( w->in_screen ) push_stack( w ) ;
 	}
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	for( i = 0 ; i < 2 ; i ++ )
+		if( assist_out( i ) && assist_work[i].in_screen ) push_stack( &assist_work[i] ) ;	/* a tag assist, behind them */
+#endif
 }
 
 /****************************************************************/

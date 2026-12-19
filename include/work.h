@@ -185,6 +185,13 @@ extern Uint8 unk_0C240B14[0xc] ;
 
 /* the fighters and the draw lists */
 extern PLAYER_WORK player_work[2] ;	/* the two fighters */
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+extern PLAYER_WORK assist_work[2] ;	/* each side's member called as a tag assist, a fighter of its own (pl_main.c) */
+extern int assist_is( PLAYER_WORK *w ) ;	/* whether w is one */
+extern PLAYER_WORK *assist_out( int side ) ;	/* the side's, while one is out, else NULL */
+#else
+#define assist_is( w )	0
+#endif
 extern PL_ADRS pl_table_bin[PL_BANKS] ;	/* each fighter's PL_ADRS */
 extern PLAYER_WORK *Trans_stk_ptr[PRIO_MAX][128] ;	/* the works drawn at each priority, and how many */
 extern Sint8 Trans_stk_ctr[PRIO_MAX] ;
