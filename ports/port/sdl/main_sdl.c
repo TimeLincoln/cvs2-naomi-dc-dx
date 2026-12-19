@@ -784,6 +784,7 @@ static void glyph_load(int id, const char* name, int size) {
     snprintf(file, sizeof file, "glyphs/%s.png", name);
     png = SDL_LoadPNG(host_save_path(file));
     if (png == NULL) {
+        host_log("glyphs: %s not loaded (%s)", host_save_path(file), SDL_GetError());
         return;
     }
     argb = SDL_ConvertSurface(png, SDL_PIXELFORMAT_ARGB8888);
@@ -2605,6 +2606,7 @@ int main(int argc, char** argv) {
                 continue;
             }
             ss_prepare();       /* the restart cleared the board's and the textures' settings that states need */
+            glyphs_load();      /* and the input display's glyphs */
             gpu_restart(0);
             rd_quality(config_get("render"));   /* reset by the switch */
             SDL_SetWindowTitle(window, game_title());
@@ -2705,6 +2707,7 @@ int main(int argc, char** argv) {
                 gpu_restart(1);
                 sdl_save_flush();
                 host_restart();
+                glyphs_load();
                 gpu_restart(0);
                 rd_quality(config_get("render"));
                 rd_begin_frame();
