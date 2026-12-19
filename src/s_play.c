@@ -352,6 +352,7 @@ static void vs_label( Float x, Float y, Float height, const char *str, Uint32 co
 static void vs_assist( Float x, Float y, int side, int type )
 {
 	static const char *const no[] = { CVS_ROMAN_1, CVS_ROMAN_2, CVS_ROMAN_3 } ;
+	static const Uint32 col[] = { 0xfff0ef07, 0xffcb6a07, 0xffef2f00 } ;	/* yellow, orange, red */
 	NLVERTEX00 v[4] ;
 	Float half ;
 	int i ;
@@ -370,7 +371,8 @@ static void vs_assist( Float x, Float y, int side, int type )
 	}
 	nlDispStripCoordMode( 0 ) ;
 	nlDispStrip( 4, v ) ;
-	vs_label( x - host_style_width( CVS_FONT_PLAIN, no[type], VS_TAG_H ) / 2.0f, y - VS_TAG_H / 2.0f, VS_TAG_H, no[type], 0xffffffff ) ;
+	x += side ? -2.0f : 2.0f ;	/* toward the corner: the border there is black too, and the numeral sits in the middle of both */
+	vs_label( x - host_style_width( CVS_FONT_PLAIN, no[type], VS_TAG_H ) / 2.0f, y - VS_TAG_H / 2.0f, VS_TAG_H, no[type], col[type] ) ;
 }
 
 /* what the versus screen marks on the portraits: a ratio run's ratios, 3 on 3 having none to show, and a tag match's assists */
