@@ -328,4 +328,6 @@ static const Style STYLES[] = {
     { HUDSMALL_GLYPHS, sizeof HUDSMALL_GLYPHS / sizeof(Glyph), INK_DARK, 255, 192, 0x000, 0xfff, 8, 0, 0, 17 },
     { HOLLOW_GLYPHS, sizeof HOLLOW_GLYPHS / sizeof(Glyph), INK_TILE, 255, 192, 0, 0, 0, 0, 0, 1 },
     { GOLD_GLYPHS, sizeof GOLD_GLYPHS / sizeof(Glyph), INK_ALPHA, 136, 192, 0xfc0, 0, 0, 0, 0, 4 },
+    { HUD_GLYPHS, sizeof HUD_GLYPHS / sizeof(Glyph), INK_DARK, 255, 192, 0x000, 0, 0, 0, 0, 17 },
+    { NAME_GLYPHS, sizeof NAME_GLYPHS / sizeof(Glyph), INK_DARK, 255, 192, 0x000, 0, 0, 0, 0, 9 },
 };

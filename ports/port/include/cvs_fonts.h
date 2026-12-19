@@ -17,6 +17,8 @@ enum {
     CVS_FONT_HUDSMALL,  /* and its small ones */
     CVS_FONT_HOLLOW,    /* outlined digits */
     CVS_FONT_GOLD,      /* "Groove Point Ranking" */
+    CVS_FONT_HUDPLAIN,  /* the fight's large digits, black alone: no edge, no shadow */
+    CVS_FONT_NAMEPLAIN, /* the name plates' letters, as the disc has them: black, no outline */
     CVS_FONT_COUNT
 };
 

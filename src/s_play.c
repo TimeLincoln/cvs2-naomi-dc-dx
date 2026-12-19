@@ -364,10 +364,10 @@ static void surv_vs_ratio_disp( void )
 			y = 168.0f + at * VS_FACE_HALF ;
 			vs_triangle( x, y + VS_FACE_HALF, 56.0f, VS_FACE_Z, 0xff000000 ) ;
 			vs_triangle( x, y + VS_FACE_IN, 46.4f, VS_FACE_Z - 0.1f, surv_fallen( w, i ) ? 0xff606060 : fill[ratio] ) ;
-			vs_label( CVS_FONT_NAME, x - host_style_width( CVS_FONT_NAME, "RATIO", 9.0f ) / 2.0f, y + VS_FACE_IN - 43.0f, 9.0f, "RATIO" ) ;
+			vs_label( CVS_FONT_NAMEPLAIN, x - host_style_width( CVS_FONT_NAMEPLAIN, "RATIO", 9.0f ) / 2.0f, y + VS_FACE_IN - 43.0f, 9.0f, "RATIO" ) ;
 			no[0] = '1' + ratio ;
 			no[1] = 0 ;
-			vs_label( CVS_FONT_HUD, x - foot[ratio] * 20.0f, y + VS_FACE_IN - 31.0f, 20.0f, no ) ;
+			vs_label( CVS_FONT_HUDPLAIN, x - foot[ratio] * 20.0f, y + VS_FACE_IN - 31.0f, 20.0f, no ) ;
 		}
 	}
 }
@@ -430,8 +430,8 @@ static void start_demo( void )
 		Dm03_set() ;
 #ifdef TARGET_DC
 		if( surv_team && !Sys->battle_type ){
-			host_style_load( CVS_FONT_NAME ) ;
-			host_style_load( CVS_FONT_HUD ) ;
+			host_style_load( CVS_FONT_NAMEPLAIN ) ;
+			host_style_load( CVS_FONT_HUDPLAIN ) ;
 		}
 #endif
 		Sys->r_no_5 = 0 ;
