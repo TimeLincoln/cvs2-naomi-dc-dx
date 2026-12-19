@@ -263,7 +263,7 @@ static const Glyph NET_GLYPHS[] = {
 };
 
 static const Glyph HUD_GLYPHS[] = {
-    { '0', 8, 229, 36, 23, 27, -24, 24 },
+    { '0', 8, 229, 33, 23, 30, -27, 24 },
     { '1', 8, 8, 1, 16, 29, -27, 24 },
     { '2', 8, 36, 1, 24, 29, -27, 24 },
     { '3', 8, 68, 1, 23, 30, -27, 24 },
@@ -272,7 +272,7 @@ static const Glyph HUD_GLYPHS[] = {
     { '6', 8, 165, 1, 23, 30, -27, 24 },
     { '7', 8, 197, 1, 23, 29, -27, 24 },
     { '8', 8, 228, 1, 24, 30, -27, 24 },
-    { '9', 8, 196, 36, 23, 27, -24, 24 },
+    { '9', 8, 196, 33, 23, 30, -27, 24 },
 };
 
 static const Glyph HUDSMALL_GLYPHS[] = {
@@ -323,8 +323,8 @@ static const Style STYLES[] = {
     { NAME_GLYPHS, sizeof NAME_GLYPHS / sizeof(Glyph), 1, 1 },
     { MESSAGE_GLYPHS, sizeof MESSAGE_GLYPHS / sizeof(Glyph), 1, 1 },
     { NET_GLYPHS, sizeof NET_GLYPHS / sizeof(Glyph), 0, 1 },
-    { HUD_GLYPHS, sizeof HUD_GLYPHS / sizeof(Glyph), 0, 3 },
-    { HUDSMALL_GLYPHS, sizeof HUDSMALL_GLYPHS / sizeof(Glyph), 0, 2 },
+    { HUD_GLYPHS, sizeof HUD_GLYPHS / sizeof(Glyph), 3, 0 },
+    { HUDSMALL_GLYPHS, sizeof HUDSMALL_GLYPHS / sizeof(Glyph), 3, 0 },
     { HOLLOW_GLYPHS, sizeof HOLLOW_GLYPHS / sizeof(Glyph), 0, 3 },
     { GOLD_GLYPHS, sizeof GOLD_GLYPHS / sizeof(Glyph), 2, 1 },
 };

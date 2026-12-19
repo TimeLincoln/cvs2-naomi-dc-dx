@@ -1,7 +1,9 @@
+#include <stdio.h>
 /*
  * cvs_fonts.c  Text in the game's own lettering (cvs_fonts.h). Each style's letters are cut out of the screens'
  * textures into one of its own: a letter's body is the light, dark or gold pixels in its rectangle, and with it
- * comes what lies within a few pixels round them (its outline and shadow).
+ * comes what lies within a few pixels round them (its outline and shadow). A style whose letters each have a tile
+ * of their own (body 3) is cut by the rectangle alone, which then holds the whole letter with its outline and shadow.
  */
 #include <stdlib.h>
 #include <string.h>
@@ -92,6 +94,14 @@ static void body_of(const RD_TEXTURE* t, const Style* st, const Glyph* g, uint8_
     static uint8_t seen[BOX][BOX];
     int pass, largest = 0, x, y;
     memset(own, 0, BOX * BOX);
+    if (st->body == 3) {        /* a letter laid out on its own tile: the rectangle as it is */
+        for (y = 0; y < g->h; y++) {
+            for (x = 0; x < g->w; x++) {
+                own[y + margin][x + margin] = 1;
+            }
+        }
+        return;
+    }
     for (pass = 0; pass < 2; pass++) {
         memset(seen, 0, sizeof seen);
         for (y = 0; y < g->h; y++) {
