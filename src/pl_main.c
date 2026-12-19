@@ -42,6 +42,9 @@ static void tag_vital( PLAYER_WORK *w ) ;
 static void assist_move( void ) ;
 static void assist_sweep( void ) ;
 static int assist_call( PLAYER_WORK *p, int j ) ;
+static void assist_draw( int side ) ;
+static int assist_computer( PLAYER_WORK *w ) ;
+static Uint8 assist_drawn[2] ;	/* whether a computer side has drawn its checks for the match */
 static void assist_clear( int side ) ;
 extern void tag_faces_send( PLAYER_WORK *pl ) ;	/* tex_load.c */
 int assist_is( PLAYER_WORK *w ) ;
@@ -542,6 +545,8 @@ static void tag_vital( PLAYER_WORK *w )
 	if( !tag_now && !Sys->round && !w->team_no ){
 		tag_hp[side][0] = tag_hp[side][1] = tag_hp[side][2] = 0 ;
 		tag_red[side][0] = tag_red[side][1] = tag_red[side][2] = 0 ;
+		assist_drawn[side] = 0 ;	/* a computer draws its checks again */
+		if( w->pl_enemy_flag && host_assist ) assist_draw( side ) ;
 	}
 	if( Sys->cs_mode_flag == HOME_TRAINING ) return ;	/* training fills everyone up */
 	if( Sys->win_player != side && tag_hp[side][m] ) w->damage_new = w->damage_old = w->damage_max * ( tag_hp[side][m] - 1 ) / 1000 ;
@@ -815,6 +820,7 @@ static void tag_check( PLAYER_WORK *w )
 		return ;
 	}
 	if( w->pl_enemy_flag ){
+		if( assist_computer( w ) ) return ;
 		tag_computer( w ) ;
 		return ;
 	}
@@ -880,8 +886,10 @@ typedef struct {
 	Sint8 type ;	/* I, II or III as 0, 1, 2 */
 	Sint8 chr ;	/* its character */
 	Uint8 entry, motion ;
-	Uint8 moved, hit, hurt, landed, jumped, dead ;	/* what happened to it */
-	Uint8 charge ;	/* the frames it has held the stick for a charged move */
+	Uint8 moved, normal, hit, hurt, landed, jumped, dead ;	/* what happened to it */
+	Uint8 charge, tries ;	/* the charge held, and the times its command was made again for a move that did not come */
+	Sint16 lastx ;	/* where it stood a frame ago, and the frames it has not moved on foot: against a wall it acts where it is */
+	Uint8 still ;	/* the frames it has held the stick for a charged move */
 	Uint8 n, step, left ;	/* its script: the steps, the one it is at, the frames it has */
 	Sint16 timer ;	/* frames in the phase */
 	Sint16 age ;	/* frames since it was called */
@@ -922,7 +930,7 @@ static const ASSIST_MOVE assist_tbl[48][3] = {
 	[PL_KYO] = { AG( MO_DP, KEY_MP ), AD( MO_421, KEY_MK ), AP( MO_BTN, KEY_HK ) },
 	[PL_IORI] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MP ) },
 	[PL_TERRY] = { AJ( MO_CHD, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MP ) },
-	[PL_RYO] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AJ( MO_CHB, KEY_MK ) },
+	[PL_RYO] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AJ( MO_CH16, KEY_MK ) },
 	[PL_MAI] = { AG( MO_QCB, KEY_MP ), AG( MO_QCF, KEY_MP ), AJ( MO_HCF, KEY_MK ) },
 	[PL_KIM] = { AJ( MO_CHD, KEY_MK ), AD( MO_QCB, KEY_MK ), AP( MO_QCF, KEY_MK ) },
 	[PL_GEESE] = { AG( MO_QCF, KEY_HP ), AG( MO_QCF, KEY_LP ), AG( MO_HCB, KEY_MK ) },
@@ -930,7 +938,7 @@ static const ASSIST_MOVE assist_tbl[48][3] = {
 	[PL_RAIDEN] = { AJ( MO_CHB, KEY_MP ), AG( MO_HCB, KEY_MP ), AP( MO_BTN, KEY_HK ) },
 	[PL_RUGAL] = { AG( MO_DP, KEY_MK ), AG( MO_QCF, KEY_MP ), AG( MO_HCF, KEY_MK ) },
 	[PL_VICE] = { AG( MO_QCB, KEY_MK ), AD( MO_QCB, KEY_MP ), AP( MO_BTN, KEY_HK ) },
-	[PL_BENIMARU] = { AG( MO_DP, KEY_MP ), AD( MO_QCF, KEY_MK ), AP( MO_QCF, KEY_MP ) },
+	[PL_BENIMARU] = { AG( MO_QCF, KEY_MP ), AD( MO_QCF, KEY_MK ), AP( MO_QCF, KEY_MP ) },
 	[PL_YURI] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCF, KEY_MK ) },
 	[PL_KING] = { AG( MO_HCB, KEY_MK ), AG( MO_QCF, KEY_MK ), AJ( MO_421, KEY_MK ) },
 	[PL_NAKORURU] = { AG( MO_QCF, KEY_MP ), AD( MO_412, KEY_MP ), AP( MO_BTN, KEY_HK ) },
@@ -938,7 +946,7 @@ static const ASSIST_MOVE assist_tbl[48][3] = {
 	[PL_BALROG] = { AJ( MO_CHB, KEY_MK ), AJ( MO_CHB, KEY_MP ), AJ( MO_CHD, KEY_MP ) },
 	[PL_DAN] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MK ) },
 	[PL_JOE] = { AG( MO_DP, KEY_MK ), AG( MO_HCF, KEY_MP ), AJ( MO_CH16, KEY_MK ) },
-	[PL_EAGLE] = { AG( MO_DP, KEY_MP ), AD( MO_QCB, KEY_MP ), AJ( MO_QCB, KEY_MK ) },
+	[PL_EAGLE] = { AG( MO_DP, KEY_MP ), AD( MO_QCB, KEY_MP ), AP( MO_BTN, KEY_HK ) },
 	[PL_MAKI] = { AG( MO_QCF, KEY_MP ), AD( MO_QCF, KEY_MK ), AP( MO_BTN, KEY_HK ) },
 	[PL_KYOSUKE] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCF, KEY_MK ) },
 	[PL_ATHENA] = { AG( MO_DP, KEY_MP ), AG( MO_QCB, KEY_MP ), AP( MO_QCB, KEY_MK ) },
@@ -947,7 +955,7 @@ static const ASSIST_MOVE assist_tbl[48][3] = {
 	[PL_ROCK] = { AJ( MO_CHD, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MP ) },
 	[PL_HIBIKI] = { AG( MO_DP, KEY_MK ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MP ) },
 	[PL_HAOHMARU] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCF, KEY_MK ) },
-	[PL_YUN] = { AG( MO_DP, KEY_MP ), AD( MO_QCF, KEY_MP ), AD( MO_QCF, KEY_MK ) },
+	[PL_YUN] = { AG( MO_DP, KEY_MP ), AD( MO_QCF, KEY_MP ), AP( MO_BTN, KEY_HK ) },
 	[PL_SHIN_GOUKI] = { AG( MO_DP, KEY_MP ), AG( MO_QCF, KEY_MP ), AD( MO_QCB, KEY_MK ) },
 	[PL_GOD_RUGAL] = { AG( MO_DP, KEY_MK ), AG( MO_QCF, KEY_MP ), AG( MO_HCB, KEY_MP ) },
 	[PL_ROLENTO] = { AG( MO_QCF, KEY_MP ), AG( MO_DP, KEY_MK ), AP( MO_QCB, KEY_MP ) },
@@ -1016,9 +1024,9 @@ static void as_script( ASSIST_ST *s, int motion, Uint16 b )
 		if( s->charge < AS_CHARGE ) as_step( s, AS_CHARGE - s->charge, KEY_DOWN ) ;
 		as_step( s, 3, KEY_UP | b ) ;
 		break ;
-	case MO_CH16 :	/* held down and back, then up and forward */
+	case MO_CH16 :	/* held down and back, then forward */
 		if( s->charge < AS_CHARGE ) as_step( s, AS_CHARGE - s->charge, KEY_DOWN | KEY_BACK ) ;
-		as_step( s, 3, KEY_UP | KEY_FORWARD | b ) ;
+		as_step( s, 3, KEY_FORWARD | b ) ;
 		break ;
 	case MO_421 :
 		as_step( s, 3, KEY_BACK ) ;
@@ -1100,7 +1108,7 @@ static void assist_end( int side, int how, const char *why )
 	int m = s->member, j, k, ko = how == 1 || how == 4 ;
 
 	host_log( "assist: side %d, member %d (character %d, type %d), entry %d: %s, move %s, hit %s, hurt %s, %s after %d frames, vitality %d from %d",
-		side, m, s->chr, s->type + 1, s->entry, s->motion ? "set" : "none", s->moved ? "done" : "NOT DONE", s->hit ? "yes" : "no",
+		side, m, s->chr, s->type + 1, s->entry, s->motion ? "set" : "none", s->moved ? "done" : s->normal ? "a normal attack only" : "NOT DONE", s->hit ? "yes" : "no",
 		s->hurt ? "yes" : "no", why, s->age, a->damage_max ? a->damage_new * 1000 / a->damage_max : 0, s->hp0 ) ;
 	tag_keep_shots( a, m ) ;
 	if( ko ){
@@ -1118,7 +1126,9 @@ static void assist_end( int side, int how, const char *why )
 		tag_hp[side][m] = 1 ;
 		tag_red[side][m] = 0 ;
 	} else {
-		tag_hp[side][m] = a->damage_new > 0 ? a->damage_new * 1000 / a->damage_max + 1 : 1 ;
+		int now = a->damage_new > 0 ? a->damage_new * 1000 / a->damage_max : 0 ;
+
+		if( s->hurt || now < s->hp0 - 1 ) tag_hp[side][m] = now + 1 ;	/* what it came with, if nothing touched it (the sum rounds down) */
 		if( s->hurt ){
 			tag_red[side][m] = host_red ? s->red0 + 1 : 0 ;
 			if( tag_red[side][m] < tag_hp[side][m] ) tag_red[side][m] = tag_hp[side][m] ;
@@ -1258,6 +1268,7 @@ static void assist_drive( int side )
 	if( a->jump_flag ) s->jumped = 1 ;
 	else if( s->jumped ) s->landed = 1 ;
 	if( a->routine_2 == 7 || a->routine_2 == 8 ) s->moved = 1 ;
+	if( a->pl_atck_flag ) s->normal = 1 ;
 	if( a->damage_new < 0 ){
 		if( s->phase != AS_KO ) as_phase( s, AS_KO ) ;
 		s->hurt = 1 ;
@@ -1294,7 +1305,9 @@ static void assist_drive( int side )
 			/* landed: on foot to its place */
 		default :
 			keys = KEY_FORWARD ;
-			if( ahead <= 6 || s->timer > 200 ) goto act ;
+			s->still = ( int )a->xyz.x.w.h == s->lastx ? s->still + 1 : 0 ;
+			s->lastx = ( int )a->xyz.x.w.h ;
+			if( ahead <= 6 || s->timer > 200 || s->still > 8 ) goto act ;
 			break ;
 		}
 		break ;
@@ -1307,6 +1320,12 @@ static void assist_drive( int side )
 		break ;
 	case AS_WAITING :
 		if( s->moved && as_neutral( a ) && s->timer > 4 ) as_phase( s, AS_STAY ) ;
+		else if( !s->moved && s->timer > 30 && as_neutral( a ) && !s->hurt && s->tries < 1 && s->motion != MO_BTN && s->entry != EN_JP ){
+			s->tries ++ ;	/* the command did not take: once more, from standing */
+			s->charge = 0 ;
+			as_script( s, s->motion, s->btn ) ;
+			as_phase( s, AS_ACT ) ;
+		}
 		else if( !s->moved && s->timer > 40 && as_neutral( a ) ) as_phase( s, AS_STAY ) ;
 		else if( s->timer > 300 ) as_phase( s, AS_STAY ) ;
 		break ;
@@ -1368,6 +1387,177 @@ static int assist_ok( PLAYER_WORK *p, int j )
 }
 
 /* the member at team place j is called */
+
+/* the computer's assist calls: the checks of Marvel vs. Capcom 2's computer fighters, the 43 condition sets it can tell from what this game
+   keeps. Each is up to four terms all true: R a chance of 32, L the level of play, G the gauge's level, S seconds on point, A and D the
+   opponent in a box by the fighter (half sizes, then its centre: across in front, up), N the term turned about. A set with no chance in it is
+   given one of AS_CHANCE when it is drawn. A weight is how many fighters of that game used it */
+enum { C_R, C_L, C_G, C_S, C_A, C_D } ;
+typedef struct { Uint8 op, no ; Sint16 a, b, c, d ; } ASSIST_TERM ;
+typedef struct { Uint8 weight ; ASSIST_TERM t[4] ; } ASSIST_CHECK ;
+#define AS_CHANCE	16
+#define TR( n )		{ C_R, 0, n }
+#define NR( n )		{ C_R, 1, n }
+#define TL( n )		{ C_L, 0, n }
+#define NL( n )		{ C_L, 1, n }
+#define TG( n )		{ C_G, 0, n }
+#define NG( n )		{ C_G, 1, n }
+#define NS( n )		{ C_S, 1, n }
+#define TA( w, h, x, y )	{ C_A, 0, w, h, x, y }
+#define NA( w, h, x, y )	{ C_A, 1, w, h, x, y }
+#define TD( x, w, y, h )	{ C_D, 0, x, w, y, h }
+#define ND( x, w, y, h )	{ C_D, 1, x, w, y, h }
+static const ASSIST_CHECK assist_chk[] = {
+	{ 1, { TG( 1 ), TR( 16 ), TA( 240, 48, 128, 48 ), TR( 8 ) } },
+	{ 2, { TR( 16 ), NG( 5 ) } },
+	{ 1, { TL( 24 ), TR( 16 ) } },
+	{ 1, { NL( 24 ), TR( 10 ) } },
+	{ 1, { TL( 24 ), TR( 12 ) } },
+	{ 1, { NL( 24 ), TL( 16 ), TR( 8 ) } },
+	{ 1, { NL( 24 ), NL( 16 ), TR( 4 ) } },
+	{ 1, { TA( 64, 1, 64, 0 ), TL( 16 ), TR( 16 ) } },
+	{ 1, { TA( 64, 1, 64, 0 ), NL( 16 ), TR( 8 ) } },
+	{ 1, { NS( 10 ) } },
+	{ 1, { TR( 16 ), TG( 2 ), TA( 96, 48, 96, 48 ) } },
+	{ 3, { TR( 16 ) } },
+	{ 12, { { 0 } } },
+	{ 2, { TA( 64, 64, 16, 16 ) } },
+	{ 1, { TG( 3 ), TR( 16 ) } },
+	{ 4, { TR( 16 ), NG( 3 ) } },
+	{ 2, { TA( 128, 64, 128, 16 ) } },
+	{ 2, { TR( 16 ), TR( 10 ) } },
+	{ 9, { TR( 16 ), NG( 2 ) } },
+	{ 1, { TL( 16 ), TR( 6 ) } },
+	{ 1, { TR( 4 ) } },
+	{ 1, { TL( 18 ), TG( 5 ), NR( 4 ), TR( 4 ) } },
+	{ 1, { TL( 18 ), TG( 5 ), NR( 4 ), NR( 4 ) } },
+	{ 1, { TL( 18 ), NG( 5 ) } },
+	{ 1, { TG( 1 ), NR( 16 ) } },
+	{ 1, { TL( 24 ) } },
+	{ 2, { NG( 1 ) } },
+	{ 1, { TR( 12 ) } },
+	{ 2, { NR( 16 ), TD( 96, 32, 96, 24 ) } },
+	{ 2, { NR( 16 ), ND( 96, 32, 96, 24 ) } },
+	{ 1, { NG( 2 ) } },
+	{ 1, { TG( 3 ), TR( 18 ), NA( 64, 24, 64, 24 ) } },
+	{ 1, { TG( 3 ), NR( 18 ), TD( 64, 32, 80, 32 ) } },
+	{ 1, { TG( 3 ), NR( 18 ), ND( 64, 32, 80, 32 ) } },
+	{ 1, { TR( 8 ) } },
+	{ 1, { TG( 2 ), TR( 16 ) } },
+	{ 1, { TG( 1 ), TR( 16 ), TA( 80, 48, 80, 48 ), TR( 8 ) } },
+	{ 1, { NG( 1 ), TR( 6 ) } },
+	{ 1, { TR( 10 ) } },
+	{ 1, { NA( 192, 0, 0, 0 ), TA( 0, 32, 0, 128 ) } },
+	{ 1, { NL( 30 ) } },
+	{ 1, { TL( 16 ) } },
+	{ 1, { NL( 24 ), TR( 8 ) } },
+} ;
+#define AS_CHECKS	( int )( sizeof assist_chk / sizeof assist_chk[0] )
+static Uint8 assist_pick[2][3] ;	/* the three checks each computer side drew for the match */
+
+/* the three checks a side has for the match, drawn by their weights and each different, as a match starts */
+static void assist_draw( int side )
+{
+	int i, k, total, r ;
+
+	for( i = 0 ; i < 3 ; i ++ ){
+		total = 0 ;
+		for( k = 0 ; k < AS_CHECKS ; k ++ ){
+			int j, used = 0 ;
+
+			for( j = 0 ; j < i ; j ++ ) if( assist_pick[side][j] == k ) used = 1 ;
+			if( !used ) total += assist_chk[k].weight ;
+		}
+		r = ( int )( Rnd() % total ) ;
+		for( k = 0 ; k < AS_CHECKS ; k ++ ){
+			int j, used = 0 ;
+
+			for( j = 0 ; j < i ; j ++ ) if( assist_pick[side][j] == k ) used = 1 ;
+			if( used ) continue ;
+			if( r < assist_chk[k].weight ) break ;
+			r -= assist_chk[k].weight ;
+		}
+		assist_pick[side][i] = k ;
+	}
+	assist_drawn[side] = 1 ;
+	host_log( "assist: side %d drew checks %d %d %d of %d", side, assist_pick[side][0], assist_pick[side][1], assist_pick[side][2], AS_CHECKS ) ;
+}
+
+/* one term of a check */
+static int assist_term( PLAYER_WORK *w, const ASSIST_TERM *t )
+{
+	PLAYER_WORK *em = w->vs_player ;
+	int ok, dx, dy, unit ;
+
+	dx = ( int )em->xyz.x.w.h - ( int )w->xyz.x.w.h ;
+	if( w->chr_dir ) dx = -dx ;	/* in front of it is plus */
+	dy = ( int )em->xyz.y.w.h - ( int )w->xyz.y.w.h ;
+	unit = w->gauge_type == 4 ? 72 : 48 ;
+	switch( t->op ){
+	case C_R :
+		ok = ( int )( Rnd() & 31 ) < t->a ;
+		break ;
+	case C_L :
+		ok = w->pl_nando >= t->a ;
+		break ;
+	case C_G :
+		ok = w->sp_gauge >= t->a * unit ;
+		break ;
+	case C_S :
+		ok = tag_point[w->pl_id] > t->a * 60 ;
+		break ;
+	case C_A :
+		ok = abs( dx - t->c ) <= t->a && abs( dy - t->d ) <= t->b ;
+		break ;
+	default :	/* C_D: a zero half size takes any */
+		ok = ( !t->b || abs( dx - t->a ) <= t->b ) && ( !t->d || abs( dy - t->c ) <= t->d ) ;
+		break ;
+	}
+	return t->no ? !ok : ok ;
+}
+
+/* the computer's moment to call: it has just picked an attack script. Whether one of its checks holds, and the member it calls (more vitality, by
+   the level, as a tag's) is taken if it may be called */
+static int assist_computer( PLAYER_WORK *w )
+{
+	static const Uint8 healthier[32] = {
+		16, 16, 16, 16, 18, 18, 20, 20, 20, 20, 22, 22, 22, 24, 24, 24,
+		24, 24, 24, 24, 26, 26, 26, 26, 26, 26, 28, 28, 28, 30, 30, 30,
+	} ;
+	int side = w->pl_id, level = w->pl_nando > 31 ? 31 : w->pl_nando ;
+	int i, k, j, best, other, hit = -1 ;
+
+	if( !host_assist || !tag_cue[side] || assist_st[side].phase != AS_OFF || w->team_no + 1 >= w->team_cnt ) return 0 ;
+	if( !assist_drawn[side] ) assist_draw( side ) ;
+	for( i = 0 ; i < 3 && hit < 0 ; i ++ ){
+		const ASSIST_CHECK *c = &assist_chk[assist_pick[side][i]] ;
+		int ok = 1, chance = 0 ;
+
+		for( k = 0 ; k < 4 && c->t[k].op + c->t[k].a + c->t[k].b + c->t[k].c + c->t[k].d + c->t[k].no != 0 ; k ++ ){
+			if( c->t[k].op == C_R && !c->t[k].no ) chance = 1 ;
+			if( !assist_term( w, &c->t[k] ) ) ok = 0 ;
+		}
+		if( ok && !chance && ( int )( Rnd() & 31 ) >= AS_CHANCE ) ok = 0 ;
+		if( ok ) hit = i ;
+	}
+	if( hit < 0 ) return 0 ;
+	j = w->team_no + 1 ;
+	best = other = j ;
+	k = j + 1 ;
+	if( k < w->team_cnt ){
+		if( tag_health( w, k ) > tag_health( w, j ) ) best = k ;
+		else other = k ;
+	}
+	j = ( int )( Rnd() & 31 ) > healthier[level] ? other : best ;
+	if( !assist_call( w, j ) ){
+		k = j == best ? other : best ;
+		if( k == j || !assist_call( w, k ) ) return 0 ;	/* the other one, if the first may not be */
+	}
+	host_log( "assist: side %d called by its check %d (%d)", side, hit, assist_pick[side][hit] ) ;
+	tag_cue[side] = 0 ;
+	return 1 ;
+}
+
 static int assist_call( PLAYER_WORK *p, int j )
 {
 	int side = p->pl_id, m = p->team_order[j], type = tag_assist[side][m], chr = p->team_pl_type[m] ;
@@ -1385,23 +1575,28 @@ static int assist_call( PLAYER_WORK *p, int j )
    CVS2_ASSIST_TYPE say, again and again, the other side playing */
 static void assist_sweep( void )
 {
-	static Sint16 n ;
+	static Sint16 n, begun, last = 48 * 3 ;
 	int mode = host_assist_test( 0 ) ;
 	PLAYER_WORK *p = &player_work[0] ;
 
 	if( !mode || Sys->stage_timer < 300 || p->team_no >= p->team_cnt - 1 ) return ;
 	if( mode == 1 ) player_work[1].pl_enemy_flag = 0 ;
 	if( assist_st[0].phase != AS_OFF ){
-		assist_gap[0] = 20 ;
+		assist_gap[0] = 150 ;	/* the leaving one's picture is gone before another character's data is in its bank */
 		return ;
 	}
 	if( assist_gap[0] > 0 ){
 		assist_gap[0] -- ;
 		return ;
 	}
-	if( n >= ( mode == 1 ? 48 * 3 : 12 ) ){
-		if( n == ( mode == 1 ? 48 * 3 : 12 ) ) host_log( "assist: the sweep is done" ) ;
-		n = mode == 1 ? 48 * 3 + 1 : 13 ;
+	if( !begun ){
+		begun = 1 ;
+		if( mode == 1 && host_assist_test( 2 ) > 0 ) n = host_assist_test( 2 ) * 3 ;	/* from a character on */
+		if( mode == 1 && host_assist_test( 1 ) > 0 ) last = n + host_assist_test( 1 ) * 3 ;	/* for this many of them */
+	}
+	if( n >= ( mode == 1 ? last : 12 ) ){
+		if( n == ( mode == 1 ? last : 12 ) ) host_log( "assist: the sweep is done" ) ;
+		n = mode == 1 ? last + 1 : 13 ;
 		return ;
 	}
 	{
