@@ -30,6 +30,10 @@ void esel_work_mov09_01( PLAYER_WORK *w )
 
 	side = w->id % 16 ;
 	n = player_work[side].team_cnt - 1 ;
+#ifdef HOST_PORT
+	/* no members yet: the tables' first row, not the bytes before them, which differ by build (netplay compares this) */
+	if( n < 0 ) n = 0 ;
+#endif
 	w->draw_type |= OBJ_ROT_Z ;
 	no = side + sel_order_pos_no[n][SelectWork.ratio_ratio[side]] ;
 	w->pos = sel_order_pos[no] ;
@@ -51,6 +55,9 @@ void esel_work_mov09_02( PLAYER_WORK *w )
 	k = side % 3 ;
 	s = side / 3 ;
 	n = player_work[s].team_cnt - 1 ;
+#ifdef HOST_PORT
+	if( n < 0 ) n = 0 ;
+#endif
 	c = SelectWork.ratio_ratio[s] ;
 	no = sel_order_mark[n][c][k] ;
 	if( no == -1 ){
