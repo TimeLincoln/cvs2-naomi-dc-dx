@@ -395,6 +395,7 @@ void Replay_record( void )
 	ReplayWork.info.battle_type = Sys->battle_type ;
 #if defined( HOST_PORT ) && defined( TARGET_DC )
 	if( host_tag ) ReplayWork.info.battle_type |= 0x40 ;	/* a tag match: its swaps play only with tag on */
+	if( host_tag && host_assist ) ReplayWork.info.battle_type |= 0x80 ;	/* with assists (their types are with the grooves) */
 #endif
 	ReplayWork.entry_flag = 0 ;
 	if( Sys->cs_mode_flag == HOME_NETWORK ) ReplayWork.entry_flag = Sys->entry_flag ;
@@ -714,6 +715,7 @@ void Replay_play_set( void )
 	Sys->battle_type = ReplayWork.info.battle_type & 15 ;
 #if defined( HOST_PORT ) && defined( TARGET_DC )
 	host_tag = ( ReplayWork.info.battle_type & 0x40 ) != 0 ;
+	host_assist = ( ReplayWork.info.battle_type & 0x80 ) != 0 ;
 	host_red = ReplayWork.free[29] == 1 ;
 	host_dmg = ReplayWork.free[28] >= 1 && ReplayWork.free[28] <= 22 ? ReplayWork.free[28] : 4 ;
 #endif

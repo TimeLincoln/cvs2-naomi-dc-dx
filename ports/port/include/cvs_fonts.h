@@ -32,5 +32,8 @@ void host_style_build(int style, void (*read)(int scene, int texture, int slot))
    without a letter takes the other case's, else leaves a space. z: the smaller the nearer. Returns the width. */
 float host_style_text(int style, float x, float y, float z, const char* str, float height, unsigned argb);
 float host_style_width(int style, const char* str, float height);
+/* the fight's number n + 1 of an EX groove's name, its middle at cx and its top at y, a texel of it wide by high (PLAIN
+   loaded) */
+void host_ex_number(int n, float cx, float y, float z, float wide, float high);
 
 #endif

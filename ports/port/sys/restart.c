@@ -28,6 +28,7 @@ void* host_tag_bank(int i) {
 }
 
 int host_tag;       /* the match is a tag one, chosen in the mode menu (or a replay's) */
+int host_assist = 1;    /* tag assists on: LK+MP and LP+MK call a waiting member to do a move (pl_main.c); with 0 a tag match is as it was */
 int host_red;       /* red health on, from the setup screen's RED HEALTH row (or a replay's) */
 int host_red_cap[2]; /* each side's fighter's red health ceiling: the most it can heal back to, in vitality */
 int host_dmg = 4;   /* the match's damage, in quarters (4 is as the game has it), chosen on the setup screen (or a replay's) */
@@ -132,6 +133,7 @@ void host_restart(void) {
 void host_game_state(void (*add)(void* p, size_t n, const char* name)) {
     state_add_kept(tag_ram, sizeof tag_ram, "tag fighters");
     add(&host_tag, sizeof host_tag, "tag match");
+    add(&host_assist, sizeof host_assist, "tag assists");
     add(&host_dmg, sizeof host_dmg, "damage");
     add(&host_red, sizeof host_red, "red health");
     add(host_red_cap, sizeof host_red_cap, "red health ceiling");

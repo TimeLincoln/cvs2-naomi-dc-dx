@@ -538,3 +538,91 @@ float host_style_text(int style, float x, float y, float z, const char* str, flo
 float host_style_width(int style, const char* str, float height) {
     return line(style, 0.0f, 0.0f, 0.0f, str, height, 0, 0);
 }
+
+/* ---- the numbers for the fight's "EXn-GROOVE", 1 to 8, as its own EX1's and EX2's are: 8 texels high, greys in a solid
+   black edge. PLAIN's digits, the same shapes, averaged down and widened to the EX2's ---- */
+#define SMALL_SLOT (FIRST_SLOT + CVS_FONT_COUNT)
+#define SMALL_W 16
+#define SMALL_H 16
+#define SMALL_CAP 8
+#define SMALL_TOP 2         /* the capitals' top in the cell */
+#define SMALL_WIDE 1.16f
+static uint16_t small_pixels[SMALL_H][SMALL_W * 8];
+static int small_made;
+
+static void small_make(int n) {
+    const Style* st = &STYLES[CVS_FONT_PLAIN];
+    const int i = find(st, (char)('1' + n));
+    const Glyph* g = &st->glyph[i < 0 ? 0 : i];
+    const Place* p = &atlas[CVS_FONT_PLAIN].place[i < 0 ? 0 : i];
+    const float down = (float)g->cap * p->size / SMALL_CAP, over = down / SMALL_WIDE;    /* the atlas's texels to one here */
+    const float mid = (float)p->left + (float)g->w * p->size / 2.0f;
+    float ink[SMALL_H][SMALL_W];
+    int x, y, sx, sy, k;
+    if (i < 0 || p->w == 0) {
+        return;
+    }
+    for (y = 0; y < SMALL_H; y++) {
+        for (x = 0; x < SMALL_W; x++) {
+            float sum = 0.0f;
+            for (k = 0; k < 64; k++) {      /* 8 by 8 places in the texel */
+                sx = (int)floorf(mid + ((float)(x - SMALL_W / 2) + ((float)(k & 7) + 0.5f) / 8.0f) * over);
+                sy = (int)floorf((float)p->top + ((float)(y - SMALL_TOP) + ((float)(k >> 3) + 0.5f) / 8.0f) * down);
+                if (sx >= 0 && sy >= 0 && sx < p->w && sy < p->h) {
+                    sum += (float)(atlas[CVS_FONT_PLAIN].pixels[(atlas[CVS_FONT_PLAIN].height - 1 - (p->y + sy)) * ATLAS_W + p->x + sx] >> 12);
+                }
+            }
+            ink[y][x] = sum / 64.0f;        /* 0 to 15 */
+        }
+    }
+    for (y = 0; y < SMALL_H; y++) {
+        for (x = 0; x < SMALL_W; x++) {
+            const int v = (int)(ink[y][x] + 0.5f);
+            int edge = 0;
+            for (k = 0; k < 9; k++) {
+                sx = x + k % 3 - 1, sy = y + k / 3 - 1;
+                edge |= sx >= 0 && sy >= 0 && sx < SMALL_W && sy < SMALL_H && ink[sy][sx] >= 3.0f;
+            }
+            small_pixels[SMALL_H - 1 - y][n * SMALL_W + x] = (uint16_t)((edge ? 0xf000 : 0) | v << 8 | v << 4 | v);
+        }
+    }
+}
+
+void host_ex_number(int n, float cx, float y, float z, float wide, float high) {
+    Sprite a;
+    if (n < 0 || n > 7 || atlas[CVS_FONT_PLAIN].pixels == NULL) {
+        return;
+    }
+    if (!small_made) {
+        int i;
+        for (i = 0; i < 8; i++) {
+            small_make(i);
+        }
+        small_made = 1;
+    }
+    if (!nl_tex[SMALL_SLOT].loaded) {       /* not yet, or the game has freed it */
+        NLthd thd;
+        memset(&thd, 0, sizeof thd);
+        thd.width = SMALL_W * 8;
+        thd.height = SMALL_H;
+        thd.type = KM_RECTANGLE << 8 | RD_ARGB4444;
+        thd.address = small_pixels;
+        if (!nl_tex_load(&nl_tex[SMALL_SLOT], &thd)) {
+            return;
+        }
+    }
+    memset(&a, 0, sizeof a);
+    a.sprno = SMALL_SLOT;
+    a.x = cx - (float)SMALL_W / 2.0f * wide;
+    a.y = y - (float)SMALL_TOP * high;
+    a.z = z;
+    a.u0 = (float)n / 8.0f;
+    a.u1 = (float)(n + 1) / 8.0f;
+    a.v1 = 1.0f;
+    a.zm_x = wide / 8.0f;
+    a.zm_y = high;
+    a.trnsl = 1.0f;
+    a.listType = -1;
+    a.attr = 0x0005 | 0x1000;       /* left and top, bilinear */
+    nlSprPut(&a);
+}

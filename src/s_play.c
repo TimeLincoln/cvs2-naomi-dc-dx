@@ -391,7 +391,7 @@ static int vs_ratios( void )
 /* the match has assists, each fighter one of three types */
 int assists_on( void )
 {
-	return host_tag && Sys->battle_type != BATTLE_SINGLE ;
+	return host_tag && host_assist && Sys->battle_type != BATTLE_SINGLE ;
 }
 
 /* a tag match's: each member's assist type. A ratio run's: each member's ratio in the bottom corner of its portrait, coloured by ratio (1 yellow, 2 green,
@@ -483,7 +483,7 @@ static void start_demo( void )
 		Sys->r_no_4 ++ ;
 		Dm03_set() ;
 #ifdef TARGET_DC
-		if( vs_ratios() || assists_on() ) host_style_load( CVS_FONT_PLAIN ) ;
+		if( vs_ratios() || assists_on() || option_def.edit_groove_flag ) host_style_load( CVS_FONT_PLAIN ) ;
 #endif
 		Sys->r_no_5 = 0 ;
 		Sys->r_no_6 = 0 ;

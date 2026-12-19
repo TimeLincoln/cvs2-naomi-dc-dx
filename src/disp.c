@@ -950,6 +950,13 @@ extern int tag_left_vital( int side, int member ) ;	/* pl_main.c */
 extern int tag_left_red( int side, int member ) ;
 extern int no2code( Sint8 *code, char *str ) ;
 
+extern int assists_on( void ) ;		/* s_play.c */
+#include "../ports/port/include/cvs_fonts.h"
+extern const char *const assist_no[3] ;
+extern Sint8 tag_assist[2][3] ;		/* dc/sel_side.c: each slot's assist type */
+extern void assist_numeral( Float x, Float y, Float z, Float h, int type, int lit, Float black, Float white ) ;	/* select.c */
+#define MATE_AS_H	8.9f	/* the assist types' numerals on the bars */
+
 /* a slanted quad of the thin bars between y0 and y1: its ends at xl and xr where the line y = yref cuts them, and leaning
    so that going up they shift by dir (1 to the right, -1 to the left) a dot for a dot: the angle of the middle diamond's sides */
 static void mate_quad( Float xl, Float xr, Float y0, Float y1, Float yref, Float dir, Uint32 col )
@@ -1050,6 +1057,10 @@ static void mate_disp( int text )
 			mes.type = 31 ;
 			memcpy( mes.str, sh, strlen( sh ) + 1 ) ;
 			FontPut( &mes, 100.0f ) ;
+			if( assists_on() ){	/* its assist type, low in the bar's outer end, over its lower edge */
+				a = host_style_width( CVS_FONT_PLAIN, assist_no[tag_assist[side][m]], MATE_AS_H ) / 2.0f + 12.3f ;
+				assist_numeral( side ? xr - a : xl + a, y1 - 3.5f, 0.95f, MATE_AS_H, tag_assist[side][m], 1, 1.0f, 0.0f ) ;
+			}
 		}
 	}
 }

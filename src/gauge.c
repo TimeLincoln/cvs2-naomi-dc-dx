@@ -1009,9 +1009,55 @@ static void pit01_mv02_k1( PLAYER_WORK *ew )
 /*			The groove's name, by the groove and the side; a	*/
 /*			name of its own for pl_ism_flag 6 and 7				*/
 /*--------------------------------------------------------------*/
-#ifdef HOST_PORT
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+#include "../ports/port/include/cvs_fonts.h"
 extern Sint8 ex_pick[2] ;
-extern void ex_label( int k, Float cx, Float y, Float z, Float height, Uint32 argb ) ;
+extern int assists_on( void ) ;		/* s_play.c */
+extern const char *const assist_no[3] ;
+extern Sint8 tag_assist[2][3] ;		/* dc/sel_side.c: each slot's assist type */
+extern void assist_numeral( Float x, Float y, Float z, Float h, int type, int lit, Float black, Float white ) ;	/* select.c */
+#define NAME_END( side )	( ( side ) ? 357.0f : 283.0f )	/* where every groove's name ends, on the screen's inner side */
+
+/* the third to the eighth EX groove's name: the first's model, its number cut off and its "EX" out where the second's
+   is, with the number drawn in the large digits' lettering */
+#define EX_NAME_WORDS	96	/* the model's: two strips of four corners of 8 (place, normal, texture), from words 28 and 62 */
+#define EX_NAME_CUT		0.75f	/* where its number starts in the first strip */
+static int ex_name_obj[EX_NAME_WORDS] ;
+
+static void label_ex_set( PLAYER_WORK *ew )
+{
+	Float *v = ( Float * )ex_name_obj + 28, out ;
+	int i ;
+
+	host_style_load( CVS_FONT_PLAIN ) ;	/* read already by the versus screen */
+	for( i = 0 ; i < EX_NAME_WORDS ; i ++ ) ex_name_obj[i] = ( ( int * )scene_head->obj[97] )[i] ;
+	out = ( ( Float * )scene_head->obj[98] )[28] - v[0] ;
+	for( i = 0 ; i < 4 ; i += 2 ){	/* a left corner, then its right one */
+		v[i * 8 + 8] = v[i * 8] + ( v[i * 8 + 8] - v[i * 8] ) * EX_NAME_CUT + out ;
+		v[i * 8 + 14] = v[i * 8 + 6] + ( v[i * 8 + 14] - v[i * 8 + 6] ) * EX_NAME_CUT ;
+		v[i * 8] += out ;
+		ex_name_obj[28 + i * 8] |= 1 ;	/* a corner's x is odd: an even one is an offset to a corner before it */
+		ex_name_obj[28 + i * 8 + 8] |= 1 ;
+	}
+	ew->obj_no = 97 ;
+	ew->obj = ex_name_obj ;
+}
+
+static void label_ex_number( int side, int k )
+{
+	host_ex_number( k, side ? 379.1f : 213.3f, 438.5f, 3.0f, 1.08f, 1.124f ) ;	/* in the second's number's place, at the models' scale */
+}
+
+/* a tag match's: the assist type of the fighter who is in, beside the groove's name, on its inner side and level with it */
+static void label_assist( PLAYER_WORK *pl_w )
+{
+	int side = pl_w->pl_id, m = pl_w->team_order[pl_w->team_no] ;
+	Float out ;
+
+	if( !assists_on() || pl_w->gauge_type < 0 || m < 0 || m > 2 ) return ;
+	out = 3.5f + host_style_width( CVS_FONT_PLAIN, assist_no[tag_assist[side][m]], 13.1f ) / 2.0f ;
+	assist_numeral( NAME_END( side ) + ( side ? -out : out ), 443.0f, 3.0f, 13.1f, tag_assist[side][m], 1, 1.0f, 0.0f ) ;
+}
 #endif
 static void pit01_mv03( PLAYER_WORK *ew )
 {
@@ -1022,12 +1068,9 @@ static void pit01_mv03( PLAYER_WORK *ew )
 	PLAYER_WORK *pl_w ;
 
 	pl_w = ew->ef_w ;
-#ifdef HOST_PORT	/* the third to the eighth EX groove: no model, its name drawn each frame */
-	if( ( pl_w->pl_ism_flag == 6 || pl_w->pl_ism_flag == 7 ) && pl_w->gauge_type != -1 && ex_pick[pl_w->pl_id] >= 2 ){
-		ew->in_screen = 0 ;
-		ex_label( ex_pick[pl_w->pl_id], pl_w->pl_id ? 400.0f : 244.0f, 437.0f, 3.0f, 12.0f, 0 ) ;
-		return ;
-	}
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	label_assist( pl_w ) ;
+	if( ( pl_w->pl_ism_flag == 6 || pl_w->pl_ism_flag == 7 ) && pl_w->gauge_type != -1 && ex_pick[pl_w->pl_id] >= 2 ) label_ex_number( pl_w->pl_id, ex_pick[pl_w->pl_id] ) ;
 #endif
 	if( ew->routine_0 != 0 ) return ;
 	ew->routine_0 ++ ;
@@ -1040,8 +1083,13 @@ static void pit01_mv03( PLAYER_WORK *ew )
 	if( pl_w->pl_ism_flag == 6 || pl_w->pl_ism_flag == 7 ){
 		int k = pl_w->pl_ism_flag - 6 ;
 
-#ifdef HOST_PORT
+#if defined( HOST_PORT ) && defined( TARGET_DC )
 		k = ex_pick[pl_w->pl_id] ;
+		if( k >= 2 ){
+			ew->pos.x = name_x[2 + pl_w->pl_id] ;
+			label_ex_set( ew ) ;
+			return ;
+		}
 #endif
 		ew->pos.x = name_x[k * 2 + pl_w->pl_id] ;
 		ew->obj_no = k + 97 ;

@@ -108,7 +108,7 @@ static int mix_cpu( PLAYER_WORK *w )
 
 /* the side's groove set to the fighter's who is in */
 /* ---- a remix in a replay: each member's groove in the file's spare bytes. "GR", the remixed sides a bit each, then a
-   side's three members of four bytes: the groove, and an EX one's abilities (two) and gauge ---- */
+   side's three members of four bytes: the groove (with the assist type over it), and an EX one's abilities (two) and gauge ---- */
 extern unsigned ex_bank_bits( int k, int *gauge ) ;	/* groove_edit.c */
 extern void ex_set( int side, unsigned bits, int gauge ) ;
 
@@ -123,6 +123,7 @@ void groove_mix_record( void )
 	for( side = 0 ; side < 2 ; side ++ ){
 		PLAYER_WORK *w = &player_work[side] ;
 
+		for( m = 0 ; m < 3 ; m ++ ) p[3 + side * 12 + m * 4] = tag_assist[side][m] << 4 ;	/* each member's assist type, over its groove */
 		if( !groove_mix_active( w ) && !mix_cpu( w ) ) continue ;
 		p[0] = 'G' ;
 		p[1] = 'R' ;
@@ -130,7 +131,7 @@ void groove_mix_record( void )
 		for( m = 0 ; m < 3 ; m ++ ){
 			q = p + 3 + side * 12 + m * 4 ;
 			g = mix_gr[side][m] ;
-			q[0] = g ;
+			q[0] |= g ;
 			if( g < 6 ) continue ;
 			bits = ex_bank_bits( g - 6, &gauge ) ;
 			q[1] = bits & 0xff ;
@@ -142,7 +143,13 @@ void groove_mix_record( void )
 
 void groove_mix_play( void )
 {
+	int side, m, as ;
+
 	mix_meter_type[0] = mix_meter_type[1] = -1 ;
+	for( side = 0 ; side < 2 ; side ++ ) for( m = 0 ; m < 3 ; m ++ ){
+		as = ReplayWork.free[3 + side * 12 + m * 4] >> 4 ;
+		tag_assist[side][m] = as < 3 ? as : 0 ;
+	}
 }
 
 static int mix_replayed( PLAYER_WORK *w )
@@ -159,7 +166,7 @@ void groove_mix_apply( PLAYER_WORK *w )
 	if( !mix_replayed( w ) && !groove_mix_active( w ) && !mix_cpu( w ) ) return ;
 	m = w->team_order[w->team_no] ;
 	if( m < 0 || m > 2 ) return ;
-	g = mix_replayed( w ) ? ReplayWork.free[3 + w->pl_id * 12 + m * 4] : mix_gr[w->pl_id][m] ;
+	g = mix_replayed( w ) ? ReplayWork.free[3 + w->pl_id * 12 + m * 4] & 15 : mix_gr[w->pl_id][m] ;
 	if( g < 6 ) w->groove = g ;
 	else if( mix_replayed( w ) ){
 		const Uint8 *q = ReplayWork.free + 3 + w->pl_id * 12 + m * 4 ;
