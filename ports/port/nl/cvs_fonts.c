@@ -626,3 +626,97 @@ void host_ex_number(int n, float cx, float y, float z, float wide, float high) {
     a.attr = 0x0005 | 0x1000;       /* left and top, bilinear */
     nlSprPut(&a);
 }
+
+/* ---- the fight's assist types, I to III, drawn dot for dot at the two sizes shown there: on a waiting teammate's bar, and
+   beside the groove's name. White for the caller's colour, in a black edge of two dots ---- */
+#define MARK_SLOT (SMALL_SLOT + 1)
+#define MARK_TEX_W 128
+#define MARK_TEX_H 64
+#define MARK_W 32           /* a cell: a numeral across, a size down */
+#define MARK_H 32
+#define MARK_EDGE 2
+typedef struct {
+    int rows, stem, gap, bar, lean;     /* the height, a stroke, the space to the next, the rows joining them at the top and foot
+                                           (a dot further out each side), and the dots it leans right by its top */
+} Mark;
+static const Mark MARKS[2] = { { 9, 2, 2, 1, 2 }, { 13, 3, 2, 2, 3 } };
+static uint16_t mark_pixels[MARK_TEX_H][MARK_TEX_W];
+static int marks_made;
+
+int host_assist_mark_width(int big, int type) {
+    const Mark* m = &MARKS[big != 0];
+    return 2 + (type + 1) * m->stem + type * m->gap + m->lean;
+}
+
+static int mark_dot(const Mark* m, int type, int x, int y) {
+    const int lean = y < 0 || y >= m->rows ? 0 : m->lean - y * (m->lean + 1) / m->rows;     /* in even steps */
+    const int wide = (type + 1) * m->stem + type * m->gap;
+    x -= lean;
+    if (y < 0 || y >= m->rows || x < 0 || x >= wide + 2) {
+        return 0;
+    }
+    if (y < m->bar || y >= m->rows - m->bar) {
+        return 1;
+    }
+    return x >= 1 && x <= wide && (x - 1) % (m->stem + m->gap) < m->stem;
+}
+
+static void marks_make(void) {
+    int big, type, x, y, dx, dy;
+    for (big = 0; big < 2; big++) {
+        for (type = 0; type < 3; type++) {
+            for (y = 0; y < MARKS[big].rows + 2 * MARK_EDGE; y++) {
+                for (x = 0; x < host_assist_mark_width(big, type) + 2 * MARK_EDGE; x++) {
+                    int edge = 0;
+                    for (dy = -MARK_EDGE; dy <= MARK_EDGE; dy++) {
+                        for (dx = -MARK_EDGE; dx <= MARK_EDGE; dx++) {
+                            edge |= dx * dx + dy * dy <= MARK_EDGE * MARK_EDGE + 1 &&
+                                    mark_dot(&MARKS[big], type, x - MARK_EDGE + dx, y - MARK_EDGE + dy);
+                        }
+                    }
+                    mark_pixels[MARK_TEX_H - 1 - (big * MARK_H + y)][type * MARK_W + x] =
+                        mark_dot(&MARKS[big], type, x - MARK_EDGE, y - MARK_EDGE) ? 0xffff : edge ? 0xf000 : 0;
+                }
+            }
+        }
+    }
+    marks_made = 1;
+}
+
+void host_assist_mark(int big, int type, int x, int y, float z, unsigned argb) {
+    Sprite a;
+    big = big != 0;
+    if (type < 0 || type > 2) {
+        return;
+    }
+    if (!marks_made) {
+        marks_make();
+    }
+    if (!nl_tex[MARK_SLOT].loaded) {        /* not yet, or the game has freed it */
+        NLthd thd;
+        memset(&thd, 0, sizeof thd);
+        thd.width = MARK_TEX_W;
+        thd.height = MARK_TEX_H;
+        thd.type = KM_RECTANGLE << 8 | RD_ARGB4444;
+        thd.address = mark_pixels;
+        if (!nl_tex_load(&nl_tex[MARK_SLOT], &thd)) {
+            return;
+        }
+    }
+    memset(&a, 0, sizeof a);
+    a.sprno = MARK_SLOT;
+    a.x = (float)(x - MARK_EDGE);
+    a.y = (float)(y - MARK_EDGE);
+    a.z = z;
+    a.u0 = (float)(type * MARK_W) / MARK_TEX_W;
+    a.u1 = (float)((type + 1) * MARK_W) / MARK_TEX_W;
+    a.v0 = (float)(big * MARK_H) / MARK_TEX_H;
+    a.v1 = (float)((big + 1) * MARK_H) / MARK_TEX_H;
+    a.zm_x = (float)MARK_W / MARK_TEX_W;
+    a.zm_y = (float)MARK_H / MARK_TEX_H;
+    a.trnsl = 1.0f;
+    a.listType = -1;
+    a.attr = 0x0005 | 0x20000;      /* left and top, coloured, a texel a dot */
+    a.base_color = (int32_t)argb;
+    nlSprPut(&a);
+}

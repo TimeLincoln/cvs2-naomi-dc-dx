@@ -35,5 +35,9 @@ float host_style_width(int style, const char* str, float height);
 /* the fight's number n + 1 of an EX groove's name, its middle at cx and its top at y, a texel of it wide by high (PLAIN
    loaded) */
 void host_ex_number(int n, float cx, float y, float z, float wide, float high);
+/* the fight's assist types, dot for dot: type 0 to 2 for I to III, big 0 the teammates' bars' (9 high) and 1 the groove
+   name's (13), its left and top at x and y within its black edge of two */
+void host_assist_mark(int big, int type, int x, int y, float z, unsigned argb);
+int host_assist_mark_width(int big, int type);
 
 #endif

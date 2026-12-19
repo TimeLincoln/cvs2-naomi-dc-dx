@@ -1013,10 +1013,8 @@ static void pit01_mv02_k1( PLAYER_WORK *ew )
 #include "../ports/port/include/cvs_fonts.h"
 extern Sint8 ex_pick[2] ;
 extern int assists_on( void ) ;		/* s_play.c */
-extern const char *const assist_no[3] ;
+extern const Uint32 assist_col[3] ;	/* s_play.c: each type's */
 extern Sint8 tag_assist[2][3] ;		/* dc/sel_side.c: each slot's assist type */
-extern void assist_numeral( Float x, Float y, Float z, Float h, int type, int lit, Float black, Float white ) ;	/* select.c */
-#define NAME_END( side )	( ( side ) ? 357.0f : 283.0f )	/* where every groove's name ends, on the screen's inner side */
 
 /* the third to the eighth EX groove's name: the first's model, its number cut off and its "EX" out where the second's
    is, with the number drawn in the large digits' lettering */
@@ -1051,12 +1049,12 @@ static void label_ex_number( int side, int k )
 /* a tag match's: the assist type of the fighter who is in, beside the groove's name, on its inner side and level with it */
 static void label_assist( PLAYER_WORK *pl_w )
 {
-	int side = pl_w->pl_id, m = pl_w->team_order[pl_w->team_no] ;
-	Float out ;
+	int side = pl_w->pl_id, m = pl_w->team_order[pl_w->team_no], type ;
 
 	if( !assists_on() || pl_w->gauge_type < 0 || m < 0 || m > 2 ) return ;
-	out = 3.5f + host_style_width( CVS_FONT_PLAIN, assist_no[tag_assist[side][m]], 13.1f ) / 2.0f ;
-	assist_numeral( NAME_END( side ) + ( side ? -out : out ), 443.0f, 3.0f, 13.1f, tag_assist[side][m], 1, 1.0f, 0.0f ) ;
+	type = tag_assist[side][m] ;
+	/* every groove's name ends at the same place: 283, and 357 for player 2's */
+	host_assist_mark( 1, type, side ? 353 - host_assist_mark_width( 1, type ) : 287, 436, 3.0f, assist_col[type] ) ;
 }
 #endif
 static void pit01_mv03( PLAYER_WORK *ew )
