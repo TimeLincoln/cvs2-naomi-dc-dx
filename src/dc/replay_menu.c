@@ -1150,7 +1150,7 @@ static void gr_move0003( PLAYER_WORK *w )
 				break ;
 			case 23:
 				w->pos.y = -( RP_OBJ_WK( w )->row * 21.0f ) ;
-				switch( rp_file[d->no].battle_type & 0xf0 ){
+				switch( rp_file[d->no].battle_type & 0x30 ){	/* over them, the port's tag and assists (o_sub1.c) */
 				case 0x00:
 					w->obj_no = 69 ;
 					w->obj = scene_head->obj[69] ;
