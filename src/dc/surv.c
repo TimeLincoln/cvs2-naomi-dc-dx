@@ -1944,6 +1944,24 @@ static void gd_line( Float cx, Float y, const char *s, Float height, Float most,
 	gd_text( CVS_FONT_OPTION, cx, y, s, height, most, argb ) ;
 }
 
+/* the time left, as the fight's: its digits, the seconds' two and the tenths', all one size, with the fight's red once low;
+   TIMER above. Its middle at cx and its label's top at y */
+static void gd_timer( Float cx, Float y, Float height, int frames, int low )
+{
+	char buf[2] = { 0, 0 } ;
+	Float pitch = height * 0.93f ;
+	int i, n ;
+
+	gd_line( cx, y - 2.0f, "TIMER", height * 0.32f, pitch * 3.0f, 0 ) ;
+	if( frames < 0 ) frames = 0 ;
+	n = frames / 60 * 10 + frames % 60 / 6 ;
+	for( i = 2 ; i >= 0 ; i --, n /= 10 ){
+		buf[0] = '0' + n % 10 ;
+		host_style_text( CVS_FONT_HUD, cx + ( i - 1 ) * pitch - host_style_width( CVS_FONT_HUD, buf, height ) / 2.0f, y + height * 0.46f, 3.0f,
+			buf, height, low ? 0xffff3000 : 0xffffffff ) ;
+	}
+}
+
 /* a card's title, centred, in the ranking's letters (their black edge is their own) */
 static void gd_title( Float cx, Float y, const char *s, Float height, Float most, Uint32 argb )
 {
@@ -2344,8 +2362,7 @@ static void gd_pick_disp( void )
 
 	gd_line( 120.0f, 30.0f, "CHOOSE A", 24.0f, 190.0f, 0 ) ;
 	gd_line( 120.0f, 60.0f, "FIGHTER", 24.0f, 190.0f, 0 ) ;
-	sprintf( buf, "%d", ( gd_clock + 59 ) / 60 ) ;
-	gd_line( 600.0f, 30.0f, buf, 30.0f, 60.0f, gd_clock <= 180 ? 0xffff4040 : 0 ) ;
+	gd_timer( 568.0f, 16.0f, 46.0f, gd_clock, gd_clock < 600 ) ;
 	/* the card being given */
 	gr_card_face( c, title, value, l1, l2 ) ;
 	gd_box( 226.0f, 24.0f, 414.0f, 204.0f, 3.3f, edge ) ;
@@ -2508,8 +2525,7 @@ static void gd_disp( void )
 		return ;
 	}
 	gd_line( 320.0f, 30.0f, "CHOOSE A CARD", 30.0f, 560.0f, 0 ) ;
-	sprintf( buf, "%d", ( gd_clock + 59 ) / 60 ) ;
-	gd_line( 600.0f, 30.0f, buf, 30.0f, 60.0f, gd_clock <= 180 ? 0xffff4040 : 0 ) ;
+	gd_timer( 568.0f, 16.0f, 46.0f, gd_clock, gd_clock < 600 ) ;
 	sprintf( buf, "FIGHTS WON %d", gd_wins ) ;
 	gd_line( 320.0f, 74.0f, buf, 18.0f, 560.0f, 0 ) ;
 	for( i = 0, x = 42.0f ; i < GR_OFFER_SIZE ; i ++, x += 190.0f ){
@@ -2604,6 +2620,7 @@ int groove_draft_main( void )
 		} else memset( gd_face, 0, sizeof gd_face ) ;
 		host_font_load() ;
 		host_style_load( CVS_FONT_OPTION ) ;
+		host_style_load( CVS_FONT_HUD ) ;
 		bgm_load( BGM_MENU ) ;	/* as the game's other screens of choices */
 		gd_state = 1 ;
 	}
@@ -2823,10 +2840,9 @@ static void vd_disp( void )
 	if( turn < 0 ) sprintf( buf, "READY" ) ;
 	else if( vd_loser >= 0 ) sprintf( buf, "PLAYER %d TAKES A CARD", turn + 1 ) ;
 	else sprintf( buf, "PLAYER %d PICKS", turn + 1 ) ;
-	gd_line( 320.0f, 24.0f, buf, 28.0f, 560.0f, turn == 0 ? 0xffff4040 : turn == 1 ? 0xff40a0ff : 0 ) ;
+	gd_line( 320.0f, 24.0f, buf, 28.0f, turn < 0 ? 560.0f : 390.0f, turn == 0 ? 0xffff4040 : turn == 1 ? 0xff40a0ff : 0 ) ;
 	if( turn >= 0 ){
-		sprintf( buf, "%d", ( vd_clock + 59 ) / 60 ) ;
-		gd_line( 604.0f, 24.0f, buf, 28.0f, 50.0f, vd_clock <= 180 && count <= GR_OFFER_SIZE || vd_clock <= 60 ? 0xffff4040 : 0 ) ;
+		gd_timer( 574.0f, 6.0f, 34.0f, vd_clock, vd_clock < ( count <= GR_OFFER_SIZE ? 600 : 60 ) ) ;
 	}
 	for( i = 0 ; i < count ; i ++ ){
 		Float x = 22.0f + ( i % 4 ) * 151.0f, y = 66.0f + ( i / 4 ) * 170.0f ;
@@ -2881,6 +2897,7 @@ int vs_draft_main( void )
 		sel_item00_set() ;
 		host_font_load() ;
 		host_style_load( CVS_FONT_OPTION ) ;
+		host_style_load( CVS_FONT_HUD ) ;
 		vd_state = 1 ;
 	}
 	switch( vd_state ){
