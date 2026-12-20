@@ -87,11 +87,10 @@ void esel_work_mov08( PLAYER_WORK *w )
 	if( step == 0 && w->in_screen && as_home[side] ){
 		static const char str[] = "ASSIST SELECT" ;
 		Float x = ( side ? 463.0f : 181.0f ) - host_style_width( CVS_FONT_PLAIN, str, 13.0f ) / 2.0f ;
-		int c = SelectWork.sel_wait_flag[side] ? 255 : ( int )( w->col.r * 255.0f ) ;
 
 		w->in_screen = 0 ;
 		host_style_text( CVS_FONT_PLAIN, x + 1.0f, 427.0f, 3.01f, str, 13.0f, 0xff000000 ) ;
-		host_style_text( CVS_FONT_PLAIN, x, 426.0f, 3.0f, str, 13.0f, 0xff000000 | c << 16 | c << 8 | c ) ;
+		host_style_text( CVS_FONT_PLAIN, x, 426.0f, 3.0f, str, 13.0f, SelectWork.sel_wait_flag[side] ? 0xffffffff : esel_blink_argb( w ) ) ;
 	}
 #endif
 }

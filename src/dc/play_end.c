@@ -25,6 +25,7 @@ static void dc15_mv( PLAYER_WORK *w ) ;
 
 #ifdef HOST_PORT
 extern int vs_set_to, vs_set_wins[2], vs_set_winner ;	/* home_menu.c */
+extern int vs_draft_waiting( void ) ;
 extern int vs_draft_main( void ) ;	/* surv.c: EX's cards */
 extern int gr_versus( void ) ;
 #endif
@@ -72,6 +73,10 @@ void VersusResult( void )
 			Sys->r_no_4 ++ ;
 			screen_fade_set( -1, 30, SCREEN_FADE_OUT ) ;
 			CpSnd_cm_sd_Req( 0x92, 8 ) ;
+#ifdef HOST_PORT
+			if( end_cursor == 0 && !vs_set_winner && vs_draft_waiting() ) ;	/* the music plays on through the loser's card */
+			else
+#endif
 			if( end_cursor != 1 ) sdStreamFadeOutN( 30 ) ;
 		} else if( joy_cancel_ck_each( 0 ) || joy_cancel_ck_each( 1 ) ){
 			if( end_cursor != 2 ) CpSnd_cm_sd_Req( 0x93, 8 ) ;

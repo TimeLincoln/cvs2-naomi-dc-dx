@@ -918,6 +918,9 @@ static int pl_sp_ok_ck_2( PLAYER_WORK *w, int no, int super )
 	HIT_DATA *atck_ptr = &w->atck_tbl_ptr[w->code_ptr->atck_no] ;
 	int act ;
 
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	if( snap_on( w ) ) return 0 ;	/* a snapback is not cancelled */
+#endif
 	if( w->routine_0 == 1 && w->routine_1 == 0 && w->sjump_flag != -1 ) goto ok ;
 	return 0 ;
 ok :
@@ -1282,6 +1285,9 @@ int pl_touroku( PLAYER_WORK *w )
 {
 	Sint16 lev ;
 
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	if( snap_on( w ) ) return 0 ;	/* nor chained */
+#endif
 	if( w->jump_flag == 0 ){
 		if( w->chain_combo_flag == 0 ) return 0 ;
 	} else if( w->air_chain_flag == 0 && w->ex_chain_flag == 0 ) return 0 ;
@@ -1327,6 +1333,9 @@ int pl_rensya( register PLAYER_WORK *w )
 {
 	PLAYER_WORK *em = w->vs_player ;
 
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	if( snap_on( w ) ) return 0 ;
+#endif
 	if( Sys->time_over_flag == 0 && Sys->here_busy_flag == 0 && em->pl_dead_vc == 0 ){
 		if( w->pl_sw_buff.on & ( KEY_LP | KEY_LK ) ){
 			w->chr_dir = w->pl_chr_dir ;

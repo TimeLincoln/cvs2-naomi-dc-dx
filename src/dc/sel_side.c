@@ -191,6 +191,7 @@ void groove_mix_meter( PLAYER_WORK *w )
 	static const Sint16 full[6] = { 168, 144, 192, 100, 216, 72 } ;
 	int old = mix_meter_type[w->pl_id], now = w->gauge_type ;
 
+	if( assist_is( w ) ) return ;	/* the meter is the point fighter's, whatever groove an assist it calls has */
 	if( ( !mix_replayed( w ) && !groove_mix_active( w ) && !mix_cpu( w ) ) || now < 0 || now > 5 ) return ;
 	if( old >= 0 && old != now ) w->keep_sp_gauge = w->keep_sp_gauge * full[now] / full[old] ;
 	mix_meter_type[w->pl_id] = now ;

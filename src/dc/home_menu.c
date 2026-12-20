@@ -215,9 +215,13 @@ static int setup_team( int kind )
 }
 
 static void setup_run( void ) ;
+extern void cs_snd_cur2( int side ) ;
+extern int vs_draft_waiting( void ) ;	/* surv.c */
+Sint8 setup_in ;	/* the screen chosen: the frames left of the mode menu's fade out */
+static void setup_enter( void ) ;
 /* surv.c's: the screen's drawing and all its text (a literal here would take the place of one of the game's in the
    English patch's order) */
-extern void host_setup_draw( int mode, int row, int team, int ex, int match, int dmg, int red, int assist ) ;
+extern void host_setup_draw( int mode, int row, int team, int ex, int match, int dmg, int meter, int red, int assist ) ;
 extern int host_setup_shown( int mode, int row ) ;
 extern Float host_setup_row_y( int mode, int row ) ;
 static void setup_draw( void ) ;
@@ -299,9 +303,11 @@ void cs_main_menu01( void )
 	menu_model_set00() ;
 #ifdef HOST_PORT
 	setup_on = 0 ;
+	setup_in = 0 ;
 	host_tag = 0 ;
 	host_pair = 0 ;
 	host_dmg = 4 ;
+	host_meter = 4 ;
 	host_red = 0 ;
 	host_assist = 1 ;
 #endif
@@ -379,7 +385,8 @@ void cs_main_menu03( void )
 			Sys->cnt_4 = 1 ;
 #ifdef HOST_PORT
 			if( SETUP_MODE( Sys->cs_mode_flag ) ){
-				setup_open() ;
+				setup_in = 31 ;
+				screen_fade_set( -1, 30, SCREEN_FADE_OUT ) ;
 				break ;
 			}
 #endif
@@ -427,6 +434,10 @@ void cs_main_menu31( void )
 
 	Rnd() ;
 #ifdef HOST_PORT
+	if( setup_in ){
+		setup_enter() ;
+		return ;
+	}
 	if( setup_on ){
 		setup_run() ;
 		return ;
@@ -558,6 +569,10 @@ void cs_main_menu05( void )
 	if( Sys->cnt_0 == 31 ){
 		screen_fade_set( -1, 30, SCREEN_FADE_OUT ) ;
 		mode = Sys->cs_mode_flag ;
+#ifdef HOST_PORT
+		if( mode == HOME_VERSUS && vs_draft_waiting() ) ;	/* the menu's music plays on through EX's cards */
+		else
+#endif
 		if( mode == HOME_ARCADE || mode == HOME_SURVIVAL || mode == HOME_VERSUS || mode == HOME_TRAINING ) sdStreamFadeOutN( 60 ) ;
 	}
 #ifdef HOST_PORT
@@ -1401,6 +1416,8 @@ void host_style_load( int style )
 static Sint8 setup_red ;	/* the RED HEALTH row's choice */
 static Sint8 setup_assist = 1 ;	/* the TAG ASSISTS row's */
 static Sint8 setup_dmg = 4 ;	/* the DAMAGE row's choice: quarters from 1 to 20, then 21 for 2 HIT and 22 for 1 HIT */
+static Sint8 setup_meter = 4 ;	/* the METER GAIN row's: quarters from 1 to 20 */
+static Sint8 setup_kind ;	/* the team the rows every mode shares were last set for */
 static Sint8 setup_row ;
 static PLAYER_WORK *setup_hid[64] ;	/* the mode menu's works, put out of sight while the screen is up */
 static int setup_hid_n ;
@@ -1504,20 +1521,66 @@ static void setup_mark_move( PLAYER_WORK *w )
 	}
 }
 
-static void setup_mark_open( void )
+/* START's and EXIT's light: Groove Edit's under its pages' moves (its model 17), flashed as ge_model_009_flash does:
+   slowly under the cursor, quickly once it is taken */
+#define LIGHT_MODEL		17
+#define LIGHT_X			-4.27333f	/* the model's middle */
+#define LIGHT_Y			-3.9964f
+#define LIGHT_UNIT		( 318.7f / 16.02f )	/* the screen's pixels a unit at its depth */
+#define LIGHT_CY		320.5f	/* CURSOR_CY there, nearer the camera, as measured */
+static PLAYER_WORK *setup_light ;
+static int setup_out ;	/* EXIT taken: the frames left of the fade out */
+
+static void setup_light_move( PLAYER_WORK *w )
+{
+	int time = setup_out || Sys->r_no_1 == 6 ? 10 : 30 ;
+
+	w->in_screen = setup_row >= ROW_START ;
+	if( w->routine_0 == 0 ){
+		w->routine_0 ++ ;
+		w->draw_type |= OBJ_SCALE | OBJ_TRNSL | OBJ_POS ;
+		w->scale.y = 1.5f ;	/* as under its EXIT, lettered as these are */
+		w->scale.z = 1.0f ;
+		w->pos.z = 0.0f ;
+	}
+	if( !w->in_screen || w->rate_x != setup_row ) w->rate_y = 0 ;
+	w->rate_x = setup_row ;
+	w->scale.x = setup_row == ROW_EXIT ? 0.75f : 1.0f ;	/* about its word */
+	w->pos.x = ( ( setup_row == ROW_EXIT ? 420.0f : 250.0f ) - 320.0f ) / LIGHT_UNIT - LIGHT_X * w->scale.x ;
+	w->pos.y = ( LIGHT_CY - ( host_setup_row_y( setup_mode_index(), setup_row ) + 9.0f ) ) / LIGHT_UNIT - LIGHT_Y * w->scale.y ;
+	ge_light_flash( w, time ) ;
+}
+
+static PLAYER_WORK *setup_piece( int no, void ( *move )( PLAYER_WORK * ) )
 {
 	PLAYER_WORK *w ;
 	static Uint8 *keep ;
-	void *obj = host_borrow( &keep, SCENE_GROOVE_EDIT, CURSOR_MODEL, CURSOR_SLOT ) ;
+	void *obj = host_borrow( &keep, SCENE_GROOVE_EDIT, no, CURSOR_SLOT ) ;
 
-	setup_mark = NULL ;
-	if( obj == NULL || ( w = Pull_work( NULL, 3, 0 ) ) == NULL ) return ;
-	w->jmp_addr = setup_mark_move ;
+	if( obj == NULL || ( w = Pull_work( NULL, 3, 0 ) ) == NULL ) return NULL ;
+	w->jmp_addr = move ;
 	w->in_screen = 0 ;
-	w->obj_no = CURSOR_MODEL ;
+	w->obj_no = no ;
 	w->obj = obj ;
 	w->col = op_argb_tbl[0] ;
-	setup_mark = w ;
+	return w ;
+}
+
+static void setup_mark_open( void )
+{
+	setup_mark = setup_piece( CURSOR_MODEL, setup_mark_move ) ;
+	setup_light = setup_piece( LIGHT_MODEL, setup_light_move ) ;
+}
+
+/* the team's defaults in the rows every mode shares: a tag team's damage and meter gain are 1.50x, with red health */
+static void setup_defaults( int kind )
+{
+	int tag = kind >= 3 && kind <= 5 ;
+
+	setup_kind = kind ;
+	setup_assist = 1 ;
+	setup_dmg = setup_meter = tag ? 6 : 4 ;
+	setup_red = tag ;
 }
 
 static void setup_open( void )
@@ -1526,6 +1589,7 @@ static void setup_open( void )
 	setup_row = ROW_TEAM ;
 	setup_hid_n = 0 ;
 	Sys->battle_type = team_kind[setup_mode_index()] ;
+	if( setup_kind != Sys->battle_type ) setup_defaults( Sys->battle_type ) ;	/* another mode's team was the last */
 	host_font_load() ;
 	setup_mark_open() ;
 }
@@ -1539,21 +1603,33 @@ static void setup_draw( void )
 {
 	int mode = setup_mode_index() ;
 
-	host_setup_draw( mode, setup_row, team_kind[mode], *setup_ex( mode ), mode == 2 ? surv_endless : vs_match, setup_dmg, setup_red, setup_assist ) ;
+	host_setup_draw( mode, setup_row, team_kind[mode], *setup_ex( mode ), mode == 2 ? surv_endless : vs_match, setup_dmg, setup_meter, setup_red, setup_assist ) ;
 }
 
 static void setup_leave( void )
 {
 	setup_on = 0 ;
 	if( setup_mark ) Push_work( setup_mark ) ;
-	setup_mark = NULL ;
+	if( setup_light ) Push_work( setup_light ) ;
+	setup_mark = setup_light = NULL ;
 	setup_show() ;
 	Sys->r_no_1 = 3 ;
 	Sys->cnt_3 = 30 ;
 	Sys->cnt_1 = 0 ;
 }
 
-static int setup_out ;	/* EXIT taken: the frames left of the fade out */
+/* the mode menu faded out, then this screen in, as Groove Edit's are */
+static void setup_enter( void )
+{
+	if( -- setup_in ){
+		dc00_mes_disp() ;
+		return ;
+	}
+	setup_open() ;
+	screen_fade_set( -1, 30, SCREEN_FADE_IN ) ;
+	Sys->cnt_3 = 30 ;
+	setup_run() ;
+}
 
 static void setup_run( void )
 {
@@ -1566,7 +1642,7 @@ static void setup_run( void )
 		setup_draw() ;
 		if( -- setup_out ) return ;
 		setup_on = 0 ;
-		setup_mark = NULL ;
+		setup_mark = setup_light = NULL ;
 		setup_hid_n = 0 ;
 		Work_chain_init( 5 ) ;
 		Work_chain_init( 3 ) ;
@@ -1574,7 +1650,7 @@ static void setup_run( void )
 		return ;
 	}
 	for( w = Work_chain_top[3] ; w ; w = w->work_next ){	/* all but the menu's frame, with its help box */
-		if( w->in_screen && w != setup_mark && setup_hid_n < 64 && !( w->id == 0 && w->obj_no == 1 ) ){
+		if( w->in_screen && w != setup_mark && w != setup_light && setup_hid_n < 64 && !( w->id == 0 && w->obj_no == 1 ) ){
 			w->in_screen = 0 ;
 			setup_hid[setup_hid_n ++] = w ;
 		}
@@ -1607,7 +1683,7 @@ static void setup_run( void )
 	}
 	if( ( key & ( KEY_LEFT | KEY_RIGHT ) ) && setup_row >= ROW_START ){
 		Sys->cnt_3 = 8 ;
-		CpSnd_cm_sd_Req( 0x90, 8 ) ;
+		cs_snd_cur2( 0 ) ;
 		setup_row = setup_row == ROW_START ? ROW_EXIT : ROW_START ;
 		return ;
 	}
@@ -1615,14 +1691,19 @@ static void setup_run( void )
 		d = key & KEY_LEFT ? -1 : 1 ;
 		count = 7 ;
 		Sys->cnt_3 = 8 ;
-		CpSnd_cm_sd_Req( 0x90, 8 ) ;
+		cs_snd_cur2( 0 ) ;	/* a value changed, as the option screens sound it */
 		if( setup_row == ROW_TEAM ){
 			do team_kind[mode] = ( team_kind[mode] + d + count ) % count ;
 			while( mode == 3 && ( team_kind[mode] == 1 || team_kind[mode] == 2 || team_kind[mode] == 6 ) ) ;	/* TRAINING: single, or a tag team */
+			setup_defaults( team_kind[mode] ) ;	/* the other rows follow the team, as a page of its own: all back to its defaults */
+			*setup_ex( mode ) = 0 ;
+			if( mode == 1 ) vs_match = 0 ;
+			if( mode == 2 ) surv_endless = 0 ;
 		}
 		else if( setup_row == ROW_RED ) setup_red ^= 1 ;
 		else if( setup_row == ROW_ASSIST ) setup_assist ^= 1 ;
 		else if( setup_row == ROW_DMG ) setup_dmg = ( setup_dmg - 1 + d + 22 ) % 22 + 1 ;	/* by a quarter from 0.25 to 5, then 2 HIT and 1 HIT, round */
+		else if( setup_row == ROW_METER ) setup_meter = ( setup_meter - 1 + d + 20 ) % 20 + 1 ;	/* the same quarters */
 		else if( setup_row == ROW_MATCH && mode == 2 ) surv_endless ^= 1 ;
 		else if( setup_row == ROW_MATCH ) vs_match = ( vs_match + d + 4 ) % 4 ;
 		else *setup_ex( mode ) ^= 1 ;
@@ -1638,8 +1719,10 @@ static void setup_run( void )
 	}
 	Sys->battle_type = team_kind[mode] ;
 	host_dmg = setup_dmg ;
+	host_meter = setup_meter ;
 	host_red = mode == 3 ? 0 : setup_red ;	/* not in training, which keeps everyone full */
 	host_assist = setup_assist ;
+	host_log( "setup: mode %d, team %d, damage %d, meter gain %d, red health %d, assists %d", mode, Sys->battle_type, host_dmg, host_meter, host_red, host_assist ) ;
 	Sys->r_no_1 = 6 ;
 	Sys->cnt_0 = 60 ;
 	Sys->cs_player_flag = side ;

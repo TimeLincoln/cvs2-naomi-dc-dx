@@ -30,6 +30,8 @@ void host_style_load(int style);    /* home_menu.c: host_style_build with the ga
 void host_style_build(int style, void (*read)(int scene, int texture, int slot));
 /* str's capitals height pixels high, their tops at y, from x. argb tints (0xffffffff: as on the disc). A style
    without a letter takes the other case's, else leaves a space. z: the smaller the nearer. Returns the width. */
+/* a card turning over: what is drawn is narrowed to k of its width about x = at. k is 1 but while one is drawn */
+extern float host_turn_at, host_turn_k;
 float host_style_text(int style, float x, float y, float z, const char* str, float height, unsigned argb);
 float host_style_width(int style, const char* str, float height);
 /* the fight's number n + 1 of an EX groove's name, its middle at cx and its top at y, a texel of it wide by high (PLAIN

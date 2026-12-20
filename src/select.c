@@ -970,6 +970,21 @@ static const Float as_face_y[2] = { 179.0f, 71.8f } ;
 static Sint8 as_step[2], as_cur[2], as_member[2] ;	/* 0 none, 1 sliding in, 2 choosing, 3 chosen: the blink and the slide back */
 static Sint16 as_cnt[2] ;
 static Sint8 as_rnd[2] ;	/* the fighter came by the random cell: so does its assist type */
+/* the word for the one the cursor is on, in a field beside the three: see-through black, for its reading over the grid, with
+   the home select's arrows above and below, pushed as the stick is */
+extern const char *assist_kind( int no, int type ) ;	/* dc/sel_obj.c */
+extern void as_blink_ini( PLAYER_WORK *w, int type ) ;
+extern void esel_com_blink00_mov( PLAYER_WORK *w ) ;	/* dc/sel_cursor.c */
+extern Uint32 esel_blink_argb( const PLAYER_WORK *w ) ;
+extern void host_box( Float x0, Float y0, Float x1, Float y1, Float z, Uint32 col ) ;	/* dc/surv.c */
+extern void host_arrow( Float x, Float y, int way, Float z, Uint32 argb, int tick ) ;
+#define AS_WORD	13.0f	/* its letters' height */
+#define AS_WORD_X	( AS_OUT + AS_HALF + 6.0f )	/* its near side, from the portrait's middle */
+#define AS_WORD_W	108.0f	/* PROJECTILE's width, the widest, and a margin either side */
+#define AS_WORD_H	20.0f	/* half its height: the word and the arrows */
+static PLAYER_WORK as_pulse[2] ;	/* no works of a list's: the word's colour, pulsing as the home select's does */
+static Sint8 as_chr[2] ;	/* whose assists they are */
+static Sint16 as_push[2][2] ;	/* the frames each arrow has been flashing, up and down, -1 not */
 
 static void as_reset( void )
 {
@@ -991,6 +1006,22 @@ static void as_start( PLAYER_WORK *w )
 	as_cur[w->pl_id] = as_rnd[w->pl_id] ? Rnd() % 3 : 0 ;
 	as_cnt[w->pl_id] = 0 ;
 	as_member[w->pl_id] = SelectWork.now_sel_no[w->pl_id] ;
+	as_chr[w->pl_id] = w->pl_type ;
+	as_push[w->pl_id][0] = as_push[w->pl_id][1] = -1 ;
+	as_blink_ini( &as_pulse[w->pl_id], as_cur[w->pl_id] ) ;
+}
+
+/* an arrow flashes while its way is held, and to the end of the flash it is in */
+static void as_arrows_move( PLAYER_WORK *w )
+{
+	int k ;
+
+	for( k = 0 ; k < 2 ; k ++ ){
+		Sint16 *t = &as_push[w->pl_id][k] ;
+
+		if( ( w->sys_sw_buff->new & ( k ? KEY_DOWN | KEY_RIGHT : KEY_UP | KEY_LEFT ) ) || *t >= 0 && *t % 40 != 39 ) *t = ( *t + 1 ) % 40 ;
+		else *t = -1 ;
+	}
 }
 
 /* the choice: 1 while it goes on */
@@ -1005,6 +1036,8 @@ static int as_move( PLAYER_WORK *w )
 		return 1 ;
 	case 2:
 		as_cnt[side] ++ ;
+		as_arrows_move( w ) ;
+		esel_com_blink00_mov( &as_pulse[side] ) ;
 		if( as_rnd[side] || ( w->sys_sw_buff->on & ( KEY_START | KEY_BUTTON ) ) || ( Sys->cnt_3 <= 0 && !SEL_NO_TIME ) ){
 			tag_assist[side][as_member[side]] = as_cur[side] ;
 			host_log( "select: side %d, member %d, character %d, assist %d", side, as_member[side], w->pl_type, as_cur[side] + 1 ) ;
@@ -1015,6 +1048,7 @@ static int as_move( PLAYER_WORK *w )
 		} else if( ( w->sys_sw_buff->on | w->sys_sw_buff->repeat ) & ( KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT ) ){
 			/* down or right the next, up or left the one before, round and round */
 			as_cur[side] = ( as_cur[side] + ( ( w->sys_sw_buff->on | w->sys_sw_buff->repeat ) & ( KEY_UP | KEY_LEFT ) ? 2 : 1 ) ) % 3 ;
+			as_blink_ini( &as_pulse[side], as_cur[side] ) ;
 			CpSnd_sl_vo_Req( side << 2, 8, 0 ) ;
 		}
 		return 1 ;
@@ -1054,6 +1088,29 @@ void assist_numeral( Float x, Float y, Float z, Float h, int type, int lit, Floa
 	host_style_text( CVS_FONT_PLAIN, x, y, z, assist_no[type], h, lit == 2 ? 0xffffffff : as_dim( assist_col[type], lit ) ) ;
 }
 
+/* the field, sliding out with the diamonds as it opens to t of its width; the middle of the portrait at (x, y) */
+static void as_word_disp( int side, Float x, Float y, Float t )
+{
+	const char *str = assist_kind( as_chr[side], as_cur[side] ) ;
+	Float x0, x1, cx, tx, ty = y - AS_WORD / 2.0f ;
+	Uint32 argb = as_step[side] == 3 ? assist_colour( as_cur[side] ) : esel_blink_argb( &as_pulse[side] ) ;
+
+	x0 = side ? x - ( AS_WORD_X + AS_WORD_W ) * t : x + AS_WORD_X * t ;
+	x1 = side ? x - AS_WORD_X * t : x + ( AS_WORD_X + AS_WORD_W ) * t ;
+	host_box( x0 + CS_Adjust_X, y - AS_WORD_H + CS_Adjust_Y, x1 + CS_Adjust_X, y + AS_WORD_H + CS_Adjust_Y, AS_FRONT, 0xb0000000 ) ;
+	if( t < 1.0f ) return ;
+	cx = ( x0 + x1 ) / 2.0f + CS_Adjust_X ;
+	ty += CS_Adjust_Y ;
+	if( as_step[side] == 2 && !as_rnd[side] ){
+		host_arrow( cx, y - AS_WORD_H + 3.0f + CS_Adjust_Y, 0, AS_FRONT - 0.1f, 0xffffffff, as_push[side][0] ) ;
+		host_arrow( cx, y + AS_WORD_H - 3.0f + CS_Adjust_Y, 1, AS_FRONT - 0.1f, 0xffffffff, as_push[side][1] ) ;
+	}
+	if( as_step[side] == 3 && as_cnt[side] & 4 ) return ;	/* blinking with its diamond */
+	tx = cx - host_style_width( CVS_FONT_PLAIN, str, AS_WORD ) / 2.0f ;
+	host_style_text( CVS_FONT_PLAIN, tx + 1.5f, ty + 1.5f, AS_FRONT - 0.2f, str, AS_WORD, 0xff000000 ) ;
+	host_style_text( CVS_FONT_PLAIN, tx, ty, AS_FRONT - 0.21f, str, AS_WORD, argb ) ;
+}
+
 static void as_disp( void )
 {
 	static const Float dx[3] = { AS_OUT - 24.5f, AS_OUT, AS_OUT - 24.5f }, dy[3] = { -24.5f, 0.0f, 24.5f } ;
@@ -1075,6 +1132,7 @@ static void as_disp( void )
 		y = as_face_y[side] + as_member[side] * AS_FACE_STEP ;
 		t = as_step[side] == 1 ? ( Float )as_cnt[side] / AS_SLIDE : as_step[side] == 2 || as_cnt[side] < AS_FLASH ? 1.0f :
 			1.0f - ( Float )( as_cnt[side] - AS_FLASH ) / AS_SLIDE ;
+		as_word_disp( side, x, y, t ) ;
 		for( k = 0 ; k < 3 ; k ++ ){
 			lit = k == as_cur[side] ;
 			if( lit && as_step[side] == 3 && as_cnt[side] < AS_FLASH && as_cnt[side] & 4 ) continue ;

@@ -206,6 +206,35 @@ int btn_aa6cd_check( PLAYER_WORK *w, COM_WORK *cw )
 	return button1_check( w, cw, btn_aa6cd_tbl ) ;
 }
 
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+/*==============================================================*/
+/*	Whether w has that command and only its last button is left	*/
+/*==============================================================*/
+int btn_aa6cd_due( PLAYER_WORK *w )
+{
+	COM_WORK *cw ;
+
+	switch( w->pl_type ){	/* where each keeps it (its btn_aa6cd_check) */
+	case PL_AKUMA :
+	case PL_SHIN_GOUKI :
+		cw = &w->com_w[11] ;
+		break ;
+	case PL_MORRIGAN :
+		cw = &w->com_w[6] ;
+		break ;
+	case PL_EVIL_RYU :
+		cw = &w->com_w[7] ;
+		break ;
+	case PL_GOD_RUGAL :
+		cw = &w->com_w[12] ;
+		break ;
+	default :
+		return 0 ;
+	}
+	return cw->pl_check_no == 1 && ( btn_aa6cd_tbl[cw->pl_check_ptr] & COM_LAST ) ;
+}
+#endif
+
 /*==============================================================*/
 int com_6hplp66( PLAYER_WORK *w, COM_WORK *cw )
 {
@@ -414,6 +443,16 @@ int cmd_236p_check( PLAYER_WORK *w, COM_WORK *cw )
 {
 	return command_check( w, cw, cmd_236p_tbl ) ;
 }
+
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+/* the same with any button, for the snapback's (pl_main.c) */
+int cmd_236pk_check( PLAYER_WORK *w, COM_WORK *cw )
+{
+	static Uint16 cmd_236pk[] = { KEY_DOWN, KEY_DOWN | KEY_FORWARD, COM_LAST | KEY_FORWARD, KEY_BUTTON } ;
+
+	return command_check( w, cw, cmd_236pk ) ;
+}
+#endif
 
 /*==============================================================*/
 int cmd_236k_check( PLAYER_WORK *w, COM_WORK *cw )
@@ -1029,6 +1068,13 @@ static int chg_ck_init( PLAYER_WORK *w, COM_WORK *cw, Uint16 *com_tbl )
 	cw->pl_check_no ++ ;
 	if( w->oricom_flag == 0 ) cw->pl_check_timer = com_tbl[0] ;
 	else cw->pl_check_timer = 1 ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	{
+		extern int assist_is( PLAYER_WORK *w ) ;	/* pl_main.c */
+
+		if( assist_is( w ) ) cw->pl_check_timer = 1 ;	/* an assist's is charged as it lands, as Marvel vs. Capcom 2's */
+	}
+#endif
 	return chg_ck_move( w, cw, com_tbl ) ;
 }
 

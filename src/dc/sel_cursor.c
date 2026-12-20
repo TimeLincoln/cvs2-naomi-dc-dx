@@ -524,6 +524,20 @@ void esel_com_blink00_mov( PLAYER_WORK *w )
 	w->col.b = w->col.b + w->acc.z ;
 }
 
+#ifdef HOST_PORT
+/* a pulse's colour for text: esel_com_blink00_mov goes a step past where it started on its way back, which the
+   board's hardware held to its range for the models */
+static int blink_byte( Float f )
+{
+	return f <= 0.0f ? 0 : f >= 1.0f ? 255 : ( int )( f * 255.0f ) ;
+}
+
+Uint32 esel_blink_argb( const PLAYER_WORK *w )
+{
+	return 0xff000000 | blink_byte( w->col.r ) << 16 | blink_byte( w->col.g ) << 8 | blink_byte( w->col.b ) ;
+}
+#endif
+
 /* the sound of a side's cursor moving */
 void cs_snd_chrcur( int side, int no )
 {

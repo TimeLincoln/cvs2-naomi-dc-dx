@@ -258,7 +258,7 @@ static void changes(void) {
     gr_run_start(7, 0, 0);
     CHECK(gr_card_change(&dmg, &c, now, then) == 1 && strcmp(now, "NOW 0%") == 0 && strcmp(then, "NEW +10%") == 0,
           "damage +10 from none: %s, %s", now, then);
-    CHECK(gr_card_change(&red, &c, now, then) == 1 && strcmp(then, "NEW -10%") == 0, "reduction -10: %s", then);
+    CHECK(gr_card_change(&red, &c, now, then) == 1 && strcmp(then, "NEW +10%") == 0, "defense +10: %s", then);
     CHECK(gr_card_change(&vit, &c, now, then) == 1 && strcmp(now, "NOW 0%") == 0 && strcmp(then, "NEW +10%") == 0,
           "vitality +10: %s, %s", now, then);
     CHECK(gr_card_change(&heal, &c, now, then) == 0 && now[0] == 0, "the other kinds have no change");
@@ -266,6 +266,38 @@ static void changes(void) {
     gr_card_change(&dmg, &c, now, then);
     CHECK(strcmp(now, "NOW +10%") == 0 && strcmp(then, "NEW +21%") == 0, "damage again: %s, %s", now, then);
     gr_run_end();
+}
+
+/* the assists' cards: none without assists; with them, the extra one as often as one family's +20% */
+static void assists(void) {
+    GR_CONTEXT c = ctx(GRM_ENDLESS, 0);
+    GR_CARD extra = { GRK_ASSISTS, 0, 0 }, wait = { GRK_PERCENT, GR_ASSIST, GR_VALUES - 1 };
+    char now[GR_FACE_LEN], then[GR_FACE_LEN];
+    int on, i, k, n[2], top = 0, fam[2];
+    for (on = 0; on < 2; on++) {
+        gr_run_start(11, 0, 0);
+        gr_assists(on);
+        n[on] = fam[on] = 0;
+        for (i = 0; i < 400000; i++) {
+            GR_OFFER o;
+            gr_offer(&o, &c);
+            for (k = 0; k < GR_OFFER_SIZE; k++) {
+                n[on] += o.card[k].kind == GRK_ASSISTS;
+                fam[on] += (o.card[k].kind == GRK_PERCENT || o.card[k].kind == GRK_PENALTY) && o.card[k].a == GR_ASSIST;
+                top += on && (o.card[k].kind == GRK_PERCENT || o.card[k].kind == GRK_PENALTY) && o.card[k].b == GR_VALUES - 1;
+            }
+        }
+    }
+    printf("extra assist %d times, a family's 20%% %d on average, assist speed cards %d\n", n[1], top / GR_FAMILIES, fam[1]);
+    CHECK(n[0] == 0 && fam[0] == 0, "assist cards dealt without assists (%d, %d)", n[0], fam[0]);
+    CHECK(fabs((double)n[1] * GR_FAMILIES / top - 1.0) < 0.1, "the extra assist against a 20%% card: %d, %d", n[1], top / GR_FAMILIES);
+    CHECK(gr_assist_wait(40, 1) == 40 && gr_assist_extra(1) == 0, "no assist card, no change");
+    CHECK(gr_card_change(&wait, &c, now, then) && strcmp(then, "NEW +20%") == 0, "assist speed +20: %s", then);
+    gr_pick(&wait, &c);
+    CHECK(gr_assist_wait(40, 1) == 32 && gr_assist_wait(40, 0) == 40, "20%% off the wait, the person's only (%d)", gr_assist_wait(40, 1));
+    CHECK(gr_pick(&extra, &c) && gr_assist_extra(1) == 1 && gr_assist_extra(0) == 0 && !gr_pick(&extra, &c), "the extra assist, once");
+    gr_run_end();
+    gr_assists(0);
 }
 
 static void grooves(void) {
@@ -382,6 +414,7 @@ int main(void) {
     changes();
     abilities();
     grooves();
+    assists();
     if (failed) {
         printf("%d checks failed\n", failed);
         return 1;

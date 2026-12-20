@@ -482,6 +482,8 @@ static int space(const Style* st, char c, char next) {
     return st->gap;
 }
 
+float host_turn_at, host_turn_k = 1.0f;
+
 static float line(int style, float x, float y, float z, const char* str, float height, unsigned argb, int draw) {
     const float at = x;
     float after = 0.0f;     /* the space after the last letter, which is not the text's */
@@ -509,14 +511,14 @@ static float line(int style, float x, float y, float z, const char* str, float h
             Sprite a;
             memset(&a, 0, sizeof a);
             a.sprno = slot;
-            a.x = x - (float)p->left / p->size * k;
+            a.x = host_turn_at + (x - (float)p->left / p->size * k - host_turn_at) * host_turn_k;
             a.y = y + height + ((float)g->dy - (float)p->top / p->size) * k;
             a.z = z;
             a.u0 = (float)p->x / ATLAS_W;
             a.v0 = (float)p->y / atlas[style].height;
             a.u1 = (float)(p->x + p->w) / ATLAS_W;
             a.v1 = (float)(p->y + p->h) / atlas[style].height;
-            a.zm_x = (float)p->w / ATLAS_W * k / p->size;
+            a.zm_x = (float)p->w / ATLAS_W * k / p->size * host_turn_k;
             a.zm_y = (float)p->h / atlas[style].height * k / p->size;
             a.trnsl = 1.0f;
             a.listType = -1;
@@ -628,18 +630,20 @@ void host_ex_number(int n, float cx, float y, float z, float wide, float high) {
 }
 
 /* ---- the fight's assist types, I to III, drawn dot for dot at the two sizes shown there: on a waiting teammate's bar, and
-   beside the groove's name. White for the caller's colour, in a black edge of two dots ---- */
+   beside the groove's name, where it is no more than two dots taller than the name. White for the caller's colour, in a black
+   edge ---- */
 #define MARK_SLOT (SMALL_SLOT + 1)
 #define MARK_TEX_W 128
 #define MARK_TEX_H 64
 #define MARK_W 32           /* a cell: a numeral across, a size down */
 #define MARK_H 32
-#define MARK_EDGE 2
+#define MARK_EDGE 2         /* the room left for the edge */
 typedef struct {
-    int rows, stem, gap, bar, lean;     /* the height, a stroke, the space to the next, the rows joining them at the top and foot
-                                           (a dot further out each side), and the dots it leans right by its top */
+    int rows, stem, gap, bar, lean, edge;     /* the height, a stroke, the space to the next, the rows joining them at the top and foot
+                                           (a dot further out each side), the dots it leans right by its top, and its black
+                                           edge's */
 } Mark;
-static const Mark MARKS[2] = { { 9, 2, 2, 1, 2 }, { 13, 3, 2, 2, 3 } };
+static const Mark MARKS[2] = { { 9, 2, 2, 1, 2, 2 }, { 9, 3, 2, 2, 2, 2 } };
 /* the fourth cell, at the small size only: the word for a type that can be called again */
 #define MARK_OK 3
 #define OK_WIDE 14
@@ -684,13 +688,14 @@ static int mark_dot(const Mark* m, int type, int x, int y) {
 static void marks_make(void) {
     int big, type, x, y, dx, dy;
     for (big = 0; big < 2; big++) {
+        const int e = MARKS[big].edge;
         for (type = 0; type < (big ? 3 : 4); type++) {
             for (y = 0; y < MARKS[big].rows + 2 * MARK_EDGE; y++) {
                 for (x = 0; x < host_assist_mark_width(big, type) + 2 * MARK_EDGE; x++) {
                     int edge = 0;
-                    for (dy = -MARK_EDGE; dy <= MARK_EDGE; dy++) {
-                        for (dx = -MARK_EDGE; dx <= MARK_EDGE; dx++) {
-                            edge |= dx * dx + dy * dy <= MARK_EDGE * MARK_EDGE + 1 &&
+                    for (dy = -e; dy <= e; dy++) {
+                        for (dx = -e; dx <= e; dx++) {
+                            edge |= dx * dx + dy * dy <= e * e + 1 &&
                                     mark_dot(&MARKS[big], type, x - MARK_EDGE + dx, y - MARK_EDGE + dy);
                         }
                     }

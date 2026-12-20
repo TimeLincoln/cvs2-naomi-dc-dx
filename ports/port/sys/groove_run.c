@@ -25,7 +25,8 @@ static int value_weight(int i) {
     return 10000 / gr_value_pct[i];
 }
 
-/* a family's total weight; the "next round" and "front member" cards weigh one family, the "every round" card a fifth */
+/* a family's total weight; the "next round" and "front member" cards weigh one family, the "every round" card a fifth, and the extra
+   assist as much as any one family's card of the largest value */
 static int family_weight(void) {
     int i, n = 0;
     for (i = 0; i < GR_VALUES; i++) {
@@ -39,10 +40,10 @@ static struct run_state {
     uint32_t rng;
     uint32_t mult[GR_FAMILIES];
     int sys[3], sub[3], gauge[3], gauge_new[3];     /* per team member; -1 the groove's own */
-    int gauge_next, gauge_every;
+    int gauge_next, gauge_every, assist_extra;
     int fighter, target;
 } runs[2];
-static int cur, versus, pair_attacker, pair_defender;
+static int cur, versus, pair_attacker, pair_defender, assists;
 #define run runs[cur]
 
 static struct {
@@ -113,6 +114,10 @@ void gr_run_end(void) {
     cur = versus = 0;
 }
 
+void gr_assists(int on) {
+    assists = on;
+}
+
 int gr_active(void) {
     return run.active;
 }
@@ -141,7 +146,7 @@ int gr_gauge_next(void) {
 /* ---- eligibility and picks ---- */
 
 static int is_reduction(int family) {
-    return family == GR_REDUCTION || family == GR_CHIP_RED;
+    return family == GR_REDUCTION || family == GR_CHIP_RED || family == GR_ASSIST;
 }
 
 int gr_effective(const GR_CARD* c, const GR_CONTEXT* ctx) {
@@ -164,6 +169,8 @@ int gr_effective(const GR_CARD* c, const GR_CONTEXT* ctx) {
         return !run.gauge_next && !run.gauge_every && ctx->gauge_type >= 0;
     case GRK_GAUGE_EVERY:
         return !run.gauge_every && ctx->gauge_type >= 0;
+    case GRK_ASSISTS:
+        return !run.assist_extra;
     case GRK_REVIVE:
         return ctx->mode == GRM_RATIO && ctx->fallen > 0;
     case GRK_HEAL_FRONT:
@@ -222,6 +229,9 @@ int gr_pick(const GR_CARD* c, const GR_CONTEXT* ctx) {
     case GRK_GAUGE_EVERY:
         run.gauge_every = 1;
         break;
+    case GRK_ASSISTS:
+        run.assist_extra = 1;
+        break;
     case GRK_SYSTEM:
     case GRK_SUB:
     case GRK_GAUGE:
@@ -265,10 +275,10 @@ static int in_offer(const GR_OFFER* o, int n, const GR_CARD* c) {
     return 0;
 }
 
-/* one card from the main weights: the nine families by their values, the two common special cards, the rare one */
+/* one card from the main weights: the ten families by their values, the two common special cards, the rare ones */
 static GR_CARD main_card(void) {
     const int fw = family_weight();
-    const int total = GR_FAMILIES * fw + 2 * fw + fw / 5;
+    const int total = GR_FAMILIES * fw + 2 * fw + fw / 5 + value_weight(GR_VALUES - 1);
     int r = (int)rnd_below((uint32_t)total), i, f;
     GR_CARD c = { GRK_PERCENT, 0, 0 };
     for (f = 0; f < GR_FAMILIES; f++) {
@@ -289,8 +299,10 @@ static GR_CARD main_card(void) {
         c.kind = GRK_GAUGE_NEXT;
     } else if (r < 2 * fw) {
         c.kind = GRK_HEAL_FRONT;
-    } else {
+    } else if (r < 2 * fw + fw / 5) {
         c.kind = GRK_GAUGE_EVERY;
+    } else {
+        c.kind = GRK_ASSISTS;
     }
     return c;
 }
@@ -315,6 +327,11 @@ static unsigned roll_set(int sub_system) {
         }
     }
     return m;
+}
+
+/* a card of assists, in a match without them */
+static int no_use(const GR_CARD* c) {
+    return !assists && (c->kind == GRK_ASSISTS || ((c->kind == GRK_PERCENT || c->kind == GRK_PENALTY) && c->a == GR_ASSIST));
 }
 
 /* a system or sub system set, a gauge, or a groove of the mask's (even one held: it is dealt greyed out) */
@@ -397,7 +414,7 @@ void gr_offer(GR_OFFER* out, const GR_CONTEXT* ctx) {
                 }
             }
             /* a card the run has no use for at all is not dealt */
-            if ((ctx->no_front_heal && c.kind == GRK_HEAL_FRONT)
+            if (no_use(&c) || (ctx->no_front_heal && c.kind == GRK_HEAL_FRONT)
                 || (ctx->no_round_heal && c.kind == GRK_PERCENT && c.a == GR_HEAL)) {
                 dup = 1;
             }
@@ -421,23 +438,25 @@ int gr_reroll(GR_OFFER* out, const GR_CONTEXT* ctx, int* score) {
 
 void gr_card_text(const GR_CARD* c, char* out, int size) {
     static const char* const family[GR_FAMILIES] = {
-        "DAMAGE", "VITALITY", "DAMAGE TAKEN", "GAUGE GAIN", "GUARD", "CHIP DAMAGE", "CHIP TAKEN", "COMBO HITS", "ROUND HEAL",
+        "DAMAGE", "VITALITY", "DEFENSE", "GAUGE GAIN", "GUARD", "CHIP DAMAGE", "CHIP DEFENSE", "COMBO HITS", "ROUND HEAL",
+        "ASSIST SPEED",
     };
     static const char* const gauge[GR_GAUGES] = { "C", "A", "P", "S", "N", "K" };
     switch (c->kind) {
     case GRK_PERCENT:
-        snprintf(out, (size_t)size, "%s %s%d%%", family[c->a], c->a == GR_REDUCTION || c->a == GR_CHIP_RED ? "-" : "+",
-                 gr_value_pct[c->b]);
+        snprintf(out, (size_t)size, "%s +%d%%", family[c->a], gr_value_pct[c->b]);
         break;
     case GRK_PENALTY:
-        snprintf(out, (size_t)size, "%s %s%d%%", family[c->a], c->a == GR_REDUCTION || c->a == GR_CHIP_RED ? "+" : "-",
-                 gr_value_pct[c->b]);
+        snprintf(out, (size_t)size, "%s -%d%%", family[c->a], gr_value_pct[c->b]);
         break;
     case GRK_GAUGE_NEXT:
         snprintf(out, (size_t)size, "FULL GAUGE NEXT ROUND");
         break;
     case GRK_GAUGE_EVERY:
         snprintf(out, (size_t)size, "FULL GAUGE EVERY ROUND");
+        break;
+    case GRK_ASSISTS:
+        snprintf(out, (size_t)size, "EXTRA ASSIST +1");
         break;
     case GRK_REVIVE:
         snprintf(out, (size_t)size, "REVIVE TEAM");
@@ -480,20 +499,22 @@ const char* gr_ability_name(int bit) {
 void gr_card_face(const GR_CARD* c, char* title, char* value, char* line1, char* line2) {
     static const char* const family[GR_FAMILIES] = {
         "DAMAGE", "VITALITY", "DEFENSE", "GAUGE GAIN", "GUARD", "CHIP DAMAGE", "CHIP DEFENSE", "COMBO", "HEALING",
+        "ASSIST SPEED",
     };
     static const char* const fam1[GR_FAMILIES] = {
         "YOUR HITS DEAL", "BIGGER VITALITY", "YOU TAKE LESS", "HITS FILL THE", "BIGGER GUARD", "YOUR CHIP DAMAGE", "CHIP DAMAGE YOU",
-        "COMBO HITS", "HEALING AFTER",
+        "COMBO HITS", "HEALING AFTER", "ASSISTS LEAVE",
     };
     static const char* const fam2[GR_FAMILIES] = {
         "MORE DAMAGE", "MAXIMUM", "DAMAGE", "GAUGE FASTER", "MAXIMUM", "IS LARGER", "TAKE IS LESS", "DEAL MORE DAMAGE", "A ROUND IS LARGER",
+        "SOONER",
     };
     static const char* const gauge[GR_GAUGES] = { "C", "A", "P", "S", "N", "K" };
     title[0] = value[0] = line1[0] = line2[0] = 0;
     switch (c->kind) {
     case GRK_PERCENT:
         snprintf(title, GR_FACE_LEN, "%s", family[c->a]);
-        snprintf(value, GR_FACE_LEN, "%s%d%%", c->a == GR_REDUCTION || c->a == GR_CHIP_RED ? "-" : "+", gr_value_pct[c->b]);
+        snprintf(value, GR_FACE_LEN, "+%d%%", gr_value_pct[c->b]);
         snprintf(line1, GR_FACE_LEN, "%s", fam1[c->a]);
         snprintf(line2, GR_FACE_LEN, "%s", fam2[c->a]);
         break;
@@ -506,6 +527,12 @@ void gr_card_face(const GR_CARD* c, char* title, char* value, char* line1, char*
         snprintf(title, GR_FACE_LEN, "FULL GAUGE");
         snprintf(line1, GR_FACE_LEN, "EVERY ROUND STARTS");
         snprintf(line2, GR_FACE_LEN, "WITH A FULL GAUGE");
+        break;
+    case GRK_ASSISTS:
+        snprintf(title, GR_FACE_LEN, "EXTRA ASSIST");
+        snprintf(value, GR_FACE_LEN, "+1");
+        snprintf(line1, GR_FACE_LEN, "ONE MORE CALL");
+        snprintf(line2, GR_FACE_LEN, "BEFORE THE WAIT");
         break;
     case GRK_REVIVE:
         snprintf(title, GR_FACE_LEN, "REVIVE TEAM");
@@ -540,10 +567,10 @@ void gr_card_face(const GR_CARD* c, char* title, char* value, char* line1, char*
     case GRK_PENALTY: {
         static const char* const worse[GR_FAMILIES] = {
             "YOU HIT SOFTER", "LESS VITALITY", "YOU TAKE MORE", "GAUGE FILLS LESS", "SMALLER GUARD", "LESS CHIP DAMAGE",
-            "YOU TAKE MORE CHIP", "COMBOS HIT SOFTER", "LESS HEALING",
+            "YOU TAKE MORE CHIP", "COMBOS HIT SOFTER", "LESS HEALING", "ASSISTS WAIT MORE",
         };
         snprintf(title, GR_FACE_LEN, "%s", family[c->a]);
-        snprintf(value, GR_FACE_LEN, "%s%d%%", c->a == GR_REDUCTION || c->a == GR_CHIP_RED ? "+" : "-", gr_value_pct[c->b]);
+        snprintf(value, GR_FACE_LEN, "-%d%%", gr_value_pct[c->b]);
         snprintf(line1, GR_FACE_LEN, "%s", worse[c->a]);
         snprintf(line2, GR_FACE_LEN, "PAYS %d GP", gr_card_pay(c) / 1000);
         break;
@@ -609,10 +636,11 @@ int gr_seen_guard(int slot) {
     return slot >= 0 && slot < 3 && seen_guard[slot] > 0 ? seen_guard[slot] : seen_guard[3];
 }
 
-/* a multiplier in thousandths as the bonus compounded so far: 1000 is "0%", 1210 is "+21%", 810 is "-19%" */
-static void pct_text(char* out, uint32_t mult) {
+/* a family's multiplier in thousandths as the bonus compounded so far: 1000 is "0%", 1210 is "+21%", 810 is "-19%", and the
+   other way about where less is better */
+static void pct_text(char* out, uint32_t mult, int family) {
     const unsigned d = mult >= 1000 ? mult - 1000 : 1000 - mult;
-    const char* sign = mult > 1000 ? "+" : mult < 1000 ? "-" : "";
+    const char* sign = mult == 1000 ? "" : (mult > 1000) != is_reduction(family) ? "+" : "-";
     if (d % 10) {
         snprintf(out, 16, "%s%u.%u%%", sign, d / 10, d % 10);
     } else {
@@ -627,8 +655,8 @@ int gr_card_change(const GR_CARD* c, const GR_CONTEXT* ctx, char* now, char* the
     if ((c->kind != GRK_PERCENT && c->kind != GRK_PENALTY) || c->a < 0 || c->a >= GR_FAMILIES || c->b < 0 || c->b >= GR_VALUES) {
         return 0;
     }
-    pct_text(a, run.mult[c->a]);
-    pct_text(b, mult_by(run.mult[c->a], card_factor(c)));
+    pct_text(a, run.mult[c->a], c->a);
+    pct_text(b, mult_by(run.mult[c->a], card_factor(c)), c->a);
     snprintf(now, GR_FACE_LEN, "NOW %s", a);
     snprintf(then, GR_FACE_LEN, "NEW %s", b);
     return 1;
@@ -645,12 +673,14 @@ uint32_t gr_card_colour(const GR_CARD* c) {
         0x20c0c0,   /* chip defense: cyan */
         0xe060a0,   /* combo: pink */
         0x90d030,   /* healing: lime */
+        0xb0b0c0,   /* assist speed: silver */
     };
     switch (c->kind) {
     case GRK_PENALTY:
     case GRK_PERCENT: return family[c->a >= 0 && c->a < GR_FAMILIES ? c->a : 0];
     case GRK_GAUGE_NEXT: return 0xd0a040;
     case GRK_GAUGE_EVERY: return 0xf0d060;
+    case GRK_ASSISTS: return 0xe0e0f0;
     case GRK_REVIVE: return 0xf0f0f0;
     case GRK_HEAL_FRONT: return 0x40d0a0;
     case GRK_SYSTEM: return 0xc040c0;
@@ -784,6 +814,20 @@ int gr_heal(int heal, int damage_max) {
     return out;
 }
 
+int gr_assist_wait(int frames, int player) {
+    int out;
+    if (!run.active || !player) {
+        return frames;
+    }
+    out = scaled(frames, run.mult[GR_ASSIST], 600);
+    note("assist wait", frames, out);
+    return out;
+}
+
+int gr_assist_extra(int player) {
+    return run.active && player ? run.assist_extra : 0;
+}
+
 int gr_gauge_fill_now(void) {
     if (!run.active) {
         return 0;
@@ -807,6 +851,7 @@ void gr_state(void (*add)(void* p, size_t n, const char* name)) {
     add(runs, sizeof runs, "groove cards");
     add(&cur, sizeof cur, "groove cards' side");
     add(&versus, sizeof versus, "groove cards' versus");
+    add(&assists, sizeof assists, "groove cards' assists");
     add(&pair_attacker, sizeof pair_attacker, "groove cards' attacker");
     add(&pair_defender, sizeof pair_defender, "groove cards' defender");
     add(&table, sizeof table, "groove cards' table");
@@ -816,11 +861,19 @@ void gr_state(void (*add)(void* p, size_t n, const char* name)) {
     add(&seen_gauge, sizeof seen_gauge, "groove cards' gauge");
 }
 
+static void env_cards(void);
+
 void gr_vs_start(uint32_t seed) {
+    int i;
     gr_run_start(seed, -1, 0);
     runs[1] = runs[0];
     runs[1].rng = runs[0].rng ^ 0x5bd1e995u;
     versus = 1;
+    for (i = 0; i < 2; i++) {       /* a test's, to both sides */
+        cur = i;
+        env_cards();
+    }
+    cur = 0;
 }
 
 int gr_versus(void) {
@@ -866,7 +919,7 @@ void gr_vs_deal(int loser) {
         const int special = loser < 0 ? i == 2 || i == 5 : i == 1 && rnd_below(4) == 0;
         for (tries = 0; tries < 200; tries++) {
             const GR_CARD c = special ? ability_card(0) : main_card();
-            int dup = c.kind == GRK_HEAL_FRONT;
+            int dup = c.kind == GRK_HEAL_FRONT || no_use(&c);
             for (j = 0; j < i; j++) {
                 /* one card a family on the table, so it offers a spread */
                 dup |= same_card(&table.card[j], &c) || (c.kind == GRK_PERCENT && table.card[j].kind == GRK_PERCENT && table.card[j].a == c.a);
@@ -930,18 +983,16 @@ int gr_vs_take(int i) {
 
 /* ---- a run from the environment ---- */
 
-int gr_env_start(void) {
+static void env_cards(void) {
     static const char* const family_name[GR_FAMILIES] = {
-        "damage", "vitality", "reduction", "gain", "guard", "chip", "chipred", "combo", "heal",
+        "damage", "vitality", "reduction", "gain", "guard", "chip", "chipred", "combo", "heal", "assist",
     };
     const char* cards = getenv("CVS2_GROOVE_CARDS");
-    const char* seed = getenv("CVS2_GROOVE_SEED");
     GR_CONTEXT ctx = { GRM_RATIO, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0 };
     const char* p;
     if (cards == NULL) {
-        return 0;
+        return;
     }
-    gr_run_start(seed != NULL ? (uint32_t)strtoul(seed, NULL, 10) : 1u, -1, 0);
     for (p = cards; *p != 0;) {
         char name[24];
         int value = 0;
@@ -972,6 +1023,9 @@ int gr_env_start(void) {
             ok = 1;
         } else if (strcmp(name, "gauge_every") == 0) {
             c.kind = GRK_GAUGE_EVERY;
+            ok = 1;
+        } else if (strcmp(name, "assists") == 0) {
+            c.kind = GRK_ASSISTS;
             ok = 1;
         } else if (strcmp(name, "system") == 0 && value >= 0 && value < 64) {
             c.kind = GRK_SYSTEM;
@@ -1004,6 +1058,15 @@ int gr_env_start(void) {
             p++;
         }
     }
+}
+
+int gr_env_start(void) {
+    const char* seed = getenv("CVS2_GROOVE_SEED");
+    if (getenv("CVS2_GROOVE_CARDS") == NULL) {
+        return 0;
+    }
+    gr_run_start(seed != NULL ? (uint32_t)strtoul(seed, NULL, 10) : 1u, -1, 0);
+    env_cards();
     return 1;
 }
 

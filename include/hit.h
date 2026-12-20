@@ -35,6 +35,12 @@ extern void def_calc( PLAYER_WORK *dm_w ) ;
 extern void atck_calc( PLAYER_WORK *w ) ;
 extern void sp_point_set( PLAYER_WORK *dm_w ) ;	/* the gauge a hit on dm_w gives each side */
 extern void super_calc( PLAYER_WORK *w, Sint16 super_buff ) ;	/* the super combo gauge added to, by the groove */
+#ifdef HOST_PORT
+extern Sint16 meter_gain( PLAYER_WORK *w, Sint16 gain ) ;	/* a gain of its gauge, by the setup screen's METER GAIN */
+#define METER( w, n )	meter_gain( w, n )
+#else
+#define METER( w, n )	( n )
+#endif
 extern void super_add( PLAYER_WORK *w, Sint16 super_buff ) ;	/* the gauge an attack gives, but none in the S and K grooves */
 
 /* hit.c, last: the fighters pushed apart, the shots' hits, the boxes met, and a hit that would KO */

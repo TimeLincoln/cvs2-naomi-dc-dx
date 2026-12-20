@@ -9,7 +9,7 @@ extern void font_col_set( Uint32 col ) ;
 
 void dc00_mes_disp( void ) ;
 #ifdef HOST_PORT
-extern Sint8 setup_on ;
+extern Sint8 setup_on, setup_in ;
 extern void font_scale_set( Float s ) ;
 #endif
 
@@ -34,6 +34,10 @@ void dc00_mes_disp( void )
 	if( setup_on ) return ;	/* the setup screen has its own */
 #endif
 	font_col_set( FONT_WHITE ) ;
+#ifdef HOST_PORT
+	if( setup_in ) mes = home_help[Sys->cs_mode_flag] ;	/* the mode's own till that screen is in */
+	else
+#endif
 	if( Sys->cnt_1 != 0 && Sys->cnt_4 != 0 ){
 		switch( Sys->cs_mode_flag ){
 		case HOME_SURVIVAL :

@@ -12,7 +12,8 @@
 
 #include <stdint.h>
 
-/* the percentage families, nine cards each */
+/* the percentage families, nine cards each; a card that helps reads + and one that pays for a worse one -, whichever
+   way its number goes in the fight */
 enum {
     GR_DAMAGE,          /* the player's hits do more */
     GR_VITALITY,        /* a larger vitality maximum (the bar shows the same size) */
@@ -23,6 +24,7 @@ enum {
     GR_CHIP_RED,        /* the chip damage the player takes, less */
     GR_COMBO,           /* each hit of a combo, from the second, does more */
     GR_HEAL,            /* the healing at the end of a round is larger */
+    GR_ASSIST,          /* an assist leaves sooner after its move, so one can be called again sooner */
     GR_FAMILIES
 };
 #define GR_VALUES 9
@@ -40,6 +42,7 @@ enum {
     GRK_GAUGE,          /* a = the gauge, 0 to 5 (C, A, P, S, N, K): replaces the held one */
     GRK_PENALTY,        /* a = family, b = value: the family made worse by it, for score (gr_card_pay) */
     GRK_GROOVE,         /* a = the groove: 0 to 5 (C, A, P, S, N, K), 6 to 13 EX1 to EX8; replaces the whole groove */
+    GRK_ASSISTS,        /* one more assist call in each cooldown (the rest of the run) */
     GRK_KINDS
 };
 typedef struct {
@@ -82,10 +85,11 @@ typedef struct {
 /* ---- the run ---- */
 void gr_run_start(uint32_t seed, int gauge_type, unsigned ability_mask);
 void gr_run_end(void);
+void gr_assists(int on);            /* whether the match has assists: without, their cards are not dealt */
 int gr_active(void);
 /* a run from the environment, for tests: CVS2_GROOVE_CARDS=damage:20,vitality:10,gauge_every,... (families damage,
-   vitality, reduction, gain, guard, chip, chipred, combo, heal; each :value one of 1 3 5 7 10 13 15 17 20; and
-   gauge_next, gauge_every, ability:BIT, gauge:N); CVS2_GROOVE_SEED. Returns 1 when a run was started. */
+   vitality, reduction, gain, guard, chip, chipred, combo, heal, assist; each :value one of 1 3 5 7 10 13 15 17 20; and
+   gauge_next, gauge_every, assists, ability:BIT, gauge:N); CVS2_GROOVE_SEED. Returns 1 when a run was started. */
 int gr_env_start(void);
 extern void (*gr_log)(const char* fmt, ...);    /* set by the front end to its log; NULL for none */
 
@@ -145,6 +149,8 @@ int gr_vitality(int vit_max);       /* the player's maximum, at most GR_VIT_CEIL
 int gr_guard(int guard_max);        /* at most GR_GUARD_CEILING */
 int gr_gauge_gain(int gain, int attacker_player, int gauge_type);
 int gr_heal(int heal, int damage_max);     /* at most damage_max */
+int gr_assist_wait(int frames, int player);     /* the frames an assist stays after its move */
+int gr_assist_extra(int player);                /* the calls a cooldown allows */
 int gr_gauge_fill_now(void);        /* 1 when this round's start gets a full gauge (takes the "next round" card's turn) */
 
 /* ---- EX VERSUS: a run a side ---- */

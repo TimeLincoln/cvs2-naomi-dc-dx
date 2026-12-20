@@ -1557,22 +1557,22 @@ static void pl21_spb_f2( PLAYER_WORK *w )
 			sp_gauge_up_sub( w ) ;
 			switch( em->gauge_type ){
 			case 0 :
-				super_calc( em, 64 ) ;
+				super_calc( em, METER( em, 64 ) ) ;
 				break ;
 			case 1 :
-				super_calc( em, 55 ) ;
+				super_calc( em, METER( em, 55 ) ) ;
 				break ;
 			case 2 :
-				super_calc( em, 73 ) ;
+				super_calc( em, METER( em, 73 ) ) ;
 				break ;
 			case 3 :
-				super_calc( em, 37 ) ;
+				super_calc( em, METER( em, 37 ) ) ;
 				break ;
 			case 4 :
-				super_calc( em, 82 ) ;
+				super_calc( em, METER( em, 82 ) ) ;
 				break ;
 			case 5 :
-				super_calc( em, 28 ) ;
+				super_calc( em, METER( em, 28 ) ) ;
 				break ;
 			case -1 :
 				break ;

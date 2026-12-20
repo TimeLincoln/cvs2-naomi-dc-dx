@@ -76,10 +76,12 @@ int host_assist_test(int what) {
 
 int host_tag;       /* the match is a tag one, chosen in the mode menu (or a replay's) */
 int host_pair;      /* each team has two members and no more, chosen in the mode menu */
-int host_assist = 1;    /* tag assists on: LK+HP and LP+HK call a waiting member to do a move (pl_main.c); with 0 a tag match is as it was */
+int host_assist = 1;    /* tag assists on: HP+MK and MP+HK call a waiting member to do a move (pl_main.c); with 0 a tag match is as it was */
 int host_red;       /* red health on, from the setup screen's RED HEALTH row (or a replay's) */
 int host_red_cap[2]; /* each side's fighter's red health ceiling: the most it can heal back to, in vitality */
 int host_dmg = 4;   /* the match's damage, in quarters (4 is as the game has it), chosen on the setup screen (or a replay's) */
+int host_meter = 4; /* what the fighters earn of their gauges, in quarters, chosen on the setup screen (or a replay's) */
+short host_meter_rest[2];   /* each side's quarters left over, carried to its next gain */
 unsigned int host_seed_salt;   /* the clock at the start, for the game's own draws; 0 in netplay, both sides alike */
 int host_netplay;   /* a netplay match: both sides alike, so none of this player's own files */
 int host_cheats;    /* HOST_CHEAT_* bits, from cvs2.cfg and F1's CHEATS; never in netplay or a test run */
@@ -184,6 +186,8 @@ void host_game_state(void (*add)(void* p, size_t n, const char* name)) {
     add(&host_pair, sizeof host_pair, "teams of two");
     add(&host_assist, sizeof host_assist, "tag assists");
     add(&host_dmg, sizeof host_dmg, "damage");
+    add(&host_meter, sizeof host_meter, "meter gain");
+    add(host_meter_rest, sizeof host_meter_rest, "meter gain left over");
     add(&host_red, sizeof host_red, "red health");
     add(host_red_cap, sizeof host_red_cap, "red health ceiling");
     gr_state(add);

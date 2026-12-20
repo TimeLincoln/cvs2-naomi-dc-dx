@@ -1297,22 +1297,22 @@ static void pl17_sp61( PLAYER_WORK *w )
 		w->routine_3 = 3 ;
 		switch( w->gauge_type ){
 		case 0 :
-			super_calc( w, 11 ) ;
+			super_calc( w, METER( w, 11 ) ) ;
 			break ;
 		case 1 :
-			super_calc( w, 10 ) ;
+			super_calc( w, METER( w, 10 ) ) ;
 			break ;
 		case 2 :
-			super_calc( w, 13 ) ;
+			super_calc( w, METER( w, 13 ) ) ;
 			break ;
 		case 3 :
-			super_calc( w, 7 ) ;
+			super_calc( w, METER( w, 7 ) ) ;
 			break ;
 		case 4 :
-			super_calc( w, 14 ) ;
+			super_calc( w, METER( w, 14 ) ) ;
 			break ;
 		case 5 :
-			super_calc( w, 5 ) ;
+			super_calc( w, METER( w, 5 ) ) ;
 			break ;
 		case -1 :
 			break ;

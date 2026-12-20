@@ -12,6 +12,9 @@ extern int sjump_check( PLAYER_WORK *w ) ;	/* down then up: the super jump */
 extern int com_22( PLAYER_WORK *w ) ;	/* down twice */
 extern int com_88( PLAYER_WORK *w ) ;	/* up twice */
 extern int btn_aa6cd_check( PLAYER_WORK *w, COM_WORK *cw ) ;	/* the light punch twice, forward, the light kick, the heavy punch, in turn */
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+extern int btn_aa6cd_due( PLAYER_WORK *w ) ;	/* whether only its last button is left */
+#endif
 extern int com_6hplp66( PLAYER_WORK *w, COM_WORK *cw ) ;
 extern int cmd_PP_check( PLAYER_WORK *w ) ;	/* two punches at once, with its own copy */
 extern int cmd_KK_check( PLAYER_WORK *w ) ;	/* two kicks at once, with its own copy */
@@ -30,6 +33,7 @@ extern int com_2k( PLAYER_WORK *w, COM_WORK *cw ) ;
 extern int com_214pk( PLAYER_WORK *w, COM_WORK *cw ) ;
 extern int cmd_646p_check( PLAYER_WORK *w, COM_WORK *cw ) ;
 extern int cmd_236p_check( PLAYER_WORK *w, COM_WORK *cw ) ;
+extern int cmd_236pk_check( PLAYER_WORK *w, COM_WORK *cw ) ;
 extern int cmd_236k_check( PLAYER_WORK *w, COM_WORK *cw ) ;
 extern int com_632k( PLAYER_WORK *w, COM_WORK *cw ) ;
 extern int com_63214pk( PLAYER_WORK *w, COM_WORK *cw ) ;

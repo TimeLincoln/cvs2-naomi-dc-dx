@@ -1046,7 +1046,7 @@ static void label_ex_number( int side, int k )
 	host_ex_number( k, side ? 379.1f : 213.3f, 438.5f, 3.0f, 1.08f, 1.124f ) ;	/* in the second's number's place, at the models' scale */
 }
 
-/* a tag match's: the assist type of the fighter who is in, beside the groove's name, on its inner side and level with it */
+/* a tag match's: the assist type of the fighter who is in, beside the groove's name, on its inner side and 2 dots lower */
 static void label_assist( PLAYER_WORK *pl_w )
 {
 	int side = pl_w->pl_id, m = pl_w->team_order[pl_w->team_no], type ;
@@ -1054,7 +1054,7 @@ static void label_assist( PLAYER_WORK *pl_w )
 	if( !assists_on() || pl_w->gauge_type < 0 || m < 0 || m > 2 ) return ;
 	type = tag_assist[side][m] ;
 	/* every groove's name ends at the same place: 283, and 357 for player 2's */
-	host_assist_mark( 1, type, side ? 353 - host_assist_mark_width( 1, type ) : 287, 436, 3.0f, assist_col[type] ) ;
+	host_assist_mark( 1, type, side ? 353 - host_assist_mark_width( 1, type ) : 287, 438, 3.0f, assist_col[type] ) ;
 }
 #endif
 static void pit01_mv03( PLAYER_WORK *ew )

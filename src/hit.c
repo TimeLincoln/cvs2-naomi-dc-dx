@@ -234,6 +234,33 @@ void hit_ck0( void )
 /*	other's opponent (vs_player, which the hits are worked out	*/
 /*	by), then each has its own back							*/
 /*==============================================================*/
+/* The attack that last hit a fighter is kept by who hit it: hit_type is the two point fighters' own, and with an assist on
+   either side it's here. In one place for all, a fighter standing idle would clear what its assist's attack had just set,
+   and the attack would hit again every frame, its hit stop never over */
+static Uint8 assist_hit[ASSIST_MAX + 2][ASSIST_MAX + 2] ;	/* the one hit, the one hitting: the sides' fighters, then the assists */
+
+static int hit_place( PLAYER_WORK *w )
+{
+	return assist_is( w ) ? 2 + ( int )( w - assist_work ) : w->pl_id & 1 ;
+}
+
+Uint8 *hit_type_at( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
+{
+	if( !assist_is( dm_w ) && !assist_is( at_w ) ) return &dm_w->hit_type ;
+	return &assist_hit[hit_place( dm_w )][hit_place( at_w )] ;
+}
+
+/* w's attack is over: it can hit them all again; or, hurt, w is new to the fight: nothing has hit it */
+void hit_type_forget( PLAYER_WORK *w, int hurt )
+{
+	int i, no = hit_place( w ) ;
+
+	for( i = 0 ; i < ASSIST_MAX + 2 ; i ++ ){
+		if( hurt ) assist_hit[no][i] = 0 ;
+		else assist_hit[i][no] = 0 ;
+	}
+}
+
 static void assist_pair( PLAYER_WORK *a, PLAYER_WORK *b )
 {
 	PLAYER_WORK *va = a->vs_player, *vb = b->vs_player ;
@@ -254,13 +281,14 @@ static void assist_pair( PLAYER_WORK *a, PLAYER_WORK *b )
 
 static void assist_check( void )
 {
-	PLAYER_WORK *a0 = assist_out( 0 ), *a1 = assist_out( 1 ) ;
+	PLAYER_WORK *a, *b ;
+	int i, j ;
 
-	if( a0 ) assist_pair( a0, &player_work[1] ) ;
-	if( a1 ) assist_pair( a1, &player_work[0] ) ;
-	if( a0 && a1 ) assist_pair( a0, a1 ) ;
-	if( a0 ) a0->counter_flag = a0->shot_dm_flag = a0->no_dm_flag = 0 ;
-	if( a1 ) a1->counter_flag = a1->shot_dm_flag = a1->no_dm_flag = 0 ;
+	for( i = 0 ; i < ASSIST_MAX ; i ++ ) if( ( a = assist_out( i ) ) ) assist_pair( a, &player_work[( i & 1 ) ^ 1] ) ;
+	for( i = 0 ; i < ASSIST_MAX ; i += 2 )
+		for( j = 1 ; j < ASSIST_MAX ; j += 2 )
+			if( ( a = assist_out( i ) ) && ( b = assist_out( j ) ) ) assist_pair( a, b ) ;
+	for( i = 0 ; i < ASSIST_MAX ; i ++ ) if( ( a = assist_out( i ) ) ) a->counter_flag = a->shot_dm_flag = a->no_dm_flag = 0 ;
 }
 #endif
 
@@ -305,7 +333,7 @@ void pl_ck_sub( PLAYER_WORK *at_w, PLAYER_WORK *dm_w )
 	if( vs_no_hit_ck( dm_w ) != 1 ) return ;
 	if( at_w->all_hit_ok == 0 && dm_w->code_ptr->guard == -1 ) return ;
 	if( at_w->code_ptr->atck_no != 0 ){
-		if( at_shl_ck( at_w ) == 1 || dm_w->hit_type != atck_ptr->atck_type ){
+		if( at_shl_ck( at_w ) == 1 || *hit_type_at( dm_w, at_w ) != atck_ptr->atck_type ){
 			if( dm_w->pat_tbl_ptr->head ){
 				if( hit_range_ck( at_w, dm_w, &atck_ptr->box, &dm_w->head_tbl_ptr[dm_w->pat_tbl_ptr->head] ) == 1 ){
 					at_w->atari_ok_bit += 1 ;
@@ -352,6 +380,9 @@ void pl_ck_sub( PLAYER_WORK *at_w, PLAYER_WORK *dm_w )
 				}
 			}
 			if( at_w->atari_ok_bit ){
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+				atck_ptr = snap_data_get( at_w, dm_w, atck_ptr ) ;	/* a snapback's own hit */
+#endif
 				dm_w->hit_adrs_buff = atck_ptr ;
 				dm_w->hit_pl_buff = at_w ;
 			}
@@ -750,6 +781,9 @@ static void hit_mark_sub( PLAYER_WORK *w )
 	} else {
 		if( at_tbl->hmk_kind >= 0 ) ef_hit_set( w ) ;
 		if( at_tbl->sound_No != -1 ) pl_hit_tbl_sd( w, at_tbl->sound_No ) ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+		snap_hit( w ) ;
+#endif
 	}
 }
 
@@ -1389,7 +1423,7 @@ static void damage_set( PLAYER_WORK *at_w, PLAYER_WORK *dm_w )
 	guard_adj = 0 ;
 	guard_org = 0 ;
 	hit_keeper[dm_w->master_id] = atck_ad ;
-	if( at_shl_ck( at_w ) == 0 ) dm_w->hit_type = atck_ad->atck_type & 0x7f ;
+	if( at_shl_ck( at_w ) == 0 ) *hit_type_at( dm_w, at_w ) = atck_ad->atck_type & 0x7f ;
 	else pw = at_w->master_add ;
 	dm_w->keep_r_no1 = dm_w->routine_1 ;
 	dm_w->keep_r_no2 = dm_w->routine_2 ;
@@ -2599,6 +2633,10 @@ void atck_calc( PLAYER_WORK *w )
 /*==============================================================*/
 static void total_calc( PLAYER_WORK *dm_w, HIT_DATA *atck_ad )
 {
+#ifdef HOST_PORT
+	int up = dm_w->damage_new >= 0 ;
+
+#endif
 	vital_buff0[dm_w->pl_id] = dm_buff ;
 #ifdef HOST_PORT
 	if( host_dmg > 20 && Sys->game_status != PLAY_DEMO ){
@@ -2665,8 +2703,11 @@ static void total_calc( PLAYER_WORK *dm_w, HIT_DATA *atck_ad )
 	}
 	if( atck_ad->waz_kind == WAZA_NODEATH && dm_w->damage_new < 0 ) dm_w->damage_new = 0 ;
 #ifdef HOST_PORT
-	/* the vitality cheat tops a fighter up once a frame, before the hits: a hit bigger than a whole bar still beat it */
-	if( ( host_cheats & ( 1 << dm_w->pl_id ) ) && dm_w->damage_new < 0 ) dm_w->damage_new = 0 ;
+	/* the vitality cheat: a hit takes nothing, whoever of the side it lands on */
+	if( ( host_cheats & ( 1 << dm_w->pl_id ) ) && up ){
+		if( assist_is( dm_w ) && dm_w->damage_new < dm_w->damage_max ) assist_was_hit( dm_w ) ;
+		dm_w->damage_new = dm_w->damage_old = dm_w->damage_max ;
+	}
 #endif
 }
 
@@ -2761,12 +2802,12 @@ void damage_point_set( PLAYER_WORK *dm_w )
 					else no = no * 110 / 100 ;
 					no &= 127 ;
 				}
-				super_calc( dm_w, no ) ;
+				super_calc( dm_w, METER( dm_w, no ) ) ;
 			} else {
-				super_calc( dm_w, 2 ) ;
+				super_calc( dm_w, METER( dm_w, 2 ) ) ;
 			}
 		} else if( dm_w->gauge_type == 4 && dm_w->power_up_flag == 0 ){
-			super_calc( dm_w, 1 ) ;
+			super_calc( dm_w, METER( dm_w, 1 ) ) ;
 		}
 	}
 	sp_gauge_up_sub( dm_w ) ;
@@ -2779,6 +2820,9 @@ void provoke_gauge_up( PLAYER_WORK *w )
 {
 	PLAYER_WORK *em = w->vs_player ;
 
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	if( tag_posing( w ) ) return ;
+#endif
 	w->chouhatsu_flag = 1 ;
 	if( Sys->vs_flag == 0 && w->pl_enemy_flag == 0 ){
 		w->provoke_cnt ++ ;
@@ -2786,26 +2830,40 @@ void provoke_gauge_up( PLAYER_WORK *w )
 	}
 	switch( em->gauge_type ){
 	case 0 :
-		super_calc( em, 21 ) ;
+		super_calc( em, METER( em, 21 ) ) ;
 		break ;
 	case 1 :
-		if( em->oricom_flag == 0 ) super_calc( em, 18 ) ;
+		if( em->oricom_flag == 0 ) super_calc( em, METER( em, 18 ) ) ;
 		break ;
 	case 2 :
-		super_calc( em, 24 ) ;
+		super_calc( em, METER( em, 24 ) ) ;
 		break ;
 	case 3 :
-		if( em->power_up_flag == 0 ) super_calc( em, 12 ) ;
+		if( em->power_up_flag == 0 ) super_calc( em, METER( em, 12 ) ) ;
 		break ;
 	case 4 :
-		if( em->power_up_flag == 0 ) super_calc( em, 27 ) ;
+		if( em->power_up_flag == 0 ) super_calc( em, METER( em, 27 ) ) ;
 		break ;
 	case 5 :
-		if( em->power_up_flag == 0 ) super_calc( em, 9 ) ;
+		if( em->power_up_flag == 0 ) super_calc( em, METER( em, 9 ) ) ;
 		break ;
 	}
 	sp_gauge_up_sub( em ) ;
 }
+
+#ifdef HOST_PORT
+/* a gain of w's gauge by the setup screen's METER GAIN, its quarters kept: a gain of one at 0.25X comes every fourth time.
+   What the gauge is filled to at once, and what moves take from it, isn't a gain */
+Sint16 meter_gain( PLAYER_WORK *w, Sint16 gain )
+{
+	int sum ;
+
+	if( host_meter == 4 || gain <= 0 ) return gain ;
+	sum = gain * host_meter + host_meter_rest[w->pl_id] ;
+	host_meter_rest[w->pl_id] = sum & 3 ;
+	return sum >> 2 ;
+}
+#endif
 
 /*==============================================================*/
 /*	The super combo gauge added to (or taken from), by w's groove	*/
@@ -2907,6 +2965,7 @@ void super_add( PLAYER_WORK *w, Sint16 super_buff )
 	if( Sys->game_demo_flag && Sys->time_over_flag && w->win_flag && w->pl_dead_vc && em->pl_dead_vc && w->oricom_flag && Sys->here_busy_flag ) return ;
 #endif
 #ifdef HOST_PORT
+	super_buff = meter_gain( w, super_buff ) ;
 	gr_side( w->pl_id ) ;
 	super_buff = gr_gauge_gain( super_buff, !w->pl_enemy_flag, w->gauge_type ) ;	/* Groove Endless's gauge gain cards */
 #endif
@@ -3143,10 +3202,13 @@ void pshl_pl_check( void )
 					if( w->atari_ok_bit ) pshl_pl_hit( w, em ) ;
 				}
 #if defined( HOST_PORT ) && defined( TARGET_DC )
-				{	/* the other side's assist, if one is out, is hit by it as well */
-					PLAYER_WORK *ea = assist_out( w->master_id ? 0 : 1 ) ;
+				{	/* the other side's assists that are out are hit by it as well */
+					int no ;
 
-					if( ea && ea->in_screen && ea->be_flag == 1 && w->be_flag == 1 && vs_no_hit_ck( ea ) == 1 && w->code_ptr->atck_no ){
+					for( no = w->master_id ? 0 : 1 ; no < ASSIST_MAX ; no += 2 ){
+						PLAYER_WORK *ea = assist_out( no ) ;
+
+						if( !ea || !ea->in_screen || ea->be_flag != 1 || w->be_flag != 1 || vs_no_hit_ck( ea ) != 1 || !w->code_ptr->atck_no ) continue ;
 						w->atari_ok_bit = 0 ;
 						pl_ck_sub( w, ea ) ;
 						if( w->atari_ok_bit ) pshl_pl_hit( w, ea ) ;

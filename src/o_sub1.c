@@ -387,7 +387,8 @@ void Replay_record( void )
 #if defined( HOST_PORT ) && defined( TARGET_DC )
 	{ extern void groove_mix_record( void ) ; groove_mix_record() ; }	/* dc/sel_side.c: ahead of the seed below */
 	ReplayWork.free[28] = host_dmg ;
-	ReplayWork.free[29] = host_red ;	/* the damage, in quarters (past the grooves' bytes) */
+	ReplayWork.free[29] = host_red | ( host_meter == 4 ? 0 : host_meter << 1 ) ;	/* the damage, in quarters (past the grooves' bytes), and red health with the meter gain, 0 as the game has it: the last spare byte */
+	host_meter_rest[0] = host_meter_rest[1] = 0 ;
 #endif
 	rec_cnt[0] = 0 ;
 	rec_cnt[1] = 0 ;
@@ -717,7 +718,10 @@ void Replay_play_set( void )
 #if defined( HOST_PORT ) && defined( TARGET_DC )
 	host_tag = ( ReplayWork.info.battle_type & 0x40 ) != 0 ;
 	host_assist = ( ReplayWork.info.battle_type & 0x80 ) != 0 ;
-	host_red = ReplayWork.free[29] == 1 ;
+	host_red = ReplayWork.free[29] & 1 ;
+	host_meter = ReplayWork.free[29] >> 1 ;
+	if( host_meter < 1 || host_meter > 20 ) host_meter = 4 ;
+	host_meter_rest[0] = host_meter_rest[1] = 0 ;
 	host_dmg = ReplayWork.free[28] >= 1 && ReplayWork.free[28] <= 22 ? ReplayWork.free[28] : 4 ;
 #endif
 	Sys->round_mode = 0 ;

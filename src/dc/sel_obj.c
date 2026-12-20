@@ -155,6 +155,12 @@ static const char *as_kind_name( char kind )
 	return "VARIETY" ;
 }
 
+/* the kind of a character's assist (the arcade's select shows it too, select.c) */
+const char *assist_kind( int no, int type )
+{
+	return no < 0 || no >= PL_MAX || type < 0 || type > 2 ? "" : as_kind_name( as_kind[no][type] ) ;
+}
+
 /* the one the side's cursor is on, where a groove's name stands and in its letters: the numeral and the kind */
 static void as_label( int side, Uint32 argb )
 {
@@ -164,14 +170,14 @@ static void as_label( int side, Uint32 argb )
 	Float x ;
 
 	if( no < 0 || no >= PL_MAX || cur < 0 || cur > 2 ) return ;
-	sprintf( str, "%s %s", assist_no[cur], as_kind_name( as_kind[no][cur] ) ) ;
+	sprintf( str, "%s %s", assist_no[cur], assist_kind( no, cur ) ) ;
 	x = ( side ? 462.0f : 180.0f ) - host_style_width( CVS_FONT_PLAIN, str, AS_LETTER ) / 2.0f ;
 	host_style_text( CVS_FONT_PLAIN, x + 1.5f, 378.0f - AS_LETTER / 2.0f, 3.01f, str, AS_LETTER, 0xff000000 ) ;
 	host_style_text( CVS_FONT_PLAIN, x, 376.5f - AS_LETTER / 2.0f, 3.0f, str, AS_LETTER, argb ) ;
 }
 
 /* its pulse, as the groove names': from its colour to white and back */
-static void as_blink_ini( PLAYER_WORK *w, int type )
+void as_blink_ini( PLAYER_WORK *w, int type )
 {
 	Uint32 c = assist_colour( type ) ;
 
@@ -263,7 +269,7 @@ void esel_work_mov04( PLAYER_WORK *w )
 
 			w->in_screen = 0 ;
 			if( w->routine_0 == 2 && ( w->timer0 / 2 ) % 2 ) argb = 0xffffffff ;
-			else if( w->routine_0 == 1 && w->dir == key ) argb = 0xff000000 | ( int )( w->col.r * 255.0f ) << 16 | ( int )( w->col.g * 255.0f ) << 8 | ( int )( w->col.b * 255.0f ) ;
+			else if( w->routine_0 == 1 && w->dir == key ) argb = esel_blink_argb( w ) ;
 			as_label( w->id, argb ) ;
 		}
 		if( mix_cursor[w->id] ){

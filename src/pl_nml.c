@@ -786,6 +786,10 @@ void hit_type_clr( PLAYER_WORK *w )
 
 	if( w->be_flag != 0 && w->code_ptr->atck_no == 0 ){
 		em = w->vs_player ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+		hit_type_forget( w, 0 ) ;
+		if( assist_is( w ) ) return ;	/* what its side's fighter hit isn't its to clear */
+#endif
 		em->hit_type = 0 ;
 	}
 }
@@ -2421,7 +2425,11 @@ static void pl_mv10( PLAYER_WORK *w )
 /*==============================================================*/
 static void pl_mv11( PLAYER_WORK *w )
 {
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	static void ( *pl_mv11_tbl[] )( PLAYER_WORK *w ) = { pl_mv110, pl_mv111, pl_mv112, snap_charge } ;	/* the last a snapback's start (pl_main.c) */
+#else
 	static void ( *pl_mv11_tbl[] )( PLAYER_WORK *w ) = { pl_mv110, pl_mv111, pl_mv112 } ;
+#endif
 
 	w->ukemi_disable = 1 ;
 	pl_mv11_tbl[w->routine_3]( w ) ;
@@ -3376,6 +3384,9 @@ static void pl_dm41( PLAYER_WORK *w )
 
 static void pl_dm42( PLAYER_WORK *w )
 {
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	if( snap_slide( w ) ) return ;	/* snapped out: off along the floor (pl_main.c) */
+#endif
 	if( down_esc_ck( w ) == 1 ){
 		down_esc_set( w ) ;
 	} else {
@@ -4536,6 +4547,9 @@ static int block_nage_ck( PLAYER_WORK *w )
 int pl_nage_on( PLAYER_WORK *w )
 {
 	if( w->jump_flag == 0 ){
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+		if( snap_due( w ) ) return 0 ;
+#endif
 		if( w->nage_status == 0 ){
 			if( w->nage_no_P == 0 ) return 0 ;
 			return catch_check( w, w->nage_no_P ) ;
@@ -4731,10 +4745,10 @@ void pl_atck_sub( PLAYER_WORK *w )
 	case 4 :
 		switch( w->atck_level ){
 		case 1 :
-			super_calc( w, 1 ) ;
+			super_calc( w, METER( w, 1 ) ) ;
 			break ;
 		case 2 :
-			super_calc( w, 1 ) ;
+			super_calc( w, METER( w, 1 ) ) ;
 			return ;
 		case 0 :
 			break ;

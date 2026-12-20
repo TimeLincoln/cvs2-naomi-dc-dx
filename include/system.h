@@ -34,9 +34,11 @@ extern int host_tag ;	/* the host's tag = on: MP+HK or HP+MK brings a waiting te
 extern int host_red ;	/* red health on (the setup screen's RED HEALTH row, or a replay's): a part of each hit can come back (hit.c, pl_main.c) */
 extern int host_red_cap[2] ;	/* each side's fighter's ceiling for it: the most its vitality can heal back to */
 extern int host_dmg ;	/* the match's damage, from the setup screen's DAMAGE row or a replay's (hit.c): 1 to 20 quarters of the game's (4 as it is), 21 and 22 the first to land 2 hits or 1 */
+extern int host_meter ;	/* what the fighters earn of their gauges, from the setup screen's METER GAIN row or a replay's: 1 to 20 quarters of the game's (4 as it is) */
+extern Sint16 host_meter_rest[2] ;	/* each side's quarters left over, carried to its next */
 extern int host_cheats ;	/* the host's cheats: bits 1 vitality, 2 gauge, 4 clock, kept full for both sides (s_play.c's cheat_apply) */
 /* the mode setup screen's rows, from the top (dc/home_menu.c runs it, dc/surv.c draws it) */
-enum { ROW_TEAM, ROW_ASSIST, ROW_EX, ROW_MATCH, ROW_DMG, ROW_RED, ROW_START, ROW_EXIT } ;
+enum { ROW_TEAM, ROW_ASSIST, ROW_EX, ROW_MATCH, ROW_DMG, ROW_METER, ROW_RED, ROW_START, ROW_EXIT } ;
 extern int host_english ;	/* the host's language = en: the Dreamcast's English patch */
 #endif
 

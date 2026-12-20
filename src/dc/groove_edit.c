@@ -1850,17 +1850,32 @@ static void ge_model_009_sub( PLAYER_WORK *w )
 }
 
 /* the cursor flashed while on the moves: slowly once its page is chosen */
+#ifdef HOST_PORT
+/* the flash itself, each time frames: the setup screen's START and EXIT have it too (home_menu.c) */
+void ge_light_flash( PLAYER_WORK *w, int time )
+{
+	w->rate_y ++ ;
+	if( w->rate_y < time ) w->col.a = nlSin( DEG_ANG( 180.0f / time * w->rate_y ) ) ;
+	else w->rate_y = 0 ;
+}
+#endif
+
 static void ge_model_009_flash( PLAYER_WORK *w )
 {
 	static Sint8 sel_step[4] = { 1, 3, 5, 0 } ;
 	int time ;
 
 	if( ge_no >= ge_018_ge[w->utimer] ){
+#ifdef HOST_PORT
+		time = Sys->r_no_4 != sel_step[w->utimer] ? 10 : 30 ;
+		ge_light_flash( w, time ) ;
+#else
 		w->rate_y ++ ;
 		if( Sys->r_no_4 != sel_step[w->utimer] ) time = 10 ;
 		else time = 30 ;
 		if( w->rate_y < time ) w->col.a = nlSin( DEG_ANG( 180.0f / time * w->rate_y ) ) ;
 		else w->rate_y = 0 ;
+#endif
 	} else w->rate_y = 0 ;
 }
 

@@ -48,6 +48,9 @@ extern void esel_cur_blink_ini( PLAYER_WORK *w, int no ) ;
 extern void esel_cur_blink_mov( PLAYER_WORK *w, int no ) ;
 extern void esel_com_blink00_ini( PLAYER_WORK *w, int from, int to, int time ) ;
 extern void esel_com_blink00_mov( PLAYER_WORK *w ) ;
+#ifdef HOST_PORT
+extern Uint32 esel_blink_argb( const PLAYER_WORK *w ) ;	/* its colour, held to the range, for text */
+#endif
 
 /* the home game's mode menu: its modes' places on the grid */
 extern VEC3 home_pos[9] ;
@@ -87,6 +90,7 @@ extern void yes_no_disp_yu( Sint8 no, int y ) ;	/* the yes and no choice drawn a
 extern void yes_no_disp_yu2( Sint8 no, int x, int y ) ;
 extern void op_buff_set( void ) ;	/* the options kept as the menu opens */
 extern void gfDisp_yu( Float x, Float y, Uint32 col, char *str ) ;
+extern void ge_light_flash( PLAYER_WORK *w, int time ) ;	/* groove_edit.c: the light under a page's moves */
 extern void op_item_flash_sub( PLAYER_WORK *w ) ;	/* the choice under the cursor */
 extern void arrow_flash_move( PLAYER_WORK *w, Sint8 dir ) ;	/* a work sliding as it fades, again and again */
 extern void arrow_flash_move2( PLAYER_WORK *w, Sint8 dir ) ;

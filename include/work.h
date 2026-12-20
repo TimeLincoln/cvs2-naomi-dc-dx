@@ -186,11 +186,20 @@ extern Uint8 unk_0C240B14[0xc] ;
 /* the fighters and the draw lists */
 extern PLAYER_WORK player_work[2] ;	/* the two fighters */
 #if defined( HOST_PORT ) && defined( TARGET_DC )
-extern PLAYER_WORK assist_work[2] ;	/* each side's member called as a tag assist, a fighter of its own (pl_main.c) */
+#define ASSIST_MAX	6
+extern PLAYER_WORK assist_work[ASSIST_MAX] ;	/* each side's members called as tag assists, fighters of their own (pl_main.c): side 0's are the even ones */
+extern Uint8 *hit_type_at( PLAYER_WORK *dm_w, PLAYER_WORK *at_w ) ;	/* the attack of at_w's that last hit dm_w (hit.c) */
+extern void hit_type_forget( PLAYER_WORK *w, int hurt ) ;
 extern int assist_is( PLAYER_WORK *w ) ;	/* whether w is one */
-extern PLAYER_WORK *assist_out( int side ) ;	/* the side's, while one is out, else NULL */
+extern int hold_elsewhere( PLAYER_WORK *w ) ;	/* w is in no hold: whether its opponent's is with another */
+extern void assist_was_hit( PLAYER_WORK *w ) ;	/* w, an assist, was hit by what left its vitality as it was (the cheat) */
+extern int fighters_dark( void ) ;	/* whether a move has both fighters hidden: whoever else is out is too */
+extern PLAYER_WORK *assist_out( int no ) ;	/* the one of this place, while it is out, else NULL */
 #else
 #define assist_is( w )	0
+#define hold_elsewhere( w )	0
+#define assist_was_hit( w )
+#define hit_type_at( dm_w, at_w )	( &( dm_w )->hit_type )
 #endif
 extern PL_ADRS pl_table_bin[PL_BANKS] ;	/* each fighter's PL_ADRS */
 extern PLAYER_WORK *Trans_stk_ptr[PRIO_MAX][128] ;	/* the works drawn at each priority, and how many */

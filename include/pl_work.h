@@ -796,4 +796,16 @@ typedef struct SCR_WORK {
 	Sint32	free[20] ;	/* 05c: unused */
 } SCR_WORK ;
 
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+/* the tag mode's snapback (pl_main.c) */
+extern int snap_on( PLAYER_WORK *w ) ;	/* its attack is under way */
+extern int snap_charging( PLAYER_WORK *w ) ;	/* or the pose before it */
+extern int snap_due( PLAYER_WORK *w ) ;	/* its second button may still come */
+extern void snap_charge( PLAYER_WORK *w ) ;
+extern int tag_posing( PLAYER_WORK *w ) ;	/* its taunt is a tag's */
+extern int snap_slide( PLAYER_WORK *w ) ;
+extern struct HIT_DATA *snap_data_get( PLAYER_WORK *a, PLAYER_WORK *w, struct HIT_DATA *hd ) ;
+extern void snap_hit( PLAYER_WORK *w ) ;
+#endif
+
 #endif

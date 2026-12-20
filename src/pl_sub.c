@@ -199,7 +199,7 @@ int sp_gauge_up( PLAYER_WORK *w )
 		sp_gauge_up_sub( w ) ;
 		if( w->power_up_flag == 0 ){
 			if( -- w->sp_gauge_timer == 0 ){
-			super_calc( w, 1 ) ;
+			super_calc( w, METER( w, 1 ) ) ;
 			w->sp_gauge_lv ++ ;
 			if( w->sp_gauge_lv == 16 ) w->sp_gauge_lv = 15 ;
 				if( w->damage_new <= w->pinch_vital ) w->sp_gauge_timer = sp_gauge_tbl2[w->sp_gauge_lv] ;
@@ -249,6 +249,9 @@ void sp_gauge_sub( PLAYER_WORK *w )
 {
 	PLAYER_WORK *em = w->vs_player ;
 
+#ifdef HOST_PORT
+	if( host_cheats & ( 4 << w->pl_id ) ) return ;	/* the infinite gauge cheat's: kept full, as training's (super_type 3); run down, its refill would sound the max again and again */
+#endif
 	if( !Sys->round_clr_flag && w->power_up_flag != 0 ){
 		if( !w->pl_special_req && !em->pl_special_req ){
 			if( w->gauge_type == 3 ){
@@ -540,6 +543,7 @@ void pl_to_sit( PLAYER_WORK *w )
 void pl_to_ochi( PLAYER_WORK *w )
 {
 	PLAYER_WORK *em = w->vs_player ;
+	int held = w->catch_flag ;
 
 	w->routine_0 = 1 ;
 	w->routine_1 = 0 ;
@@ -589,7 +593,7 @@ void pl_to_ochi( PLAYER_WORK *w )
 	w->chouhatsu_flag = 0 ;
 	w->orig_cancel_ng = 0 ;
 	w->ex_chain_flag = 0 ;
-	if( em->catch_flag ){
+	if( em->catch_flag && ( held || !hold_elsewhere( w ) ) ){
 		em->catch_flag = 0 ;
 		pl_to_ochi( em ) ;
 		em->dir = 0 ;
@@ -609,6 +613,7 @@ void pl_to_ochi( PLAYER_WORK *w )
 void pl_to_clr( PLAYER_WORK *w )
 {
 	PLAYER_WORK *em = w->vs_player ;
+	int held = w->catch_flag ;
 
 	w->fdash_flag = 0 ;
 	w->bdash_flag = 0 ;
@@ -663,7 +668,7 @@ void pl_to_clr( PLAYER_WORK *w )
 	w->chouhatsu_flag = 0 ;
 	w->orig_cancel_ng = 0 ;
 	w->ex_chain_flag = 0 ;
-	if( em->catch_flag ){
+	if( em->catch_flag && ( held || !hold_elsewhere( w ) ) ){
 		em->catch_flag = 0 ;
 		pl_to_normal( em ) ;
 		land_pos_set( em ) ;

@@ -502,6 +502,14 @@ static void ef_tame_move( PLAYER_WORK *ew )
 		ew->timer0 ++ ;
 		if( ew->timer0 >= ew->timer1 ) ew->timer0 = 0 ;
 		ef_tame_pos_set( ew ) ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+		if( snap_charging( w ) ){	/* a snapback's: whole from the start, the gauge left alone */
+			if( !ew->id ) ew->scale.y = 4.0f ;
+			ew->obj_no = ew->type0 + ew->timer0 ;
+			ew->obj = effect_head->obj[ew->type0 + ew->timer0] ;
+			break ;
+		}
+#endif
 		if( w->routine_0 == 1 && w->routine_1 == 0 && w->routine_2 == 11 ){
 			if( !ew->id ){
 				if( w->sp_gauge >= 80 ) ew->scale.y = 4.0f ;
