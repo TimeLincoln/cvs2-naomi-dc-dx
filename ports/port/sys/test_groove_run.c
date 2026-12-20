@@ -295,7 +295,17 @@ static void assists(void) {
     CHECK(gr_card_change(&wait, &c, now, then) && strcmp(then, "NEW +20%") == 0, "assist speed +20: %s", then);
     gr_pick(&wait, &c);
     CHECK(gr_assist_wait(40, 1) == 32 && gr_assist_wait(40, 0) == 40, "20%% off the wait, the person's only (%d)", gr_assist_wait(40, 1));
-    CHECK(gr_pick(&extra, &c) && gr_assist_extra(1) == 1 && gr_assist_extra(0) == 0 && !gr_pick(&extra, &c), "the extra assist, once");
+    CHECK(gr_pick(&extra, &c) && gr_pick(&extra, &c) && gr_assist_extra(1) == 2 && gr_assist_extra(0) == 0, "two assist tickets");
+    gr_assist_spend(0);
+    gr_assist_spend(1);
+    CHECK(gr_assist_extra(1) == 1, "one spent, by the person only (%d)", gr_assist_extra(1));
+    gr_assist_spend(1);
+    gr_assist_spend(1);
+    CHECK(gr_assist_extra(1) == 0, "none left (%d)", gr_assist_extra(1));
+    for (i = 0; i < GR_TICKETS_MOST; i++) {
+        gr_pick(&extra, &c);
+    }
+    CHECK(gr_assist_extra(1) == GR_TICKETS_MOST && !gr_pick(&extra, &c), "no more than %d", GR_TICKETS_MOST);
     gr_run_end();
     gr_assists(0);
 }

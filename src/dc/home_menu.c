@@ -1412,6 +1412,13 @@ void host_style_load( int style )
 	host_style_build( style, host_scene_sprite ) ;
 }
 
+void host_fist_load( void )
+{
+	extern void host_fist_build( void ( *read )( int scene, int texture, int slot ) ) ;
+
+	host_fist_build( host_scene_sprite ) ;
+}
+
 /* ---- the setup screen ---- */
 static Sint8 setup_red ;	/* the RED HEALTH row's choice */
 static Sint8 setup_assist = 1 ;	/* the TAG ASSISTS row's */

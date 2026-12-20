@@ -745,3 +745,107 @@ void host_assist_mark(int big, int type, int x, int y, float z, unsigned argb) {
     a.base_color = (int32_t)argb;
     nlSprPut(&a);
 }
+
+/* ---- the fist of the final stage's command list ---- */
+#define FIST_SLOT (MARK_SLOT + 1)
+#define FIST_TEX 32
+#define FIST_SCENE 23
+#define FIST_SHEET 1
+#define FIST_X 72           /* a square of the sheet with the fist alone in it, a clear texel or more round it */
+#define FIST_Y 231
+#define FIST_LOOK 24
+static uint16_t fist_pixels[FIST_TEX][FIST_TEX];
+static int fist_made;
+
+void host_fist_build(void (*read)(int scene, int texture, int slot)) {
+    static uint8_t out[FIST_LOOK][FIST_LOOK], core[FIST_LOOK][FIST_LOOK];    /* clear and joined to the outside; the fist's */
+    const RD_TEXTURE* t = &nl_tex[SHEET_SLOT].tex;
+    int x, y, dx, dy, more = 1, left = FIST_LOOK, top = FIST_LOOK;
+    if (fist_made) {
+        return;
+    }
+    nl_tex_free(&nl_tex[SHEET_SLOT]);
+    read(FIST_SCENE, FIST_SHEET, SHEET_SLOT);
+    if (!nl_tex[SHEET_SLOT].loaded || nl_tex[SHEET_SLOT].later != 0 || nl_tex[SHEET_SLOT].tex.unpack != NULL ||
+        nl_tex[SHEET_SLOT].tex.format > RD_ARGB4444) {
+        return;
+    }
+    memset(out, 0, sizeof out);
+    while (more) {
+        more = 0;
+        for (y = 0; y < FIST_LOOK; y++) {
+            for (x = 0; x < FIST_LOOK; x++) {
+                if (!out[y][x] && texel(t, FIST_X + x, FIST_Y + y) >> 24 < 128 &&
+                    (x == 0 || y == 0 || x == FIST_LOOK - 1 || y == FIST_LOOK - 1 || out[y][x - 1] || out[y][x + 1] ||
+                     out[y - 1][x] || out[y + 1][x])) {
+                    out[y][x] = 1;
+                    more = 1;
+                }
+            }
+        }
+    }
+    for (y = 0; y < FIST_LOOK; y++) {
+        for (x = 0; x < FIST_LOOK; x++) {
+            const int rim = x == 0 || y == 0 || x == FIST_LOOK - 1 || y == FIST_LOOK - 1 || out[y][x - 1] || out[y][x + 1] ||
+                            out[y - 1][x] || out[y + 1][x];
+            core[y][x] = !out[y][x] && !(rim && (texel(t, FIST_X + x, FIST_Y + y) >> 16 & 255) < 110);    /* less its outline */
+            if (core[y][x]) {
+                left = x < left ? x : left;
+                top = y < top ? y : top;
+            }
+        }
+    }
+    for (y = 0; y < FIST_SIZE + 2 * MARK_EDGE; y++) {
+        for (x = 0; x < FIST_SIZE + 2 * MARK_EDGE; x++) {
+            uint16_t v = 0;
+            for (dy = -MARK_EDGE; dy <= MARK_EDGE; dy++) {
+                for (dx = -MARK_EDGE; dx <= MARK_EDGE; dx++) {
+                    const int sx = left + x - MARK_EDGE + dx, sy = top + y - MARK_EDGE + dy;
+                    if (dx * dx + dy * dy <= MARK_EDGE * MARK_EDGE + 1 && sx >= 0 && sy >= 0 && sx < FIST_LOOK &&
+                        sy < FIST_LOOK && core[sy][sx]) {
+                        v = 0xf000;
+                    }
+                }
+            }
+            dx = left + x - MARK_EDGE;
+            dy = top + y - MARK_EDGE;
+            if (dx >= 0 && dy >= 0 && dx < FIST_LOOK && dy < FIST_LOOK && core[dy][dx]) {
+                const int g = (int)(texel(t, FIST_X + dx, FIST_Y + dy) >> 20 & 15);
+                v = (uint16_t)(0xf000 | g << 8 | g << 4 | g);
+            }
+            fist_pixels[FIST_TEX - 1 - y][x] = v;
+        }
+    }
+    nl_tex_free(&nl_tex[SHEET_SLOT]);
+    fist_made = 1;
+}
+
+void host_fist(int x, int y, float z, unsigned argb) {
+    Sprite a;
+    if (!fist_made) {
+        return;
+    }
+    if (!nl_tex[FIST_SLOT].loaded) {        /* not yet, or the game has freed it */
+        NLthd thd;
+        memset(&thd, 0, sizeof thd);
+        thd.width = FIST_TEX;
+        thd.height = FIST_TEX;
+        thd.type = KM_RECTANGLE << 8 | RD_ARGB4444;
+        thd.address = fist_pixels;
+        if (!nl_tex_load(&nl_tex[FIST_SLOT], &thd)) {
+            return;
+        }
+    }
+    memset(&a, 0, sizeof a);
+    a.sprno = FIST_SLOT;
+    a.x = (float)(x - MARK_EDGE);
+    a.y = (float)(y - MARK_EDGE);
+    a.z = z;
+    a.u1 = a.v1 = 1.0f;
+    a.zm_x = a.zm_y = 1.0f;
+    a.trnsl = 1.0f;
+    a.listType = -1;
+    a.attr = 0x0005 | 0x20000;      /* left and top, coloured */
+    a.base_color = (int32_t)argb;
+    nlSprPut(&a);
+}

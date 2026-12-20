@@ -1403,7 +1403,6 @@ typedef struct {
 	Uint8 frames[AS_MAX] ;
 } ASSIST_ST ;
 static ASSIST_ST assist_st[ASSIST_MAX] ;
-static Uint8 assist_used[2] ;	/* EX's card has bought a side's way out of this cooldown */
 static Uint8 assist_again[2] ;	/* a member called again as it stood waiting, + 1: it comes once what came with it is gone */
 static Sint16 assist_gap[2] ;	/* the sweep's wait */
 
@@ -1741,7 +1740,7 @@ static void assist_clear( int side )
 {
 	int m ;
 
-	assist_used[side] = assist_again[side] = 0 ;
+	assist_again[side] = 0 ;
 	for( m = 0 ; m < 3 ; m ++ ) assist_clear_no( AS_NO( side, m ) ) ;
 }
 
@@ -2010,13 +2009,20 @@ static int assist_cooling( int side )
 
 /* whether the side's member may come out as an assist, as far as the bench goes: as Marvel vs. Capcom 2, not while another is
    out or still on its way off the screen Being hit costs no more than the time it takes to get up and
-   leave. EX's card for it buys one call out of each such cooldown, the other member's or the same one's once its move is done */
+   leave. EX's card is a ticket for one call during such a cooldown, the other member's or the same one's once its move is done (assist_call spends it) */
 static int assist_bench( int side, int m )
 {
 	if( tag_hp[side][m] == 1 ) return 0 ;	/* without vitality */
 	if( snap_lock[side][m] ) return 0 ;	/* snapped out: as Marvel vs. Capcom 2, not for a while */
 	if( !assist_cooling( side ) ) return 1 ;
-	if( assist_used[side] || ( assist_isout( side, m ) && assist_st[AS_NO( side, m )].phase != AS_STAY ) ) return 0 ;
+	if( assist_isout( side, m ) && assist_st[AS_NO( side, m )].phase != AS_STAY ) return 0 ;
+	gr_side( side ) ;
+	return gr_assist_extra( !player_work[side].pl_enemy_flag ) ;
+}
+
+/* the tickets a side holds, for the display under its name (disp.c) */
+int assist_tickets( int side )
+{
 	gr_side( side ) ;
 	return gr_assist_extra( !player_work[side].pl_enemy_flag ) ;
 }
@@ -2063,7 +2069,6 @@ static void assist_move( void )
 			if( tag_seen[side][m] ) tag_seen[side][m] -- ;
 			else tag_leaving[side][m] = 0 ;
 		}
-		if( !assist_cooling( side ) ) assist_used[side] = 0 ;
 		if( assist_again[side] && ( !tag_leaving[side][assist_again[side] - 1] || tag_leaving[side][assist_again[side] - 1] > 3 ) ){
 			m = assist_again[side] - 1 ;
 			assist_again[side] = 0 ;
@@ -2302,7 +2307,10 @@ static int assist_call( PLAYER_WORK *p, int j )
 		assist_again[side] = m + 1 ;
 		return 1 ;
 	}
-	if( assist_cooling( side ) ) assist_used[side] = 1 ;
+	if( assist_cooling( side ) ){
+		gr_side( side ) ;
+		gr_assist_spend( !p->pl_enemy_flag ) ;
+	}
 	assist_start( p, j, type, chr ) ;
 	return 1 ;
 }

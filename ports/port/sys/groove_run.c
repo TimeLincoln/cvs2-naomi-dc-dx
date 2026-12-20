@@ -170,7 +170,7 @@ int gr_effective(const GR_CARD* c, const GR_CONTEXT* ctx) {
     case GRK_GAUGE_EVERY:
         return !run.gauge_every && ctx->gauge_type >= 0;
     case GRK_ASSISTS:
-        return !run.assist_extra;
+        return run.assist_extra < GR_TICKETS_MOST;
     case GRK_REVIVE:
         return ctx->mode == GRM_RATIO && ctx->fallen > 0;
     case GRK_HEAL_FRONT:
@@ -230,7 +230,7 @@ int gr_pick(const GR_CARD* c, const GR_CONTEXT* ctx) {
         run.gauge_every = 1;
         break;
     case GRK_ASSISTS:
-        run.assist_extra = 1;
+        run.assist_extra++;
         break;
     case GRK_SYSTEM:
     case GRK_SUB:
@@ -826,6 +826,13 @@ int gr_assist_wait(int frames, int player) {
 
 int gr_assist_extra(int player) {
     return run.active && player ? run.assist_extra : 0;
+}
+
+void gr_assist_spend(int player) {
+    if (gr_assist_extra(player) > 0) {
+        run.assist_extra--;
+        note("assist tickets", run.assist_extra + 1, run.assist_extra);
+    }
 }
 
 int gr_gauge_fill_now(void) {

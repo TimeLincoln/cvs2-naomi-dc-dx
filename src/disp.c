@@ -954,24 +954,84 @@ extern int assists_on( void ) ;		/* s_play.c */
 #include "../ports/port/include/cvs_fonts.h"
 extern const Uint32 assist_col[3] ;	/* s_play.c: each type's */
 extern int assist_ready( int side, int m, int *flash ) ;	/* pl_main.c */
+extern int assist_tickets( int side ) ;
 extern Sint8 tag_assist[2][3] ;		/* dc/sel_side.c: each slot's assist type */
 
-/* a slanted quad of the thin bars between y0 and y1: its ends at xl and xr where the line y = yref cuts them, and leaning
-   so that going up they shift by dir (1 to the right, -1 to the left) a dot for a dot: the angle of the middle diamond's sides */
-static void mate_quad( Float xl, Float xr, Float y0, Float y1, Float yref, Float dir, Uint32 col )
+/* a slanted quad of the thin bars between y0 and y1: its ends at xl and xr where the line y = yref cuts them, leaning so
+   that going up they shift by dl and dr (1 to the right, -1 to the left) a dot for a dot: the angle of the middle diamond's
+   sides */
+static void mate_quad( Float xl, Float xr, Float y0, Float y1, Float yref, Float dl, Float dr, Uint32 col )
 {
 	NLVERTEX00 v[4] ;
 	int i ;
 
-	v[0].x = xl + dir * ( yref - y0 ) ; v[0].y = y0 ;
-	v[1].x = xl + dir * ( yref - y1 ) ; v[1].y = y1 ;
-	v[2].x = xr + dir * ( yref - y0 ) ; v[2].y = y0 ;
-	v[3].x = xr + dir * ( yref - y1 ) ; v[3].y = y1 ;
+	v[0].x = xl + dl * ( yref - y0 ) ; v[0].y = y0 ;
+	v[1].x = xl + dl * ( yref - y1 ) ; v[1].y = y1 ;
+	v[2].x = xr + dr * ( yref - y0 ) ; v[2].y = y0 ;
+	v[3].x = xr + dr * ( yref - y1 ) ; v[3].y = y1 ;
 	for( i = 0 ; i < 4 ; i ++ ){
 		v[i].z = 1.0f ;	/* just behind the wipe between scenes (its pieces are at 0.8): drawn over it at the nearest, 0.1 */
 		v[i].col = col ;
 	}
 	nlDispStripTrnsl( 4, v ) ;
+}
+
+/* a thin bar's filling, a part f of the room between xl and xr, kept at the end by the middle (the right one for player 1).
+   Its other end leans as the bar's own does; in a bar whose ends lean apart it leans as the middle's end, as the main bar's
+   does, and is cut where the bar's outer end is */
+static void mate_fill( int side, Float xl, Float xr, Float y0, Float y1, Float yref, Float dl, Float dr, Float f, Uint32 col )
+{
+	Float at = side ? xl + ( xr - xl ) * f : xr - ( xr - xl ) * f, yc ;
+
+	if( dl == dr ){
+		mate_quad( side ? xl : at, side ? at : xr, y0, y1, yref, dl, dr, col ) ;
+		return ;
+	}
+	yc = yref - ( xr - xl ) * ( 1.0f - f ) / 2.0f ;	/* where the two meet: above it the bar's outer end */
+	if( yc > y1 ) yc = y1 ;
+	if( yc > y0 ) mate_quad( xl, xr, y0, yc, yref, dl, dr, col ) ;
+	else yc = y0 ;
+	if( yc < y1 ) mate_quad( side ? xl : at, side ? at : xr, yc, y1, yref, side ? dl : dr, side ? dl : dr, col ) ;
+}
+
+/* words in the plain lettering in a black edge of two, as the assists' marks have */
+static void ticket_text( Float x, Float y, const char *str, Float h, Uint32 col )
+{
+	int i ;
+
+	for( i = 0 ; i < 16 ; i ++ )
+		host_style_text( CVS_FONT_PLAIN, x + 2.0f * nlSin( DEG_ANG( i * 22.5f ) ), y + 2.0f * nlCos( DEG_ANG( i * 22.5f ) ), 3.002f, str, h, 0xff000000 ) ;
+	host_style_text( CVS_FONT_PLAIN, x, y, 3.0f, str, h, col ) ;
+}
+
+/* the side's assist tickets (EX's card), under the fighter's name: the fist, a small x and how many it holds, nothing
+   without any */
+#define TICKET_X		34.0f
+#define TICKET_Y		84.0f	/* 6 dots below the name, as the name is below the bar */
+#define TICKET_TIMES	8.0f
+#define TICKET_NUMBER	13.0f
+#define TICKET_GREEN	0xff20ff08	/* the C gauge's */
+static void ticket_disp( void )
+{
+	int side, t ;
+
+	if( !assists_on() ) return ;
+	for( side = 0 ; side < 2 ; side ++ ){
+		char str[2] ;
+		Float x = TICKET_X, y = Sys->pit_y + TICKET_Y, xw, foot ;
+
+		t = assist_tickets( side ) ;
+		if( t <= 0 ) continue ;
+		str[0] = ( char )( '0' + ( t > 9 ? 9 : t ) ) ;
+		str[1] = 0 ;
+		xw = host_style_width( CVS_FONT_PLAIN, "X", TICKET_TIMES ) ;
+		if( side ) x = 640.0f - TICKET_X - ( FIST_SIZE + 5.0f + xw + 4.0f + host_style_width( CVS_FONT_PLAIN, str, TICKET_NUMBER ) ) ;
+		foot = y + FIST_SIZE - 2.0f ;
+		host_fist( ( int )x, ( int )y, 3.0f, 0xffffffff ) ;
+		x += FIST_SIZE + 5.0f ;
+		ticket_text( x, foot - TICKET_TIMES, "X", TICKET_TIMES, TICKET_GREEN ) ;
+		ticket_text( x + xw + 4.0f, foot - TICKET_NUMBER, str, TICKET_NUMBER, TICKET_GREEN ) ;
+	}
 }
 
 /* a tag match's waiting teammates, in place of their portraits above the main bar: each a short name in the HUD's own
@@ -993,7 +1053,7 @@ static void mate_disp( int text )
 		int n = w->team_cnt - w->team_no - 1 ;	/* the teammates waiting: one takes the whole width */
 
 		for( k = 0 ; k < 2 ; k ++ ){
-			Float xl, xr, y0, y1, dir, fw, hp, red, a ;
+			Float xl, xr, y0, y1, dl, dr, end, hp, red, a ;
 			MES_WORK mes ;
 			char full[16] ;
 			const char *sh ;
@@ -1017,34 +1077,34 @@ static void mate_disp( int text )
 			} else if( hp <= 0.25f ) ycol = 0xffff3c08 ;
 			else if( hp <= 0.5f ) ycol = 0xffff7108 ;
 			else if( hp <= 0.75f ) ycol = 0xffffc108 ;
-			xr = 254.0f - ( 1 - k ) * 79.0f ;	/* player 1's, at the bottom edge: the second to tag in nearest the diamond */
-			xl = xr - 75.0f ;	/* a 4 dot gap, white line to white line, to the large portrait's border (leaning the same way) and to the diamond's, and 4 between the two */
-			if( n < 2 ){
-				xr = 254.0f ;
-				xl = 100.0f ;
-			}
+			/* player 1's, at the bottom edge: the second to tag in nearest the middle. 4 dots between the two, white line to white
+			   line, and 5 to the large portrait's border and the middle's, whose sides lean the same way. Between two people the
+			   title's plate is over the diamond (gauge_frame.c) and its sides lean the other way: so does the tip by it, and the
+			   two bars part further out, to be as long as each other half way up */
+			end = Sys->vs_flag ? 253.0f : 254.0f ;
+			xr = Sys->vs_flag ? 168.0f : 175.0f ;
+			xl = k ? xr + 4.0f : 100.0f ;
+			if( n < 2 || k ) xr = end ;
 			xl -= 1.0f ;	/* a dot left (player 2's mirrors it) */
 			xr -= 1.0f ;
-			dir = 1.0f ;
+			dl = 1.0f ;
+			dr = Sys->vs_flag && ( n < 2 || k ) ? -1.0f : 1.0f ;
 			if( side ){
 				a = xl ;
-				xl = 640.0f - xr ;
-				xr = 640.0f - a ;
-				dir = -1.0f ;
+				xl = 641.0f - xr ;	/* the portrait's border and the middle's are mirrored about 320.5 */
+				xr = 641.0f - a ;
+				a = dl ;
+				dl = -dr ;
+				dr = -a ;
 			}
 			y1 = Sys->pit_y + 26.0f ;
 			y0 = Sys->pit_y + 13.0f ;	/* the top border level with the large portrait's side vertex */
 			if( !text ){
-			mate_quad( xl, xr, y0, y1, y1, dir, 0xffffffff ) ;
-			mate_quad( xl + 3.0f, xr - 3.0f, y0 + 2.0f, y1 - 2.0f, y1, dir, 0xff000000 ) ;	/* the slanted ends 3 across, to look 2 thick as the main bar's; the black inside it the same, 2 and 3 */
-			fw = xr - xl - 12.0f ;
-			if( side == 0 ){	/* player 1's drain from the outside, toward the middle: anchored at the right end */
-				if( red > hp ) mate_quad( xr - 6.0f - fw * red, xr - 6.0f, y0 + 4.0f, y1 - 4.0f, y1, dir, 0xffe82010 ) ;
-				mate_quad( xr - 6.0f - fw * hp, xr - 6.0f, y0 + 4.0f, y1 - 4.0f, y1, dir, ycol ) ;
-			} else {
-				if( red > hp ) mate_quad( xl + 6.0f, xl + 6.0f + fw * red, y0 + 4.0f, y1 - 4.0f, y1, dir, 0xffe82010 ) ;
-				mate_quad( xl + 6.0f, xl + 6.0f + fw * hp, y0 + 4.0f, y1 - 4.0f, y1, dir, ycol ) ;
-			}
+			mate_quad( xl, xr, y0, y1, y1, dl, dr, 0xffffffff ) ;
+			mate_quad( xl + 3.0f, xr - 3.0f, y0 + 2.0f, y1 - 2.0f, y1, dl, dr, 0xff000000 ) ;	/* the slanted ends 3 across, to look 2 thick as the main bar's; the black inside it the same, 2 and 3 */
+			/* they drain from the outside, toward the middle */
+			if( red > hp ) mate_fill( side, xl + 6.0f, xr - 6.0f, y0 + 4.0f, y1 - 4.0f, y1, dl, dr, red, 0xffe82010 ) ;
+			mate_fill( side, xl + 6.0f, xr - 6.0f, y0 + 4.0f, y1 - 4.0f, y1, dl, dr, hp, ycol ) ;
 			continue ;
 			}
 			no2code( pl_name_code[w->team_pl_type[m]], full ) ;
@@ -1056,13 +1116,13 @@ static void mate_disp( int text )
 			mes.type = 31 ;
 			memcpy( mes.str, sh, strlen( sh ) + 1 ) ;
 			FontPut( &mes, 100.0f ) ;
-			if( assists_on() ){	/* its assist type, low in the bar's outer end, over its lower edge */
+			if( assists_on() ){	/* its assist type, low in the bar's outer end, over its lower edge, the corner of the filling just clear of it (the marks lean one way on both sides) */
 				/* grey while it can't be called, and OK over it once, half a second, as it can again */
 				int flash, ready = assist_ready( side, m, &flash ), ok = ready && flash < 30 ;
 
 				r = tag_assist[side][m] ;
 				v = ok ? 3 : r ;
-				host_assist_mark( 0, v, side ? ( int )xr - 12 - host_assist_mark_width( 0, v ) : ( int )xl + 10, ( int )y1 - 8, 0.95f, !ready ? 0xff787878 : ok ? 0xffffffff : assist_col[r] ) ;	/* player 1's 2 further out: none of the bar shows past it */
+				host_assist_mark( 0, v, side ? ( int )xr - 18 - host_assist_mark_width( 0, v ) : ( int )xl + 15, ( int )y1 - 8, 0.95f, !ready ? 0xff787878 : ok ? 0xffffffff : assist_col[r] ) ;
 			}
 		}
 	}
@@ -1115,6 +1175,9 @@ static void name_disp( void )
 	FontPut( &mes, 100.0f ) ;
 #ifdef HOST_PORT
 	mate_disp( 1 ) ;
+#ifdef TARGET_DC
+	ticket_disp() ;
+#endif
 #endif
 #else
 	pl = &player_work[0] ;

@@ -150,7 +150,9 @@ int gr_guard(int guard_max);        /* at most GR_GUARD_CEILING */
 int gr_gauge_gain(int gain, int attacker_player, int gauge_type);
 int gr_heal(int heal, int damage_max);     /* at most damage_max */
 int gr_assist_wait(int frames, int player);     /* the frames an assist stays after its move */
-int gr_assist_extra(int player);                /* the calls a cooldown allows */
+#define GR_TICKETS_MOST 9
+int gr_assist_extra(int player);                /* the tickets held, a card each: a call during a cooldown costs one */
+void gr_assist_spend(int player);
 int gr_gauge_fill_now(void);        /* 1 when this round's start gets a full gauge (takes the "next round" card's turn) */
 
 /* ---- EX VERSUS: a run a side ---- */

@@ -41,5 +41,11 @@ void host_ex_number(int n, float cx, float y, float z, float wide, float high);
    name's (13), its left and top at x and y within its black edge of two. Type 3, at the small size, is the word OK */
 void host_assist_mark(int big, int type, int x, int y, float z, unsigned argb);
 int host_assist_mark_width(int big, int type);
+/* the command list's fist, its own outline off and a black edge of two round it: FIST_SIZE across and down within that
+   edge. Load it as the fight's screens are read; argb tints it */
+#define FIST_SIZE 19
+void host_fist_load(void);          /* home_menu.c: host_fist_build with the game's reader of a screen's texture */
+void host_fist_build(void (*read)(int scene, int texture, int slot));
+void host_fist(int x, int y, float z, unsigned argb);
 
 #endif

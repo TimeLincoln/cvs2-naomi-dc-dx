@@ -492,6 +492,7 @@ static void start_demo( void )
 		Dm03_set() ;
 #ifdef TARGET_DC
 		if( vs_ratios() || assists_on() || option_def.edit_groove_flag ) host_style_load( CVS_FONT_PLAIN ) ;
+		if( assists_on() ) host_fist_load() ;
 #endif
 		Sys->r_no_5 = 0 ;
 		Sys->r_no_6 = 0 ;
