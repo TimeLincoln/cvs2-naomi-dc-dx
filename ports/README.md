@@ -224,6 +224,30 @@ To build anywhere else, you need gcc's 32-bit libraries and an i686 SDL3:
     cmake -G Ninja -B build-linux -DCMAKE_C_FLAGS=-m32 -DCMAKE_PREFIX_PATH=SDL_PREFIX
     ninja -C build-linux
 
+## Linux (32-bit ARM)
+
+The PC build also runs on ARM Linux (armhf), for handhelds and boards with no desktop: SDL draws straight to the
+screen (KMSDRM) and plays through ALSA. There's no release of it. `sh tools/linux-arm/build.sh VERSION OUTDIR`
+cross-compiles it in `tools/linux-arm/Dockerfile`'s image, on an x86-64 or ARM64 host, into `OUTDIR/cvs2` and
+`OUTDIR/lib`.
+
+A 64-bit system often has no 32-bit libraries, even where its kernel runs 32-bit programs. For one of those, add the
+folder the game will be in there: `sh tools/linux-arm/build.sh VERSION OUTDIR /home/me/cvs2` puts glibc, Mesa and ALSA
+in `OUTDIR/lib` too (about 170 MB), and the game loads them from that folder. Tell Mesa where its parts are when you
+start it:
+
+    cd /home/me/cvs2
+    export LIBGL_DRIVERS_PATH=$PWD/lib/dri GBM_BACKENDS_PATH=$PWD/lib/gbm
+    export __EGL_VENDOR_LIBRARY_FILENAMES=$PWD/lib/egl_mesa.json
+    ./cvs2
+
+- Set `renderer = gl`, `fullscreen = desktop` and `resolution = 1` in `cvs2.cfg`. The OpenGL renderer needs desktop
+  OpenGL, which Mesa has for Mali GPUs too (Panfrost).
+- With two screens, `SDL_VIDEO_DISPLAY_PRIORITY=DSI-2` picks the one with that connector's name.
+- `SDL_AUDIO_ALSA_DEFAULT_DEVICE=plughw:1` picks another sound card, or passes by an ALSA setup whose plugins are
+  64-bit.
+- With no keyboard, EXIT THE GAME in the menu (hold Back and press the right shoulder) quits.
+
 ## 3DS (devkitARM, libctru, citro3d)
 
 With `DEVKITPRO` set:
