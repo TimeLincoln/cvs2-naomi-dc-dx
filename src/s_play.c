@@ -558,7 +558,6 @@ static void body_init( void )
 	Sys->r_no_4 ++ ;
 	Sys->no_attend_flag = 1 ;
 	Sys->game_demo_flag = 1 ;
-	if( 0 ) Sys->game_demo_flag = 1 ;	/* left out of the build */
 	Sys->score_wait = 0 ;
 	edit_player_set( &player_work[0] ) ;
 	edit_player_set( &player_work[1] ) ;
@@ -1865,7 +1864,6 @@ void next_stage_set( PLAYER_WORK *pl )
 #endif
 	if( ( Sys->r_no_1 != 1 || Sys->r_no_2 != 1 ) && pl->pl_enemy_flag ) return ;
 	em = pl->vs_player ;
-	if( 0 ) em = pl->vs_player ;	/* left out of the build */
 	i = 0 ;
 	n = 0 ;
 	rnd = Rnd() % 3 ;
@@ -1889,7 +1887,7 @@ void next_stage_set( PLAYER_WORK *pl )
 			if( em->team_pl_type[i] != -1 ) n ++ ;
 		}
 		em->team_cnt = n ;
-		for( i = 0 ; i < 3 ; i ++ ){
+		for( i = 0 ; i < 3 ; i = i + 1 ){
 			switch( n ){
 			case 3 :
 				em->team_ratio[i] = ratio_tbl[rnd * 3 + i] ;

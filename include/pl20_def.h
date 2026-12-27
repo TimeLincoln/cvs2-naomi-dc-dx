@@ -10,6 +10,6 @@ typedef struct {
 	Sint32	punch_cnt ;	/* 3c8: the Turn Punch's level; the Crazy Buffalo's punches left */
 	Sint32	punch_max ;	/* 3cc: the Crazy Buffalo's punches */
 } PL20_LOCAL ;
-#define	PL20_LW( w )	( ( PL20_LOCAL * )( w )->local_work )
+#define	PL20_LW( w )	( ( PL20_LOCAL * )&( w )->local_work[0] )
 
 #endif

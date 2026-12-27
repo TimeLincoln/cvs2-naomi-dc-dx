@@ -364,7 +364,20 @@ static int min_read(const HOST_PROGRAM* p) {
             named[s - syms] = 1;
             upto[s - syms] = off + len > upto[s - syms] ? (uint32_t)(off + len) : upto[s - syms];
         }
-        bad = !min_add(lo + off, len, sum, (uint32_t)(id + off));
+        if (state_text_apart && ram) {
+            sum = 0;
+        } else if (state_text_apart && sum && !bad && s->text_n > 0) {
+            /* its text part kept but not summed: up to it here, then it, and what follows it below */
+            unsigned long a = s->text_at > off ? s->text_at : off, b = s->text_at + s->text_n;
+            b = b < off + len ? b : off + len;
+            if (a < b) {
+                bad = (a > off && !min_add(lo + off, a - off, 1, (uint32_t)(id + off))) ||
+                      !min_add(lo + a, b - a, 0, (uint32_t)(id + a));
+                len = off + len - b;
+                off = b;
+            }
+        }
+        bad = bad || (len > 0 && !min_add(lo + off, len, sum, (uint32_t)(id + off)));
     }
     /* bss variables the list didn't mention, and bytes past a variable's last line */
     for (i = 0; !bad && i < nsyms; i++) {
@@ -750,6 +763,7 @@ static void syms_init(void) {
    was. Restoring it would point cells at parts they no longer hold, and fast moves would draw with the wrong
    sprites for a while */
 #define CELLS_ID 0x774C8620u
+int state_text_apart;
 static unsigned char *cells_at, *cells_now;
 static size_t cells_n;
 static unsigned long cells_stale, cells_loads;  /* cells a restored table would have got wrong */
@@ -1039,6 +1053,9 @@ static uint32_t unit_hash(uint32_t u, const void* m, size_t mn) {
     uintptr_t lo = ram_lo() + (uintptr_t)u * UNIT, hi = lo + UNIT;
     uint32_t h = u;
     int i;
+    if (state_text_apart) {
+        return h;
+    }
     for (i = 0; i < nram_regions; i++) {
         const REGION* r = &region[ram_regions[i]];
         uintptr_t a = lo > (uintptr_t)r->p ? lo : (uintptr_t)r->p;
@@ -1070,6 +1087,19 @@ static uint32_t name_hash(uint32_t k, const void* m, size_t mn) {
         return seed;
     }
     d = bytes_of(at, n);
+    if (state_text_apart && syms[names.sym[k]].text_n > 0) {
+        const STATE_SYM* s = &syms[names.sym[k]];
+        size_t a = s->text_at > names.at[k] ? s->text_at - names.at[k] : 0, b;
+        b = s->text_at + s->text_n > names.at[k] ? s->text_at + s->text_n - names.at[k] : 0;
+        b = b < n ? b : n;
+        if (a < b) {
+            if (d != name_words) {
+                memcpy(name_words, d, n);
+            }
+            memset(name_words + a, 0, b - a);
+            return hash_words(seed, name_words, n);
+        }
+    }
     if ((uintptr_t)m < at + n && (uintptr_t)m + mn > at) {
         size_t a = (uintptr_t)m > at ? (size_t)((uintptr_t)m - at) : 0;
         size_t b = (uintptr_t)m + mn < at + n ? (size_t)((uintptr_t)m + mn - at) : n;
@@ -1338,6 +1368,18 @@ static int summed(int i) {
     return known[i] == 1;
 }
 
+/* the names' pieces by their turn in parts: turn_first[t] is the first of turn t in turn_list. A turn goes by the
+   name's id, not by the piece's place in the list: a name's padding can give one host a piece another doesn't have */
+static uint32_t *turn_list, *turn_first;
+static unsigned turn_parts;
+
+static void turns_free(void) {
+    free(turn_list);
+    free(turn_first);
+    turn_list = turn_first = NULL;
+    turn_parts = 0;
+}
+
 static void pieces_free(PIECES* p) {
     free(p->hash);
     free(p->mark);
@@ -1365,6 +1407,7 @@ void state_close(void) {
     sums_bytes = sums_always_bytes = 0;
     mark_ticks = back_ticks = 0;
     known_regions = 0;
+    turns_free();
     pieces_free(&units);
     pieces_free(&names);
     free(page_first);
@@ -1394,7 +1437,7 @@ void state_close(void) {
     fixed_bytes = stack_most = 0;
     kept_live = ram_all = 0;
     watch = NULL;
-    state_sums_only = 0;
+    state_sums_only = state_text_apart = 0;
     inited = 0;
 }
 
@@ -1482,10 +1525,47 @@ static void sums_dump(unsigned frame, const void* m, size_t mn) {
     }
 }
 
-/* the pieces whose number is part of parts, hashed again */
+static unsigned turn_of(uint32_t k, unsigned parts) {
+    return (syms[names.sym[k]].id + names.at[k] / NAME_PIECE) % parts;
+}
+
+static int turns_make(unsigned parts) {
+    uint32_t k;
+    unsigned t;
+    if (turn_parts == parts) {
+        return 1;
+    }
+    turns_free();
+    turn_list = malloc((names.n + 1) * sizeof *turn_list);
+    turn_first = calloc(parts + 2, sizeof *turn_first);
+    if (turn_list == NULL || turn_first == NULL) {
+        return 0;
+    }
+    /* counted two places on, then added up one place on, which filling the list moves back */
+    for (k = 0; k < names.n; k++) {
+        turn_first[turn_of(k, parts) + 2]++;
+    }
+    for (t = 2; t <= parts; t++) {
+        turn_first[t] += turn_first[t - 1];
+    }
+    for (k = 0; k < names.n; k++) {
+        turn_list[turn_first[turn_of(k, parts) + 1]++] = k;
+    }
+    turn_parts = parts;
+    return 1;
+}
+
+/* one part in parts of the pieces, hashed again */
 static void pieces_part(PIECES* p, unsigned part, unsigned parts, const void* m, size_t mn) {
     uint32_t k, i, n = 0;
-    for (k = part; k < p->n; k += parts) {
+    if (p == &names) {
+        for (i = turn_first[part]; i < turn_first[part + 1]; i++) {
+            if (p->mark[turn_list[i]] != KEPT_NONE) {
+                p->redo[n++] = turn_list[i];
+            }
+        }
+    }
+    for (k = part; p == &units && k < p->n; k += parts) {
         if (p->mark[k] != KEPT_NONE) {
             p->redo[n++] = k;
         }
@@ -1504,7 +1584,7 @@ uint32_t state_sum_rolling(unsigned frame, unsigned parts) {
     size_t mn;
     sums_init();
     sums_open(frame);
-    if (!pieces_ok) {
+    if (!pieces_ok || !turns_make(parts)) {
         return 0;
     }
     nl_matrices(&m, &mn);

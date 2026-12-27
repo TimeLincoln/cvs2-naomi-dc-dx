@@ -319,12 +319,12 @@ void sio_rx_int( void )
 			sio_stat = -1 ;
 			sio_wp = 0 ;
 			sio_rp = 0 ;
-		} else {
-			if( 0 ) ;	/* left out of the build */
-			sio_buf[sio_wp ++] = c ;
-			sio_wp &= sio_size - 1 ;
+			goto end ;
 		}
+		sio_buf[sio_wp ++] = c ;
+		sio_wp &= sio_size - 1 ;
 	}
+end :
 	SCFSR2 &= ~3 ;
 }
 

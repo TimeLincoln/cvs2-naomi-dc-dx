@@ -10,6 +10,6 @@ typedef struct {
 	Uint8	unk_3c5 ;
 	Uint8	escape_flag ;	/* 3c6: set as the one held breaks out */
 } PL09_LOCAL ;
-#define	PL09_LW( w )	( ( PL09_LOCAL * )( w )->local_work )
+#define	PL09_LW( w )	( ( PL09_LOCAL * )&( w )->local_work[0] )
 
 #endif

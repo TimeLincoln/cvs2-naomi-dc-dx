@@ -455,6 +455,7 @@ static void net_hold(void) {
     if (net_held <= 200) {
         host_log("netplay: frame %u held", net_held_last);
     }
+    mister_gl_hold();
     while (mister_us() < until) {
         usleep(1000);
         net_poll();
@@ -1578,6 +1579,15 @@ int main(int argc, char** argv) {
             frame_start = 0;
             frames_idle();
         }
+#ifdef CVS2_NETPLAY
+        host_net_menu = !net_on();
+        if (host_net_ask) {     /* the Dreamcast's NETWORK MODE */
+            host_net_ask = 0;
+            if (!net_on()) {
+                lobby_show();
+            }
+        }
+#endif
         if (paused) {
 #ifdef CVS2_NETPLAY
             if (lobby_up) {
@@ -1728,6 +1738,7 @@ int main(int argc, char** argv) {
         tasks_snapshot("end");
     }
 #ifdef CVS2_NETPLAY
+    int netted = net_play();
     if (net_over()) {
         host_log("netplay: %s", net_over_text());
         mister_note(net_over_text());
@@ -1736,7 +1747,13 @@ int main(int argc, char** argv) {
     if (net_on()) {
         host_log("netplay: %u frames held (the last at frame %u), %u run unshown to make up for late ones, %u more "
                  "for the other side", net_held, net_held_last, net_late, net_extra);
-        net_report();
+        if (lobby_meeting()) {      /* closed in a match: first of all, as a new core may cut the rest short */
+            lobby_meet_cut();
+            net_close();
+            lobby_meet_end();
+        } else {
+            net_report();
+        }
     }
 #endif
     mister_watch_stop();
@@ -1757,7 +1774,7 @@ int main(int argc, char** argv) {
         return MISTER_RESTART_EXIT;
     }
 #ifdef CVS2_NETPLAY
-    if (net_play()) {
+    if (netted) {
         return MISTER_NET_EXIT;
     }
 #endif

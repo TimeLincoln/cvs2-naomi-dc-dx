@@ -633,18 +633,17 @@ void sycom_put_esc( Uint8 c )
 }
 
 /* the data's length, high byte first, and its bytes */
-void sycom_put_data( const Uint8 *p, Uint32 n )
+void sycom_put_data( const Uint8 *p, register Uint32 n )
 {
 	Uint32 i ;
 	Sint8 c ;
 	volatile Uint32 len ;	/* each length byte as sent; never read */
 
 	sycom_put_esc( len = ( n >> 8 ) & 0xff ) ;
-	if( 0 ) p ++ ;	/* left out of the build */
 	sycom_put_esc( len = n & 0xff ) ;
 	for( i = 0 ; i < n ; i ++ ){
 		c = *p ;
-		p ++ ;
+		p = p + 1 ;
 		sycom_put_esc( c ) ;
 	}
 }

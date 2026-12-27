@@ -13,6 +13,6 @@ typedef struct {
 	Uint16	punch_on ;	/* 3cc: the punches held */
 	Uint16	hazard_kick ;	/* 3ce: the kicks of the Tropical Hazard's command */
 } PL07_LOCAL ;
-#define	PL07_LW( w )	( ( PL07_LOCAL * )( w )->local_work )
+#define	PL07_LW( w )	( ( PL07_LOCAL * )&( w )->local_work[0] )
 
 #endif

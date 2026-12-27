@@ -1209,11 +1209,6 @@ static void english(const char* dir) {
     int test = getenv("CVS2_FRAMES") != NULL;
     const char* lang = env != NULL ? env : test ? "ja" : config_get("language");
     const char* err;
-#ifdef CVS2_NETPLAY
-    if (net_game >= 0 && net_play()) {
-        lang = net_game == GAME_DC_EN ? "en" : "ja";
-    }
-#endif
     host_english = 0;
     dc_eng_unmount();
 #if !defined(__3DS__) && !defined(__PSP__) && !defined(CVS2_MISTER)
@@ -1222,6 +1217,11 @@ static void english(const char* dir) {
     if (lang != NULL && strcmp(lang, "en") != 0) {
         return;
     }
+#ifdef CVS2_NETPLAY
+    if (lang == NULL && net_play() && !dc_eng_ready(dir)) {
+        return;         /* not asked about while the other side waits */
+    }
+#endif
     if (!dc_eng_ready(dir)) {
         const char* dcp = dc_eng_find(dir);
         static char text[1500];
@@ -1435,15 +1435,23 @@ static int arcade_version(void) {
     return (game_discs() & 1) || game_discs() == 0 ? NAOMI_0007A : NAOMI_0008;
 }
 
+int game_english(void) {
+#ifdef CVS2_DC
+    const char* lang = getenv("CVS2_LANG") != NULL ? getenv("CVS2_LANG")
+                       : getenv("CVS2_FRAMES") != NULL ? "ja"
+                                                        : config_get("language");
+    if (built[DC] && found[DC]) {
+        return lang == NULL ? dc_eng_ready(path[DC])
+               : strcmp(lang, "en") == 0 && (dc_eng_ready(path[DC]) || dc_eng_find(path[DC]) != NULL);
+    }
+#endif
+    return 0;
+}
+
 int game_offer(void) {
 #ifdef CVS2_DC
     if (mode == DC) {
-        const char* lang = getenv("CVS2_LANG") != NULL ? getenv("CVS2_LANG")
-                           : getenv("CVS2_FRAMES") != NULL ? "ja"
-                                                            : config_get("language");
-        int en = lang == NULL ? dc_eng_ready(path[DC])
-                 : strcmp(lang, "en") == 0 && (dc_eng_ready(path[DC]) || dc_eng_find(path[DC]) != NULL);
-        return en ? GAME_DC_EN : GAME_DC;
+        return game_english() ? GAME_DC_EN : GAME_DC;
     }
 #endif
     return arcade_version() == NAOMI_0008 ? GAME_0008 : GAME_0007A;
@@ -1464,11 +1472,6 @@ int game_take(int game) {
     if (m == ARCADE && (game_discs() & (1 << game)) == 0) {
         return 0;
     }
-#ifdef CVS2_DC
-    if (game == GAME_DC_EN && !dc_eng_ready(path[DC]) && dc_eng_find(path[DC]) == NULL) {
-        return 0;
-    }
-#endif
     if (m != mode) {
         own_mode = own_mode < 0 ? mode : own_mode;
         mode = m;
@@ -1495,7 +1498,8 @@ static uint64_t fnv(uint64_t h, const unsigned char* p, size_t n) {
     return h;
 }
 
-/* the running game's data: 64 pieces of the arcade's image, or the Dreamcast's 1ST_READ.BIN and its language */
+/* the running game's data: 64 pieces of the arcade's image, or the Dreamcast disc's own 1ST_READ.BIN,
+   whatever the language */
 uint64_t game_data_id(void) {
     static unsigned char buf[4096];
     uint64_t h = 1469598103934665603ull;
@@ -1515,8 +1519,11 @@ uint64_t game_data_id(void) {
 #ifdef CVS2_DC
     if (mode == DC) {
         long size = 0, at;
-        DC_FILE* f = dc_file_open(dc_gd_path("1ST_READ.BIN"), &size);
+        DC_FILE* f;
         (void)i;
+        dc_eng_hold(1);
+        f = dc_file_open(dc_gd_path("1ST_READ.BIN"), &size);
+        dc_eng_hold(0);
         if (f == NULL) {
             return 0;
         }
@@ -1524,7 +1531,7 @@ uint64_t game_data_id(void) {
             h = fnv(h, buf, dc_file_read(f, at, buf, sizeof buf));
         }
         dc_file_close(f);
-        return (h ^ (uint64_t)size) + (uint64_t)host_english;
+        return h ^ (uint64_t)size;
     }
 #endif
     (void)i;

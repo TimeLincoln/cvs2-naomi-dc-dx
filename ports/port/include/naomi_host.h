@@ -245,6 +245,10 @@ int dc_eng_mount(const char* disc_path);
 void dc_eng_unmount(void);
 int dc_eng_file(const char* name, uint32_t* lba, uint32_t* bytes);
 void dc_eng_hold(int held);         /* 1: the disc's own files read, as if the pack were not mounted */
+extern int host_loads_now;          /* netplay: no load of the Dreamcast's read over several frames */
+extern int host_mixed_text;         /* netplay: one side plays the Dreamcast in English, the other in Japanese */
+extern int host_net_menu;           /* the front has a netplay screen to open now, for the Dreamcast's NETWORK MODE */
+extern int host_net_ask;            /* NETWORK MODE chosen: the front opens it */
 extern int host_english;            /* language = en: the English patch's files and text (dc_eng.c) */
 extern int host_english_found;      /* its .dcp or pack at the last Dreamcast start (the PC's start.c) */
 const char* dc_eng_find(const char* disc_path);     /* a 1.2 .dcp there or beside the program, or NULL */
@@ -358,6 +362,7 @@ int game_discs(void);                     /* the arcade discs found, as naomi_ro
 enum { GAME_0007A, GAME_0008, GAME_DC, GAME_DC_EN, GAMES };
 int game_offer(void);                     /* the host's: the game this side would play */
 int game_take(int game);                  /* the joining side's: 0 when its data isn't here */
+int game_english(void);                   /* 1: this side plays the Dreamcast version in English */
 void game_put_back(void);                 /* after the match: this side's own again */
 uint64_t game_data_id(void);              /* the running game's data, the same where the data is the same */
 /* memory the caller can do without: NULL when there is none. On the 3DS any other allocation that fails stops

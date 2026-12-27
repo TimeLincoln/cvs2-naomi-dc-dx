@@ -2162,7 +2162,7 @@ static void CS_PauseMove071( PAUSE_WORK *w )
 	if( joy_ok_ck_each( id ) ){
 		switch( w->cur_y ){
 		case 8 :
-			w->routine_1 ++ ;
+			w->routine_1 = w->routine_1 + 1 ;
 			break ;
 		case 7 :
 			dummy_set_def() ;
@@ -2185,7 +2185,6 @@ static void CS_PauseMove071( PAUSE_WORK *w )
 	} else if( key & KEY_RIGHT ){
 		if( !tr_item_ck2( w->cur_y, id ^ 1 ) ){
 			now = tw->dummy[w->cur_y] ;
-			if( 0 ) now ++ ;	/* left out of the build */
 			new = now + 1 ;
 			if( new > max - 1 ) new = 0 ;
 			if( now != new ){
@@ -2305,7 +2304,7 @@ static void CS_PauseMove081( PAUSE_WORK *w )
 	if( joy_ok_ck_each( id ) ){
 		switch( w->cur_y ){
 		case 5 :
-			w->routine_1 ++ ;
+			w->routine_1 = w->routine_1 + 1 ;
 			break ;
 		case 4 :
 			player_set_def() ;
@@ -2315,7 +2314,7 @@ static void CS_PauseMove081( PAUSE_WORK *w )
 		}
 		pause_se( 0x92, 0 ) ;
 	} else if( joy_cancel_ck_each( id ) ){
-		w->routine_1 ++ ;
+		w->routine_1 = w->routine_1 + 1 ;
 		pause_se( 0x93, 0 ) ;
 	} else if( key & KEY_DOWN ){
 		if( ++ w->cur_y > 5 ) w->cur_y = 0 ;
@@ -2328,7 +2327,6 @@ static void CS_PauseMove081( PAUSE_WORK *w )
 	} else if( key & KEY_RIGHT ){
 		if( !tr_item_ck2( w->cur_y, id ) ){
 			now = tw->player[w->cur_y] ;
-			if( 0 ) max -- ;	/* left out of the build */
 			new = now + 1 ;
 			if( new > max - 1 ) new = 0 ;
 			if( now != new ){

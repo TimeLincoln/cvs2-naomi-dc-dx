@@ -621,6 +621,11 @@ void menu_open_join(const char* code) {
     netmenu_open_code(code);
 }
 
+void menu_open_net(void) {
+    open_ = 1, page = PAGE_NETPLAY, player = 0, row = 0, waiting = 0, news_on = 0;
+    netmenu_open();
+}
+
 /* a player's question can come up: not over a control being set, a code being typed or the update's box */
 int menu_lobby_ready(void) {
     return !open_ || (!netmenu_in_lobby() && !waiting && box == BOX_NONE &&

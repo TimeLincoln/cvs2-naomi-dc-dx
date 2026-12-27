@@ -7,7 +7,7 @@
 #include "o_sub1.h"
 #include "select.h"
 
-extern Sint8 dbg_flag_ck( int a, int b ) ;
+extern Sint8 dbg_flag_ck( Sint8 col, Sint8 row ) ;
 extern void ex_sound_load( void ) ;
 extern void scene_file_set( int no ) ;	/* a scene's files read, then its data set */
 extern void load_player_face( int side ) ;	/* the fighters' files, by their sides' bits */

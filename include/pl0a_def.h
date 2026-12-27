@@ -19,6 +19,6 @@ typedef struct {
 	Uint8	turn_flag ;	/* 3d2: set once it has turned to the opponent on the way down */
 	Uint8	unk_3d3 ;
 } PL0A_LOCAL ;
-#define	PL0A_LW( w )	( ( PL0A_LOCAL * )( w )->local_work )
+#define	PL0A_LW( w )	( ( PL0A_LOCAL * )&( w )->local_work[0] )
 
 #endif

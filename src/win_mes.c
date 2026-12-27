@@ -30,6 +30,10 @@ static Sint16 win_mes_cnt[2] ;	/* and those shown */
 static char win_mes_str0[80], win_mes_str1[80] ;	/* the lines as far as shown */
 static char *win_mes_dst0, *win_mes_src0, *win_mes_dst1, *win_mes_src1 ;
 static Sint8 mes_end ;	/* the words are all shown */
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+#define WIN_MES_WAIT	260	/* longer than any words take, in English or Japanese */
+static Sint16 win_mes_wait ;	/* the frames until they count as shown, when two players read two languages */
+#endif
 /* the home game's screens after a match (play_end.c); unused on the arcade */
 char end_str0[16], end_str1[16] ;	/* each side's line */
 Sint8 end_cursor ;	/* the menu's choice */
@@ -687,6 +691,9 @@ static void win_message( int flag )
 	w = &player_work[Sys->win_player] ;
 	col = pl_sex_tbl[w->team_pl_type[w->team_order[w->team_no]]] ;
 	if( Sys->cnt_3 < 120 ) return ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	if( flag && win_mes_wait > 0 ) win_mes_wait -- ;
+#endif
 	switch( win_mes_step ){
 	case 0 :
 #ifdef CVS2_REV2
@@ -701,6 +708,9 @@ static void win_message( int flag )
 		memset( win_mes_str1, 0, sizeof( win_mes_str1 ) ) ;
 #endif
 		win_mes_timer = 0 ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+		win_mes_wait = host_mixed_text ? WIN_MES_WAIT : 0 ;
+#endif
 		win_mes_cnt[0] = win_mes_cnt[1] = 0 ;
 		win_mes_dst0 = win_mes_str0 ;
 		win_mes_dst1 = win_mes_str1 ;
@@ -816,6 +826,12 @@ static void win_message( int flag )
 		}
 		break ;
 	case 3 :
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+		if( win_mes_wait > 0 ){
+			if( flag && Clear_demo_cut() ) win_mes_step = 4 ;
+			break ;
+		}
+#endif
 		mes_end = 1 ;
 		break ;
 	case 4 :

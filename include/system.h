@@ -26,6 +26,9 @@ extern int host_unlock ;	/* the host's unlock = all: every character in each gam
 extern int host_match_type ;	/* the host's match_type, the arcade's: a conf_battle_type, or -1 for the test menu's */
 extern int host_boss_rush ;	/* the host's boss_rush = on: BossModeCk's code without its buttons */
 extern int host_english ;	/* the host's language = en: the Dreamcast's English patch */
+extern int host_mixed_text ;	/* netplay: the other side reads the other language */
+extern int host_net_menu ;	/* the host has its own netplay to open now */
+extern int host_net_ask ;	/* set to ask for it: NETWORK MODE chosen */
 #endif
 
 /* what is kept in main RAM from the start (sys_data_load) */

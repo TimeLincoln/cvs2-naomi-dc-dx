@@ -11,6 +11,6 @@ typedef struct {
 	Uint8	fall_se_flag ;	/* 3ca: set once a super combo's fall has made its sound */
 	Uint8	unk_3cb ;
 } PL04_LOCAL ;
-#define	PL04_LW( w )	( ( PL04_LOCAL * )( w )->local_work )
+#define	PL04_LW( w )	( ( PL04_LOCAL * )&( w )->local_work[0] )
 
 #endif

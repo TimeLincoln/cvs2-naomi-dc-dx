@@ -57,6 +57,7 @@ extern int board_flush;                 /* denormals flushed to zero: -1 as CVS2
    makes the same: its id from its module and name, its place in the span and its room */
 typedef struct {
     uint32_t id, bss, off, size;
+    uint32_t text_at, text_n;   /* the part of it that goes by the game's language (port/data/text_names_dc.txt) */
 } STATE_SYM;
 const STATE_SYM* state_syms(const HOST_PROGRAM* p, unsigned* n);   /* state_syms.c, the executable's programs' */
 
@@ -145,6 +146,8 @@ extern const char state_min_text[];     /* the built-in state list (state_min.c)
 void state_checksum_step(unsigned frame);
 void state_checksum_later_report(void);
 extern int state_sums_only;             /* set before state_init: no saves, only state_sum_rolling (delay-based play) */
+extern int state_text_apart;            /* set before state_init: the sides' languages differ, so no checksum has the
+                                           names' text parts, nor main RAM, where the files are loaded */
 uint32_t state_sum_rolling(unsigned frame, unsigned parts);     /* after each frame: a part of the state hashed */
 void state_image(uint32_t* lo, uint32_t* hi);       /* this host's executable's place, for the peer */
 void state_peer_image(uint32_t lo, uint32_t hi);    /* the peer's: a number in it may be a pointer there */

@@ -17,6 +17,7 @@ extern int mister_timed;                    /* the frame's parts timed (CVS2_STA
 int mister_gl_init(void);                   /* 0 without the core's library or context */
 void mister_gl_draw(void);                  /* the frame's lists, before rd_begin_frame */
 void mister_gl_swap(void);                  /* shown from the next vblank, waited for when vsynced */
+void mister_gl_hold(void);                  /* netplay's: the next swap a refresh later */
 int mister_gl_vsynced(void);
 int mister_gl_crop(void);                   /* crop= as taken at the start, or -1 without the core */
 void mister_gl_show(const uint32_t* argb);   /* a whole RD_WIDTH x RD_HEIGHT picture, piped or not */

@@ -1464,6 +1464,9 @@ int dc_gd_load(GDFS gd, Sint32 nsct, void* buf) {
     static uint32_t rate = GD_RATE;
     size_t want = (size_t)nsct * GDD_SCT_SIZE;
     uint32_t bytes;
+    if (host_loads_now) {
+        return 0;       /* read at once, as the other side's may be: a load's end has to be the same frame on both */
+    }
     if (loads_on < 0) {
         const char* e = getenv("CVS2_GD_LOAD_KB");
         loads_on = gd_async() && getenv("CVS2_GD_LOADS") != NULL && atoi(getenv("CVS2_GD_LOADS")) != 0;

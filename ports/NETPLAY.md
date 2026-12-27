@@ -175,7 +175,8 @@ Here's what happens:
 3. The host checks the key and answers. It doesn't keep anything about the joiner until they answer back, so fake
    hellos can't tie it up. Then the match starts.
 4. Both sides now share keys nobody else has, and everything they send is encrypted. Both restart the game from the
-   same defaults and play the host's version (the arcade disc or the Dreamcast).
+   same defaults and play the host's version (the arcade disc or the Dreamcast). On the Dreamcast version, each player
+   keeps their own language, English or Japanese.
 
 On a LAN, `--join lan` finds the host by itself, so you don't need a code. A host can also go through a relay
 (`net_relay`) so neither player sees the other's address.
@@ -215,8 +216,8 @@ There are two ways to play:
 
 Both add a few frames of input delay. If either side asks for delay-based, both play delay-based, with the longer of
 the two delays. Both sides also need the same release and the same game data. In delay-based play, auto picks the
-delay once, from the ping as the match starts: enough for the trip, with about half a frame to spare for a late
-packet. Off a wired LAN, packets often come late, and each one late pauses both sides.
+delay once, as the match starts, from the middle one of seven pings, so a slow packet or two while joining don't raise
+it: enough for the trip, with about half a frame to spare for a late packet. Off a wired LAN, packets often come late, and each one late pauses both sides.
 
 #### Each side's own delay
 
@@ -277,6 +278,12 @@ Every 16th frame, both sides make a checksum of the game's state and compare the
 worked out a bit at a time over the next 15 frames. Delay-based play keeps a running sum instead. The checksum looks
 past things that differ harmlessly between machines, like where something sits in memory, so the same game sums the
 same on a PC, a MiSTer or a 3DS. If the sums ever differ, the match ends and says so.
+
+When one player's Dreamcast version is in English and the other's in Japanese, the text really is different, so the sum
+leaves it out: the names listed in `port/data/text_names_dc.txt`, and main memory, where the game's files are loaded.
+Everything about the fight is still compared. The words after a win take a set time then, so that a button press skips
+them on the same frame for both players. The big screen in the ending leaves out the five names that aren't the same in
+both languages (Vega, M. Bison, Balrog, Akuma and Shin Akuma); the words under it still say them.
 
 ### Safety
 

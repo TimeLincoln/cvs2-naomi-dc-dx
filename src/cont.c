@@ -181,7 +181,17 @@ static void continue_cont( void )
 
 	cont_cnt -- ;
 	if( cont_cnt > 0 ) return ;
-	if( !Sys->easy_continue || !( Sys->entry_buff & Sys->sanka_flag ) ){
+	if( !Sys->easy_continue ){
+		Sys->r_no_2 = 0 ;
+		Sys->r_no_3 = 0 ;
+		Sys->r_no_4 = 0 ;
+		Sys->r_no_3 = 0 ;
+		Sys->r_no_5 = 0 ;
+		Sys->r_no_6 = 0 ;
+		Sys->r_no_7 = 0 ;
+		Sys->name_entry_off = 0 ;
+	} else if( !( Sys->entry_buff & Sys->sanka_flag ) ){
+		/* nobody joins in: the same */
 		Sys->r_no_2 = 0 ;
 		Sys->r_no_3 = 0 ;
 		Sys->r_no_4 = 0 ;
@@ -225,7 +235,6 @@ static void continue_cont( void )
 		for( i = 0 ; i < 3 ; i ++ ) player_work[side].team_color[i] = -1 ;
 		for( i = 0 ; i < 3 ; i ++ ) player_work[side].team_color[i] = Pl_color_set( side, i ) ;
 		if( Sys->cpu_here_flag || player_work[1 - side].my_stage_num >= 5 ) load_req_player_face( 3 - Sys->entry_flag ) ;
-		else if( 0 ) load_req_player_face( 3 - Sys->entry_flag ) ;	/* left out of the build */
 	}
 }
 #else

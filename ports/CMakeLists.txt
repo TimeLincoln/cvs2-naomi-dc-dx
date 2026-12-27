@@ -773,8 +773,9 @@ function(cvs2_program NAME)
     # its names, for the state checksum that every host makes the same (port/tools/state_syms.py)
     add_custom_command(OUTPUT ${OUT}/state_syms.c
         COMMAND Python3::Interpreter ${PORT}/tools/state_syms.py ${CMAKE_NM} ${OUT}/state_syms.c ${NAME}
+                ${PORT}/data/text_names_dc.txt
                 ${CMAKE_BINARY_DIR}/${NAME}.o ${OUT}/game_objects.rsp ${OUT}/gen_objects.rsp
-        DEPENDS ${CMAKE_BINARY_DIR}/${NAME}.o ${PORT}/tools/state_syms.py
+        DEPENDS ${CMAKE_BINARY_DIR}/${NAME}.o ${PORT}/tools/state_syms.py ${PORT}/data/text_names_dc.txt
         COMMENT "Listing the ${P_PROGRAM} program's names for the state checksum")
 endfunction()
 
@@ -867,7 +868,7 @@ endif()
 set(CHDR ${PORT}/ext/libchdr)
 file(GLOB CHDR_SOURCES ${CHDR}/src/*.c)
 add_library(cvs2_chdr STATIC ${CHDR_SOURCES} ${CHDR}/deps/lzma-26.02/src/LzmaDec.c ${CHDR}/deps/miniz-3.1.2/miniz.c
-            ${CHDR}/deps/zstd-1.5.7/zstddeclib.c)
+            ${CHDR}/deps/zstd-1.6.0/zstddeclib.c)
 target_compile_definitions(cvs2_chdr PRIVATE MINIZ_NO_ARCHIVE_APIS MINIZ_NO_DEFLATE_APIS MINIZ_NO_STDIO MINIZ_NO_TIME
                            WANT_RAW_DATA_SECTOR=0 WANT_SUBCODE=0 VERIFY_BLOCK_CRC=0 LOWRAM_TARGET=0)
 target_compile_options(cvs2_chdr PRIVATE -O2 -w ${HOST_ABI} ${HOST_FLOAT})

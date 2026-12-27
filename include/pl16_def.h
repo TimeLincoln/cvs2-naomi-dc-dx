@@ -13,6 +13,6 @@ typedef struct {
 	Uint8	step_no ;	/* 3c8: the step of an entrance or a throw */
 	Uint8	storm_hit_cnt ;	/* 3c9: the Raging Storm's hits still to come */
 } PL16_LOCAL ;
-#define	PL16_LW( w )	( ( PL16_LOCAL * )( w )->local_work )
+#define	PL16_LW( w )	( ( PL16_LOCAL * )&( w )->local_work[0] )
 
 #endif

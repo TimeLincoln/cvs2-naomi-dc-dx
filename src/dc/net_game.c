@@ -29,7 +29,7 @@ extern int sprintf( char *s, const char *fmt, ... ) ;
 extern void sdStreamStopN( void ) ;
 extern void bg_set( int no ) ;	/* the background colour, by number */
 extern void sdStrVolumeSetN( Uint8 vol ) ;	/* the song's volume */
-extern int ppp_close( void ) ;
+extern Sint32 ppp_close( void ) ;
 extern Sint32 modem_finish( void ) ;
 extern int sock_close( int s ) ;	/* the socket closed */
 extern void get_net_vsconf( void *data ) ;
@@ -57,7 +57,7 @@ extern void nwInit_ProgressBar( Uint8 steps ) ;
 extern void nwAdd_ProgressBar( void ) ;
 extern void nwSetMax_ProgressBar( void ) ;
 extern void nwSetEff_CapcomInfomation( void ) ;
-extern void nwSetEff_RankUpDown( int a ) ;
+extern void nwSetEff_RankUpDown( Uint8 flag ) ;
 extern void tk_dcon_junle_sel( void ) ;
 extern void tk_dcon_in_junle( void ) ;
 extern void net_vs_room_obj_init( void ) ;
@@ -81,7 +81,7 @@ extern void dummy_fade_in( Uint32 col, int a, int time ) ;
 extern void dummy_fade_out( Uint32 col, int a, int time ) ;
 extern Sint8 tk_lever_ck( void *p, Uint8 a, int b ) ;
 extern Sint8 tk_ns_lever_ck( Sint8 *p, int a, int b ) ;
-extern void tk_lever_ck4( Sint8 *p, int a, int b, Sint8 *tbl ) ;
+extern Sint32 tk_lever_ck4( Sint8 *p, Uint8 max, Uint8 mode, Sint8 *shut ) ;
 extern void tk_bg_set( void ) ;
 extern Sint16 tk_sw_OK_ck( void ) ;
 extern Sint16 tk_sw_CANCEL_ck( void ) ;
@@ -96,7 +96,7 @@ extern void kb_input_init( int a, int b, char *str, int c, int d ) ;
 extern Sint32 kb_input_sub( void ) ;
 extern Sint32 check_chat_kinsoku( char *str ) ;
 extern void nwInit_UserProfile( void ) ;
-extern Sint32 nwSetChar_RulesAndRegulation( NET_FILE *file ) ;
+extern void nwSetChar_RulesAndRegulation( NET_FILE *file ) ;
 extern void chat_msg_add( char *a, char *b, char *c, Uint8 d, Uint8 e, Uint8 f, Uint8 g ) ;
 extern void chat_msg_clean( void ) ;
 extern void chat_msg_disp( void ) ;
@@ -9972,7 +9972,7 @@ void Display_StringData( void )
 	for( i = 0 ; i < 30 ; i ++ ){
 		if( !dp->len && !dp->tags ) return ;
 		tag_flag = dp->tags ;
-		for( no = 1 ; no < 17 ; no ++ ){
+		for( no = 1 ; no < 17 ; no = no + 1 ){
 			if( tag_flag & 1 ){
 				tag_flag = tag_flag >> 1 ;
 				switch( no ){
@@ -10015,9 +10015,7 @@ void Display_StringData( void )
 					html_size = dp->size ;
 					break ;
 				case 3 :
-					if( 1 ) font_col_set( col_tbl[dp->col] ) ;
-					else font_col_set( col_tbl[dp->col] ) ;	/* never run */
-					if( 0 ) font_col_set( col_tbl[dp->col] ) ;	/* left out of the build */
+					font_col_set( col_tbl[dp->col] ) ;
 					break ;
 				case 9 :
 					html_x = html_default_x ;

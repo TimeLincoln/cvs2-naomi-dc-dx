@@ -442,12 +442,10 @@ long ppp_recv( void )
 			if( rx_bp ){
 				if( rx_bp->len < RX_LEN && rx_fcs == PPP_GOODFCS ){
 					PP_trim_mbuf( &rx_bp, PP_len_p( rx_bp ) - 2 );
-					if( 0 ) got = 2 ;	/* left out of the build */
 					ppp_proc( rx_bp );
 					rx_bp = NULL;
 					return 1;
-				}
-				if( rx_bp && rx_bp->len > 0 )
+				}else if( rx_bp && rx_bp->len > 0 )
 					;		/* a bad frame: its report is compiled out */
 			}
 			rx_bp = NULL;

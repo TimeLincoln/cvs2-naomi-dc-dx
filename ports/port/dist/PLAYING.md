@@ -259,6 +259,9 @@ and leaves your disc untouched. You can delete the `.dcp` afterwards.
 - `language = en`: English (installs the patch first if its `.dcp` is there).
 - `language = ja`: Japanese.
 
+Online, each player sees their own language: someone playing in English can play someone in Japanese, and only the one
+who wants English needs the patch.
+
 F1's DC LANGUAGE sets it too, from the next start. The patch only works on the Japanese disc, version 1.001 as
 Redump has it. Any other disc, or one that's already patched, plays as it is.
 
@@ -295,7 +298,8 @@ F9 and the pause are off during a match; Escape leaves.
 Matches from **Play online** go through our relay, so the other player can't see your IP address. In every other kind of
 match they can, so only play those with people you trust, or use a relay of your own (below).
 
-**From the game:** press F1 and go to the **NETPLAY** tab.
+**From the game:** press F1 and go to the **NETPLAY** tab. On the Dreamcast version, choosing **NETWORK MODE** in the
+game's own menu opens it too.
 
 - **Play online:** the lobby, where you find someone to play. The first time, scan the QR code or open the address
   shown, and sign in. You see everyone who's there and whether they're hosting, idle, busy or

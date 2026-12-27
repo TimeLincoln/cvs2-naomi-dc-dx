@@ -6,18 +6,18 @@
 #include "shinobi.h"
 #include "key.h"
 
-extern void tk_lever_ck3( Uint8 *p, int a, int b ) ;	/* a choice moved by the keys */
+extern Sint32 tk_lever_ck3( Uint8 *p, Uint8 max, Uint8 mode ) ;	/* a choice moved by the keys */
 extern Sint16 tk_sw_OK_ck( void ) ;
 extern Sint16 tk_sw_CANCEL_ck( void ) ;
 extern void tk_bg_set( void ) ;
 extern Sint16 tk_sw_on_ck( int key ) ;
 extern void Dcon_Work_Init( void ) ;
 extern void Sound_Heart_SYSTEM( int a, int b ) ;
-extern void kb_input_init( int a, int b, Uint8 *str, int c, int d ) ;	/* a text typed on the keyboard */
+extern void kb_input_init( int x, int y, Uint8 *str, int max, int kind ) ;	/* a text typed on the keyboard */
 extern Sint32 kb_input_sub( void ) ;	/* and typed a frame: 1 done, -1 left */
 extern void netInit_Cursor( PLAYER_WORK *w ) ;
 extern void tk_bright_sub( PLAYER_WORK *w ) ;
-extern void tk_kettei_sub( PLAYER_WORK *w ) ;
+extern Sint32 tk_kettei_sub( PLAYER_WORK *w ) ;
 extern void tk_eff_release( PLAYER_WORK *w ) ;
 
 extern Uint8 dialog_signal ;
@@ -658,7 +658,7 @@ void check_kinsi( char *str )
 			flag = 0 ;
 			if( q == ( Uint8 * )str ) flag = 2 ;
 			else {
-				for( i = 0 ; kigou_zen_dat[i] != 0 ; i += 2 ){
+				for( i = 0 ; kigou_zen_dat[i] != 0 ; i = i + 2 ){
 					if( q[-2] == *( kigou_zen_dat + i ) && q[-1] == *( kigou_zen_dat + i + 1 ) ){
 						flag = 1 ;
 						break ;
@@ -667,7 +667,6 @@ void check_kinsi( char *str )
 			}
 			if( !flag ) break ;
 			len = strlen( word ) ;
-			if( 0 ) len = strlen( word ) ;	/* left out of the build */
 			n = strlen( p ) ;
 			if( flag != 2 ){
 				flag = 0 ;

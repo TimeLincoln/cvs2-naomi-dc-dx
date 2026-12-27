@@ -8,7 +8,7 @@ extern void *memset( void *s, int c, unsigned long n ) ;
 #ifdef TARGET_DC
 extern int CS_SoftResetCheck( int game ) ;
 extern void CS_PauseInit( void ) ;
-extern void EasySelectMainMove( void ) ;	/* the home modes' select */
+extern int EasySelectMainMove( void ) ;	/* the home modes' select */
 extern void Replay_play_set( void ) ;	/* the match's settings from the replay's */
 #endif
 

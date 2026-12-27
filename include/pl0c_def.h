@@ -17,6 +17,6 @@ typedef struct {
 	Uint8	strike_level ;	/* 3d1: and its strength */
 	Uint8	unk_3d2[0x3d4 - 0x3d2] ;
 } PL0C_LOCAL ;
-#define	PL0C_LW( w )	( ( PL0C_LOCAL * )( w )->local_work )
+#define	PL0C_LW( w )	( ( PL0C_LOCAL * )&( w )->local_work[0] )
 
 #endif

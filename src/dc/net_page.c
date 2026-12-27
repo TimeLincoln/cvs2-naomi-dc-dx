@@ -8,8 +8,8 @@ extern void tk_eff_dummy( PLAYER_WORK *w ) ;
 extern void tk_rank_set( Sint8 no, Float x, Float y ) ;	/* the mode's name put up */
 extern void netInit_Cursor( PLAYER_WORK *w ) ;
 extern void tk_bright_sub( PLAYER_WORK *w ) ;
-extern void tk_kettei_sub( PLAYER_WORK *w ) ;
-extern void tk_lever_ck( Sint8 *p, int a, int b ) ;	/* a choice moved by the keys */
+extern Sint32 tk_kettei_sub( PLAYER_WORK *w ) ;
+extern Sint32 tk_lever_ck( Sint8 *p, Uint8 max, Uint8 mode ) ;	/* a choice moved by the keys */
 extern void tk_bg_set( void ) ;
 extern Sint16 tk_sw_on_ck( int key ) ;
 extern void Sound_Heart_SYSTEM( int a, int b ) ;

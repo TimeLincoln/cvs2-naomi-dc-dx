@@ -245,7 +245,7 @@ static int bad_hello(u8* p, int type) {
     put64(p + 6, build != 0 && chance(900) ? build : rnd64());
     p[14] = (u8)rnd(3), p[15] = (u8)rnd(3), p[16] = (u8)rnd(20), p[17] = (u8)(chance(200) ? 255 : rnd(14));
     put64(p + 18, chance(500) ? 59940 : rnd64());
-    p[22] = (u8)rnd(3);
+    p[22] = (u8)rnd(5);
     fill(p + 23, 12);
     if (chance(500)) {
         memcpy(p + 43, low_order[rnd(4)], 32);
