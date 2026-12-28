@@ -6,7 +6,7 @@
 #ifndef RD_SYS_H
 #define RD_SYS_H
 
-#if defined(__3DS__) || defined(__PSP__)
+#if defined(__3DS__) || defined(__PSP__) || defined(__wasm__)
 /* the 3DS draws with its GPU (port/ctr); rd_soft runs there on the one thread, for checks (CTR_SOFT), and on the
    PSP's one CPU */
 #include <time.h>

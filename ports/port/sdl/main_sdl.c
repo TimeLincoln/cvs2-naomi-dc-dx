@@ -1382,7 +1382,7 @@ int renderer_kind(void) {
 /* the renderer closed, with what it holds */
 static void close_renderer(void) {
 #ifdef CVS2_SDL3
-    SDL_Texture** own[] = { &times_tex, &stats_tex, &screen, &gpu_screen, &print_tex, &border_tex, &layer };
+    SDL_Texture** own[] = { &times_tex, &screen, &gpu_screen, &print_tex, &border_tex, &layer };
     size_t i;
     for (i = 0; i < sizeof own / sizeof own[0]; i++) {
         if (*own[i] != NULL) {
@@ -1390,6 +1390,12 @@ static void close_renderer(void) {
             *own[i] = NULL;
         }
     }
+#ifdef CVS2_NETPLAY
+    if (stats_tex != NULL) {
+        SDL_DestroyTexture(stats_tex);
+        stats_tex = NULL;
+    }
+#endif
     if (glr) {
         gl_close(renderer);
         glr = 0;

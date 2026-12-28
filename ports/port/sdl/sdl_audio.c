@@ -16,6 +16,7 @@
 
 #include "naomi_host.h"
 #include "snd.h"
+#include "guest.h"
 
 #if defined(CVS2_SDL3) && defined(_WIN32)
 #include "wasapi_win32.h"
@@ -280,7 +281,11 @@ static void open_output(const char* name, int excl) {
         return;
     }
     dev_rate = SND_RATE;
+#ifdef __wasm__
+    w64_audio_fade(dev, out_last, &faded, FADE);
+#else
     SDL_SetAudioStreamGetCallback(dev, on_get, NULL);
+#endif
     SDL_ResumeAudioStreamDevice(dev);
     id = SDL_GetAudioStreamDevice(dev);
     if (devwav != NULL) {

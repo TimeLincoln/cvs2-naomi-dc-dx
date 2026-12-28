@@ -12,6 +12,7 @@ To play on Windows, unzip a release, put the game's data in `roms/cvs2` and `dis
 `PLAYING.md` has the keys and settings. Linux works the same way, with the `.AppImage`. The other machines have their
 own guides: [3DS.md](3DS.md), [PSP.md](PSP.md) (Dreamcast version only) and [MISTER.md](MISTER.md).
 [NETPLAY.md](NETPLAY.md) shows how to play online, with pictures.
+[MAC.md](MAC.md) has the experimental Mac version, arcade only.
 [OSC.md](OSC.md) covers sending the fight's state out to scoreboards and lights (PC, Linux and MiSTer).
 
 **No game data is included.** You need at least one of these:
@@ -247,6 +248,11 @@ start it:
 - `SDL_AUDIO_ALSA_DEFAULT_DEVICE=plughw:1` picks another sound card, or passes by an ALSA setup whose plugins are
   64-bit.
 - With no keyboard, EXIT THE GAME in the menu (hold Back and press the right shoulder) quits.
+
+## Mac (experimental)
+
+`python tools/mac/build.py PCBUILD VERSION OUT` makes the Mac package on Windows, from a finished PC build.
+[MAC.md](MAC.md) says what it needs.
 
 ## 3DS (devkitARM, libctru, citro3d)
 

@@ -684,6 +684,9 @@ extern char __executable_start[], _end[];
 #ifdef __3DS__
 extern char __start__[], __cvs2_pbss_end__[];
 #endif
+#ifdef __wasm__
+extern char __heap_base;
+#endif
 
 static void image_span(uintptr_t* lo, uintptr_t* hi) {
 #ifdef _WIN32
@@ -695,6 +698,9 @@ static void image_span(uintptr_t* lo, uintptr_t* hi) {
 #elif defined(__3DS__)
     *lo = (uintptr_t)__start__;     /* 3dsx.ld's: the code at 0x00100000, then the data and bss */
     *hi = (uintptr_t)__cvs2_pbss_end__;     /* to the end of the programs' .bss, laid apart below main RAM */
+#elif defined(__wasm__)
+    *lo = 0x0E000000;     /* the table of routines' numbers, then the data and bss */
+    *hi = (uintptr_t)&__heap_base;
 #elif !defined(__PSP__)
     *lo = (uintptr_t)__executable_start;
     *hi = (uintptr_t)_end;

@@ -268,6 +268,11 @@ static int threads(LINK* l) {
 }
 #else
 /* libcurl's, as its curl.h numbers them */
+#ifdef __APPLE__
+#define LIBCURL "/usr/lib/libcurl.4.dylib"     /* the system's own */
+#else
+#define LIBCURL "libcurl.so.4"
+#endif
 enum { OPT_URL = 10002, OPT_CAINFO = 10065, OPT_CONNECT_ONLY = 141, OPT_CONNECTTIMEOUT = 78, OPT_NOSIGNAL = 99,
        OPT_ALPN = 226, OPT_HTTP_VERSION = 84, HTTP_1_1 = 2, INFO_ACTIVESOCKET = 0x500000 + 44,
        CURL_AGAIN = 81, PING_MS = 45000 };
@@ -460,7 +465,7 @@ static void* reader(void* arg) {
     char url[120];
     char why[60] = "no connection to the lobby";
     int e;
-    void* lib = dlopen("libcurl.so.4", RTLD_NOW | RTLD_LOCAL);
+    void* lib = dlopen(LIBCURL, RTLD_NOW | RTLD_LOCAL);
     void* (*init)(void) = NULL;
     int (*setopt)(void*, int, ...) = NULL;
     int (*perform)(void*) = NULL;
@@ -481,7 +486,7 @@ static void* reader(void* arg) {
     }
     if (init == NULL || setopt == NULL || perform == NULL || getinfo == NULL || cleanup == NULL || w.send == NULL ||
         w.recv == NULL || (w.curl = init()) == NULL) {
-        snprintf(why, sizeof why, "the lobby needs libcurl.so.4 on this system");
+        snprintf(why, sizeof why, "the lobby needs " LIBCURL " on this system");
     } else {
         snprintf(url, sizeof url, "%s://%s:%d/", l->tls ? "https" : "http", l->host, l->port);
         setopt(w.curl, OPT_URL, url);
