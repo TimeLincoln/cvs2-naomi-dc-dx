@@ -132,7 +132,7 @@ to start from a later game. The website has a watch link beside matches too.
 
 **Don't want to be watched?** Turn **Spectators** off in the lobby. A match can only be watched if both of you have it
 on, and nobody who watches connects to you. If you're "Anonymous" on the website, you're anonymous to anyone watching.
-In a private lobby, only the people in it can watch live, and only the two who played can watch the replay.
+In a private lobby, only the people in it can watch live, and only those who were there can watch the replay.
 
 Replays aren't deleted after a while. New versions of the game play the old ones. A replay from a newer version than
 yours needs you to update first.
