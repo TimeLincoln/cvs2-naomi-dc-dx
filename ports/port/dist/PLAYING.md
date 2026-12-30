@@ -324,13 +324,15 @@ game's own menu opens it too.
   directly instead, and only goes ahead if you both say yes.
 - **Private lobby:** in the lobby, pick **Private lobby** to make one, and give your friends its code. They pick
   **Private lobby** too and put the code in. Only the players in it see each other, and you stay in it between matches
-  until you leave. A code is also a combo of eight moves, like up, up, down, HK: pick **Enter a combo** and do it with
-  the buttons you play with. On a PC, CTRL+C copies both and CTRL+V pastes either. It closes ten minutes after
-  everyone's gone, or after two hours with no match and nobody new. Its games aren't listed on the website: only the
-  two who played can see them, on their account's **Your matches** page.
+  until you leave. If you made it, you can also kick a player from it: pick them in the list. A code is also a combo
+  of eight moves, like up, up, down, HK: pick **Enter a combo** and do it with the buttons you play with. On a PC,
+  CTRL+C copies both and CTRL+V pastes either. It closes ten minutes after everyone's gone, or after two hours with no
+  match and nobody new. Its games aren't listed on the website: only the two who played can see them, on their
+  account's **Your matches** page.
 - **Watch:** matches being played have a small TV beside them. Pick one and choose **Watch**. It runs a few seconds
-  behind the players. **Replays** lists finished matches, and left and right pick which game to start from. Start or your
-  first attack button pauses. Turn **Spectators** off if you don't want to be watched: both players have to allow it.
+  behind the players. **Replays** lists finished matches, and left and right pick which game to start from. Start or
+  your first attack button pauses, and holding Down leaves. Turn **Spectators** off if you don't want to be watched:
+  both players have to allow it.
 - **Your sign-in** is in `lobby.key` next to the game. Don't share that file, or a copy of the folder with it in.
 - **Game stats:** games you finish from **Play online** are listed on the lobby's website: who played, who won, and each
   round's result, time left and longest combo. The player you fought always sees your name. Only game stats and your player name are shown, never your email or

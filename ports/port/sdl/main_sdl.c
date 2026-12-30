@@ -2562,7 +2562,8 @@ int main(int argc, char** argv) {
             pace_slow = net_fixed ? 0 : net_pace();
             if (net_over()) {
                 if (!test_run) {
-                    if (!net_left_lobby() && !(net_ui && net_watch_code()[0] != 0)) {
+                    if (!net_left_lobby() && !(net_ui && net_watch_code()[0] != 0) &&
+                        !(net_watching() && strcmp(net_over_text(), NET_LEFT) == 0)) {
                         /* let go first, or the other side waits till this one has read it */
                         char why[320];
                         snprintf(why, sizeof why, "%s", net_over_text());

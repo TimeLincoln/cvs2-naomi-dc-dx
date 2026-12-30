@@ -45,6 +45,7 @@
 #endif
 
 #include "naomi_state.h"
+#include "../render/rd_list.h"
 
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
 #include <arm_neon.h>
@@ -672,6 +673,8 @@ size_t state_drawing(unsigned char* to, const unsigned char* from) {
     drawing_to = to, drawing_from = from, drawing_n = 0;
     drawing_on = 1;
     nl_state(drawing_piece);
+    drawing_piece(rd_frame->background, sizeof rd_frame->background, "background");
+    drawing_piece(&rd_fog, sizeof rd_fog, "fog");
     drawing_on = 0;
     return drawing_n;
 }

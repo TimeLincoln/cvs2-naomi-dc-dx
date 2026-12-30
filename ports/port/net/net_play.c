@@ -1544,7 +1544,8 @@ void net_watch_pause(void) {
 /* ---- going back and on in it: the state kept as it plays, loaded again, and the frames from there run undrawn ---- */
 
 enum { POINT_EACH = 600, POINTS = 60, SAME = 90 };     /* the undo log goes back 64 saves */
-enum { MOVE_SECONDS = 10, MOVE_AGAIN = 300, RESTART_MS = 800, SETTLE_MS = 400, SHOWN_MS = 2000, QUIET_MS = 400 };
+enum { MOVE_SECONDS = 10, MOVE_AGAIN = 300, RESTART_MS = 800, DOWN_MS = 800, SETTLE_MS = 400, SHOWN_MS = 2000,
+       QUIET_MS = 400 };
 typedef struct {
     STATE* state;
     unsigned char* drawing;     /* state_drawing's */
@@ -1552,10 +1553,11 @@ typedef struct {
 } POINT;
 static POINT points[POINTS];    /* the oldest first */
 static STATE* point_start;      /* the first frame's, whole: from there every texture is loaded again */
+static unsigned char* point_start_drawing;
 static int npoints;
 static int points_on;
 static unsigned move_base;                  /* the frame a move's undrawn frames began at */
-static double moved_at, start_at, again_at; /* ms: the last move; START and LEFT or RIGHT pressed */
+static double moved_at, start_at, again_at, down_at;    /* ms: the last move; START, LEFT or RIGHT, and DOWN pressed */
 static int aiming, aim_newest;              /* LEFT and RIGHT have chosen aim; aim_newest: as far on as there is */
 static unsigned aim;
 static double aimed_at;
@@ -1568,7 +1570,8 @@ static void points_free(void) {
         memset(&points[i], 0, sizeof points[i]);
     }
     free(point_start);
-    point_start = NULL;
+    free(point_start_drawing);
+    point_start = NULL, point_start_drawing = NULL;
     npoints = 0;
 }
 
@@ -1577,6 +1580,10 @@ static void point_keep(void) {
     POINT p;
     if (next == 0 && point_start == NULL) {
         point_start = state_whole();
+        point_start_drawing = malloc(state_drawing(NULL, NULL));
+        if (point_start_drawing != NULL) {
+            state_drawing(point_start_drawing, NULL);
+        }
     }
     if (!points_on || next == 0 || next % POINT_EACH != 0 ||
         (npoints > 0 && state_tag_of(points[npoints - 1].state) >= (int)next)) {
@@ -1618,6 +1625,9 @@ static void watch_move(unsigned to) {
             next = (unsigned)state_tag_of(p->state);
         } else if (point_start != NULL) {
             state_whole_load(point_start);
+            if (point_start_drawing != NULL) {
+                state_drawing(NULL, point_start_drawing);
+            }
             next = 0;
         } else {
             return;
@@ -1653,6 +1663,8 @@ static void watch_settle(void) {
     }
 }
 
+static void watch_over(const char* text);
+
 /* the pads' buttons, before a turn */
 static void watch_buttons(uint32_t held) {
     uint32_t pressed = held & ~watch_held;
@@ -1668,6 +1680,14 @@ static void watch_buttons(uint32_t held) {
     }
     if (!(held & JVS_START)) {
         start_at = 0;
+    }
+    if (pressed & JVS_DOWN) {
+        down_at = t;
+    } else if (!(held & JVS_DOWN)) {
+        down_at = 0;
+    } else if (down_at != 0 && t - down_at >= DOWN_MS) {
+        watch_over(NET_LEFT);
+        return;
     }
     if ((pressed & (JVS_LEFT | JVS_RIGHT)) || ((held & (JVS_LEFT | JVS_RIGHT)) && again_at != 0 && t >= again_at)) {
         again_at = t + (pressed & (JVS_LEFT | JVS_RIGHT) ? 2 : 1) * MOVE_AGAIN;
@@ -1795,7 +1815,7 @@ static int watch_start(void) {
     }
     watch_paused = 0, watch_first = 1, watch_held = ~0u;
     watch_follow &= watch_live;
-    move_base = 0, moved_at = start_at = again_at = 0;
+    move_base = 0, moved_at = start_at = again_at = down_at = 0;
     aiming = 0;
     watch_log = getenv("CVS2_REPLAY_LOG") != NULL ? fopen(getenv("CVS2_REPLAY_LOG"), "w") : NULL;
     watch_same = watch_same && !(lockstep && (watch_from > 0 || watch_log != NULL)) && getenv("CVS2_REPLAY_PEER") == NULL &&
@@ -1892,7 +1912,7 @@ static int watch_turn(HOST_INPUT* in) {
     }
     stopping = watch_paused == 2;
     watch_buttons(in->player[0] | in->player[1]);
-    if (watch_paused == 1 || !watch_has()) {
+    if (over || watch_paused == 1 || !watch_has()) {
         return 0;
     }
     if (stopping && watch_paused == 2 && next >= watch_from) {

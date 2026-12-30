@@ -50,6 +50,8 @@ void lobby_room_make(void);
 void lobby_room_join(const char* code);     /* ROOM_CODE of ROOM_LETTERS */
 void lobby_room_leave(void);                /* back to the public lobby */
 const char* lobby_room(void);               /* its code, or "" in the public one */
+int lobby_maker(void);                      /* this side made it, so it can put others out */
+void lobby_kick(const LOBBY_GAME* g);       /* out of it, and not let in again */
 int lobby_games(void);                      /* the others there: in the order above */
 const LOBBY_GAME* lobby_game(int i);
 int lobby_same(const LOBBY_GAME* g);        /* its version is this one's */

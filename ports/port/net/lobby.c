@@ -50,6 +50,7 @@ static int once_direct;             /* the player chose direct for the match the
 static LOBBY_GAME asking;           /* id "" when nobody is */
 static char room[ROOM_CODE + 1];    /* the private lobby to be in: its code, "new" to make one, "" for the public one */
 static int room_in;                 /* it let this side in */
+static int maker;                   /* this side made it */
 static char watch_want[24];         /* the match the player chose to watch */
 static LOBBY_GAME replays[LOBBY_REPLAYS];
 static int nreplays, replays_come;  /* all there were are in */
@@ -97,7 +98,7 @@ static void renew_login(void);
 static void drop(void) {
     link_close(sock);
     sock = NULL;
-    ngames = nasks = hosting = 0;
+    ngames = nasks = hosting = maker = 0;
     relist_at = 0;
     asking.id[0] = 0;
 }
@@ -203,11 +204,16 @@ static void take_out(LOBBY_GAME* list, int* n, const char* id) {
     }
 }
 
+/* where the list has them: hosts, matches to watch, then the rest */
+static int place(int doing) {
+    return doing == LOBBY_LIVE ? 2 * LOBBY_OPEN + 1 : 2 * doing;
+}
+
 /* in its place by what they do, after those there before; a full list loses its last */
 static void put_in(const LOBBY_GAME* g) {
     int at;
     take_out(games, &ngames, g->id);
-    for (at = 0; at < ngames && games[at].doing <= g->doing; at++) {
+    for (at = 0; at < ngames && place(games[at].doing) <= place(g->doing); at++) {
     }
     if (at < LOBBY_GAMES) {
         ngames -= ngames == LOBBY_GAMES;
@@ -373,6 +379,8 @@ static void heard(char** w, int n) {
         }
     } else if (is(w, n, "REPLAYS", 2)) {
         replays_come = 1;
+    } else if (is(w, n, "MAKER", 1)) {
+        maker = 1;
     } else if (is(w, n, "DARK", 2)) {
         take_out(games, &ngames, w[1]);
     } else if (is(w, n, "DEL", 2)) {
@@ -422,7 +430,7 @@ static void heard(char** w, int n) {
         }
         if (strcmp(w[1], "quiet") == 0 || strcmp(w[1], "closed") == 0) {
             room[0] = 0, room_in = 0;
-            fail(w[1][0] == 'c' ? "The private lobby was closed by its maker" : "The private lobby closed: no matches for a while");
+            fail(w[1][0] == 'c' ? "That private lobby has closed" : "The private lobby closed: no matches for a while");
             return;
         }
         fail(strcmp(w[1], "elsewhere") == 0   ? "Your account joined the lobby somewhere else"
@@ -668,6 +676,19 @@ void lobby_ignore(const LOBBY_GAME* g, int how) {
     if (how != IGNORE_NO) {
         take_out(asks, &nasks, who.id);
     }
+}
+
+int lobby_maker(void) {
+    return maker;
+}
+
+void lobby_kick(const LOBBY_GAME* g) {
+    char line[LINK_LINE], id[sizeof g->id];
+    snprintf(id, sizeof id, "%s", g->id);       /* g may be one of those taken out here */
+    snprintf(line, sizeof line, "KICK %s", id);
+    say(line);
+    take_out(games, &ngames, id);
+    take_out(asks, &nasks, id);
 }
 
 int lobby_state(void) {

@@ -45,8 +45,8 @@ void net_watch_end(const char* why);    /* no more will come; why: what to say a
 int net_watch_color(int* pl, int* slot, void* piece);     /* the next of the players' own colours due by now, as net_share_kept
                                                              was given them: their size, 0 none, -1 once at the start */
 /* START pauses it, and starts it again (a live one then goes on at the newest); held, it plays from the start. LEFT and
-   RIGHT go back and on. A pause stops after one more frame, for a front that has to keep that one's picture: 2 when
-   it's the next, 1 stopped */
+   RIGHT go back and on, and DOWN held leaves. A pause stops after one more frame, for a front that has to keep that
+   one's picture: 2 when it's the next, 1 stopped */
 int net_watch_paused(void);
 void net_watch_pause(void);             /* as START */
 int net_watch_progress(int* at, int* of);   /* where it is and how long, in seconds: 1 while paused and for a moment after
@@ -67,7 +67,7 @@ int net_wait_holds(void);               /* net_frame waited: 1 when that is a he
 int net_wait_free(void);                /* a wait isn't owed: this side is ahead, so it can't make the wait up */
 int net_over(void);                     /* the other side left, or the session can't go on */
 const char* net_over_text(void);        /* why, for the player */
-#define NET_LEFT "The other player left the game."   /* when that's all */
+#define NET_LEFT "The other player left the game."   /* when that's all, and when this one left a match watched */
 int net_ping(void);                     /* ms, -1 unknown */
 const char* net_code(void);             /* this side's room code, or "" */
 const char* net_doing(void);            /* while connecting: hosting, looking on the LAN or joining, as text */

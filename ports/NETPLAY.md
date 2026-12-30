@@ -66,6 +66,9 @@ A private lobby is just for you and your friends. Nobody else can see it.
 2. Give your friends the code. On a PC, Ctrl+C copies it.
 3. They pick **Private lobby** too, then **Enter a code**.
 
+If you made the lobby, you can also put someone out. Pick them in the list, then **Kick from lobby**. They can't come
+back to that lobby, watch its matches or see its replays, except the ones they played in.
+
 **No keyboard? Every code is also a combo.** Pick **Enter a combo** and do the eight moves with your stick and
 buttons.
 
@@ -129,6 +132,7 @@ to start from a later game. The website has a watch link beside matches too.
 - **Start** to pause, and again to carry on. A live match then jumps to what's happening now.
 - **Left** to rewind 10 seconds, **Right** to skip 10 seconds. Hold either to keep going.
 - **Hold Start** to restart from the beginning.
+- **Hold Down** to leave. You go back to the lobby you came from.
 
 **Don't want to be watched?** Turn **Spectators** off in the lobby. A match can only be watched if both of you have it
 on, and nobody who watches connects to you. If you're "Anonymous" on the website, you're anonymous to anyone watching.

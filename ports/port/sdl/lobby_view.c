@@ -16,7 +16,8 @@
 #include "net_opts.h"
 #include "qr.h"
 
-enum { SCALE = 2, CW = 6 * SCALE, LEFT = 32, TOP = 16, HOST_Y = 53, ROOM_Y = 75, KEPT_Y = 97, LIST_Y = 151, ROW_H = 22, SHOWN = 4,
+enum { SCALE = 2, CW = 6 * SCALE, LEFT = 32, TOP = 16, HOST_Y = 53, ROOM_Y = 75, KEPT_Y = 97, LIST_Y = 151, ROW_H = 22,
+       SHOWN = 4, GROWN = 12,
        OPT_Y = 268, GUARD_MS = 800 };
 
 #ifdef CVS2_MISTER
@@ -31,11 +32,13 @@ static uint32_t* dst;
 static int dst_w, dst_h;
 enum { ROW_HOST, ROW_ROOM, ROW_KEPT, FIRST };   /* this side's game, the private lobby, the replays; then the list's, then the settings */
 static int row, top;
+static int grown;           /* the keys or a pad are in the list: a long one is over the settings too */
 static char row_id[16];     /* the listed game chosen, kept as others come and go */
 static int over_game;       /* opened by a player's question: back to the game once it's answered */
 static double now, asked_at;
 static char asked_id[16];   /* the question on the screen */
 static char about_id[16];   /* the listed player or match whose box is open, or "" */
+static int kick_box;        /* and it asks whether to put them out */
 static int pick;            /* the DO_* chosen in the question or the box */
 enum { ROOM_SHUT, ROOM_MENU, ROOM_TYPE, ROOM_COMBO };
 static int room_box, room_pick;         /* the private lobby's box: its choices, or its code being put in */
@@ -64,8 +67,9 @@ static size_t phrase(const char* s, size_t at) {
     return 0;
 }
 
-/* the note over the lobby, on its one line: a longer one ends at its last phrase that fits, or else between words */
-static void say_note(void) {
+/* the note on one line, over a page or in place of the list's help: a longer one ends at its last phrase that fits, or
+   else between words */
+static void say_note(int y) {
     char s[200];
     int most = dst_w - LEFT - 14;
     size_t n;
@@ -79,7 +83,7 @@ static void say_note(void) {
             snprintf(s + n, sizeof s - n, "...");
         }
     }
-    menu_text(dst, dst_w, dst_h, LEFT, 43, s, LOOK_WARN, SCALE);
+    menu_text(dst, dst_w, dst_h, LEFT, y, s, LOOK_WARN, SCALE);
 }
 
 static void middle(int y, const char* s, uint32_t color, int scale) {
@@ -176,8 +180,13 @@ static void row_set(int to) {
     snprintf(row_id, sizeof row_id, "%s", row >= FIRST && row < FIRST + lobby_games() ? lobby_game(row - FIRST)->id : "");
 }
 
+/* how many of the list's rows show */
+static int shown(void) {
+    return grown && lobby_games() > SHOWN && row >= FIRST && row < FIRST + lobby_games() ? GROWN : SHOWN;
+}
+
 enum { DO_PLAY, DO_NOT_NOW, DO_JOIN, DO_CHALLENGE, DO_SESSION, DO_ALWAYS, DO_STOP, DO_BACK, DO_PLAY_DIRECT,
-       DO_JOIN_DIRECT, DO_CHALLENGE_DIRECT, DO_WATCH, CHOICES = 5, CHOICE_Y = 236,
+       DO_JOIN_DIRECT, DO_CHALLENGE_DIRECT, DO_WATCH, DO_KICK, CHOICES = 6, CHOICE_Y = 236,
        CHOICE_H = 24 };
 
 /* a new question: its answer starts on NOT NOW, and a button pressed for the game doesn't answer it */
@@ -189,7 +198,7 @@ static int question(void) {
     }
     if (strcmp(asked_id, g->id) != 0) {
         snprintf(asked_id, sizeof asked_id, "%s", g->id);
-        asked_at = now, pick = DO_NOT_NOW, about_id[0] = 0, room_box = ROOM_SHUT, kept_box = 0;
+        asked_at = now, pick = DO_NOT_NOW, about_id[0] = 0, kick_box = 0, room_box = ROOM_SHUT, kept_box = 0;
     }
     return 1;
 }
@@ -202,13 +211,18 @@ static const LOBBY_GAME* about(void) {
             return lobby_game(i);
         }
     }
-    about_id[0] = 0;
+    about_id[0] = 0, kick_box = 0;
     return NULL;
 }
 
 /* the question's answers, or the box's choices for player g; how many */
 static int choices(const LOBBY_GAME* g, int out[CHOICES]) {
     int n = 0;
+    if (kick_box) {
+        out[n++] = DO_KICK;
+        out[n++] = DO_BACK;
+        return n;
+    }
     if (g->doing == LOBBY_LIVE) {
         out[n++] = DO_WATCH;
         out[n++] = DO_BACK;
@@ -232,6 +246,9 @@ static int choices(const LOBBY_GAME* g, int out[CHOICES]) {
         out[n++] = DO_SESSION, out[n++] = DO_ALWAYS;
     }
     if (asked_id[0] == 0) {
+        if (lobby_maker()) {
+            out[n++] = DO_KICK;
+        }
         out[n++] = DO_BACK;
     }
     return n;
@@ -388,12 +405,14 @@ static void draw_live(const LOBBY_GAME* g, int y, int on) {
 }
 
 static void draw_list(void) {
-    int i, n = lobby_games(), hosting = lobby_hosting(), at = row < FIRST ? 0 : row - FIRST + 1 > n ? n : row - FIRST + 1;
+    int i, n = lobby_games(), hosting = lobby_hosting(), at = row < FIRST || row >= FIRST + n ? 0 : row - FIRST + 1;
+    int rows = shown(), players = 0;
     int private = lobby_room()[0] != 0;
     static const char* const kinds[HOST_MATCHES] = { "RATIO", "3 ON 3", "SINGLE" };
     char line[128], title[128];
     const LOBBY_GAME* on = row >= FIRST && row < FIRST + n ? lobby_game(row - FIRST) : NULL;
-    top = at - 1 < top ? (at > 0 ? at - 1 : 0) : at > top + SHOWN ? at - SHOWN : top;
+    top = at - 1 < top ? (at > 0 ? at - 1 : 0) : at > top + rows ? at - rows : top;
+    top = top > n - rows ? (n > rows ? n - rows : 0) : top;
     if (row < FIRST) {
         bar(LEFT - 6, row == ROW_HOST ? HOST_Y : row == ROW_ROOM ? ROOM_Y : KEPT_Y, dst_w - 14);
     }
@@ -413,25 +432,30 @@ static void draw_list(void) {
     }
     say(LEFT + 4, KEPT_Y, "REPLAYS", row == ROW_KEPT ? LOOK_VALUE : LOOK_LABEL);
     say(LEFT + 4 + 15 * CW, KEPT_Y, "WATCH MATCHES PLAYED HERE", LOOK_WORD);
-    if (n > SHOWN) {
+    for (i = 0; i < n; i++) {
+        players += lobby_game(i)->doing != LOBBY_LIVE;
+    }
+    if (n > SHOWN && at > 0) {
         snprintf(title, sizeof title, tr("PLAYERS (%d OF %d)"), at, n);
+    } else if (n > SHOWN) {
+        snprintf(title, sizeof title, tr("PLAYERS (%d)"), players);
     } else {
         snprintf(title, sizeof title, "%s", tr("PLAYERS"));
     }
     for (i = 0; i < n && lobby_game(i)->direct == 0; i++) {
     }
-    look_box(dst, dst_w, dst_h, LEFT - 10, LIST_Y - 20, dst_w - 10, LIST_Y + SHOWN * ROW_H, LOOK_NETPLAY, title);
+    look_box(dst, dst_w, dst_h, LEFT - 10, LIST_Y - 20, dst_w - 10, LIST_Y + rows * ROW_H, LOOK_NETPLAY, title);
     if (i < n) {        /* in the box's top line, over the pings */
         int right = LEFT + 4 + 49 * CW, wide = menu_width(tr("PING: RELAY (DIRECT)"), SCALE);
         look_fill(dst, dst_w, dst_h, right - wide - 6, LIST_Y - 20, right + 3, LIST_Y - 19, LOOK_CLEAR & 0xFFFFFFu, 255);
         menu_text(dst, dst_w, dst_h, right - wide, LIST_Y - 26, tr("PING: RELAY (DIRECT)"), LOOK_NETPLAY, SCALE);
     }
     if (n == 0) {
-        middle(LIST_Y + 50, "NOBODY ELSE IS HERE YET", LOOK_LABEL, SCALE);
-        middle(LIST_Y + 80, private ? "GIVE YOUR FRIENDS THE CODE OR THE COMBO" : hosting ? "YOU CAN KEEP PLAYING WHILE YOU WAIT" : "HOST A GAME, AND KEEP PLAYING WHILE YOU WAIT",
+        middle(LIST_Y + 18, "NOBODY ELSE IS HERE YET", LOOK_LABEL, SCALE);
+        middle(LIST_Y + 44, private ? "GIVE YOUR FRIENDS THE CODE OR THE COMBO" : hosting ? "YOU CAN KEEP PLAYING WHILE YOU WAIT" : "HOST A GAME, AND KEEP PLAYING WHILE YOU WAIT",
                LOOK_WORD, SCALE);
     }
-    for (i = top; i < n && i < top + SHOWN; i++) {
+    for (i = top; i < n && i < top + rows; i++) {
         const LOBBY_GAME* g = lobby_game(i);
         int y = LIST_Y + 2 + (i - top) * ROW_H;
         char kind[40];
@@ -468,26 +492,33 @@ static void draw_list(void) {
             say(LEFT + 4 + (49 - (int)strlen(line)) * CW, y, line, lobby_same(g) ? net_ping_color(g->ping) : c);
         }
     }
-    look_box(dst, dst_w, dst_h, LEFT - 10, OPT_Y - 19, dst_w - 10, OPT_Y + OPTS * ROW_H, LOOK_NETPLAY, "YOUR SETTINGS");
-    draw_option(OPT_MATCH, "MATCH TYPE", match_type() < 0 ? "ARCADE ONLY" : kinds[match_type()]);
-    draw_option(OPT_BOSSES, "UNLOCK BOSSES", host_unlock ? "ON" : "OFF");
-    draw_option(OPT_MODE, "MODE", net_opt_mode());
-    draw_option(OPT_DELAY, "INPUT DELAY", net_opt_delay());
-    draw_option(OPT_CHALLENGES, "CHALLENGES", net_opt_challenges() ? "ON" : "OFF");
-    draw_option(OPT_DIRECT, "CONNECTION", net_opt_direct() ? "DIRECT" : "RELAY");
-    draw_option(OPT_WATCH, "SPECTATORS", net_opt_watch() ? "ON" : "OFF");
-    say(LEFT, dst_h - 51, on != NULL && lobby_direct_better(on) ? direct_help()
-                          : option() == OPT_MATCH  ? "THE HOST'S CHOICE IS USED"
-                          : option() == OPT_BOSSES ? "WHEN YOU HOST, BOTH PLAYERS CAN PICK THE BOSSES"
-                          : option() == OPT_MODE    ? net_opt_mode_help()
-                          : option() == OPT_DELAY ? net_opt_delay_help()
-                          : option() == OPT_CHALLENGES ? (net_opt_challenges() ? "OTHERS CAN ASK YOU TO PLAY WHEN YOU'RE NOT HOSTING"
-                                                                               : "YOU SHOW AS BUSY UNLESS YOU HOST")
-                          : option() == OPT_WATCH ? (net_opt_watch() ? "OTHERS CAN WATCH YOUR MATCHES IF YOU BOTH ALLOW IT"
-                                                                     : "NOBODY CAN WATCH YOUR MATCHES")
-                                                  : net_opt_direct() ? "IF THEY CHOSE DIRECT TOO, YOU SEE EACH OTHER'S IP"
-                                                                     : "PLAYERS CAN'T SEE YOUR IP ADDRESS", LOOK_WORD);
+    if (rows == SHOWN) {
+        look_box(dst, dst_w, dst_h, LEFT - 10, OPT_Y - 19, dst_w - 10, OPT_Y + OPTS * ROW_H, LOOK_NETPLAY, "YOUR SETTINGS");
+        draw_option(OPT_MATCH, "MATCH TYPE", match_type() < 0 ? "ARCADE ONLY" : kinds[match_type()]);
+        draw_option(OPT_BOSSES, "UNLOCK BOSSES", host_unlock ? "ON" : "OFF");
+        draw_option(OPT_MODE, "MODE", net_opt_mode());
+        draw_option(OPT_DELAY, "INPUT DELAY", net_opt_delay());
+        draw_option(OPT_CHALLENGES, "CHALLENGES", net_opt_challenges() ? "ON" : "OFF");
+        draw_option(OPT_DIRECT, "CONNECTION", net_opt_direct() ? "DIRECT" : "RELAY");
+        draw_option(OPT_WATCH, "SPECTATORS", net_opt_watch() ? "ON" : "OFF");
+    }
+    if (lobby_note()[0] != 0) {
+        say_note(dst_h - 51);
+    } else if (rows == SHOWN || (on != NULL && lobby_direct_better(on))) {
+        say(LEFT, dst_h - 51, on != NULL && lobby_direct_better(on) ? direct_help()
+                              : option() == OPT_MATCH  ? "THE HOST'S CHOICE IS USED"
+                              : option() == OPT_BOSSES ? "WHEN YOU HOST, BOTH PLAYERS CAN PICK THE BOSSES"
+                              : option() == OPT_MODE    ? net_opt_mode_help()
+                              : option() == OPT_DELAY ? net_opt_delay_help()
+                              : option() == OPT_CHALLENGES ? (net_opt_challenges() ? "OTHERS CAN ASK YOU TO PLAY WHEN YOU'RE NOT HOSTING"
+                                                                                   : "YOU SHOW AS BUSY UNLESS YOU HOST")
+                              : option() == OPT_WATCH ? (net_opt_watch() ? "OTHERS CAN WATCH YOUR MATCHES IF YOU BOTH ALLOW IT"
+                                                                         : "NOBODY CAN WATCH YOUR MATCHES")
+                                                      : net_opt_direct() ? "IF THEY CHOSE DIRECT TOO, YOU SEE EACH OTHER'S IP"
+                                                                         : "PLAYERS CAN'T SEE YOUR IP ADDRESS", LOOK_WORD);
+    }
     hint(option() > 0          ? "LEFT/RIGHT CHANGE   " BACK " BACK"
+         : rows == GROWN && n > GROWN ? OK " CHOOSE   LEFT/RIGHT PAGE   " BACK " BACK"
          : row > 0             ? private ? OK " CHOOSE   " BACK " KEEP PLAYING" : OK " CHOOSE   " BACK " BACK"
          : hosting             ? OK " STOP   " BACK " KEEP PLAYING"
          : private             ? OK " HOST   " BACK " KEEP PLAYING"
@@ -743,7 +774,8 @@ static void room_act(int up, int down, int ok, int back) {
 
 static void draw_choices(const LOBBY_GAME* g) {
     static const char* const names[] = { "PLAY", "NOT NOW", "JOIN", "CHALLENGE", "IGNORE THIS SESSION", "IGNORE FOREVER",
-                                         "STOP IGNORING", "BACK", "PLAY DIRECT", "JOIN DIRECT", "CHALLENGE DIRECT", "WATCH" };
+                                         "STOP IGNORING", "BACK", "PLAY DIRECT", "JOIN DIRECT", "CHALLENGE DIRECT", "WATCH",
+                                         "KICK FROM LOBBY" };
     int list[CHOICES], i, n = choices(g, list), at = choice_at(list, n);
     for (i = 0; i < n; i++) {
         int y = CHOICE_Y + i * CHOICE_H;
@@ -796,11 +828,12 @@ static void draw_question(void) {
 
 /* ---- the replays' page ---- */
 
-enum { KEPT_TOP = 84, KEPT_SHOWN = 12, KEPT_HELP = 362 };
+enum { KEPT_TOP = 84, KEPT_SHOWN = 12, KEPT_HELP = 360 };
 
 static void watch_controls(int y) {
     middle(y, "START TO PAUSE, HOLD START TO RESTART", LOOK_WORD, SCALE);
-    middle(y + 24, "LEFT TO REWIND, RIGHT TO SKIP", LOOK_WORD, SCALE);
+    middle(y + ROW_H, "LEFT TO REWIND, RIGHT TO SKIP", LOOK_WORD, SCALE);
+    middle(y + 2 * ROW_H, "HOLD DOWN TO LEAVE", LOOK_WORD, SCALE);
 }
 
 static void draw_kept(void) {
@@ -840,7 +873,7 @@ static void draw_kept(void) {
     } else {
         middle(KEPT_HELP, edition(g->edition), LOOK_VALUE, SCALE);
     }
-    watch_controls(KEPT_HELP + 24);
+    watch_controls(KEPT_HELP + ROW_H);
     hint(OK " WATCH   " BACK " BACK");
 }
 
@@ -860,7 +893,7 @@ static void kept_act(int up, int down, int left, int right, int ok, int back) {
 
 static void draw_match(const LOBBY_GAME* g) {
     char line[96], count[48] = "";
-    look_box(dst, dst_w, dst_h, 60, 100, dst_w - 60, 380, LOOK_NETPLAY, NULL);
+    look_box(dst, dst_w, dst_h, 60, 100, dst_w - 60, 392, LOOK_NETPLAY, NULL);
     plain(116, who(g->name), LOOK_PICK, 3);
     draw_tv(dst_w / 2 - 9, 148, LOOK_NETPLAY);
     plain(168, who(g->other), LOOK_PICK, 3);
@@ -869,8 +902,8 @@ static void draw_match(const LOBBY_GAME* g) {
     }
     snprintf(line, sizeof line, tr("%s, %s%s"), tr("LIVE"), tr(edition(g->edition)), count);
     middle(202, line, LOOK_VALUE, SCALE);
-    middle(CHOICE_Y + 2 * CHOICE_H + 12, "A FEW SECONDS BEHIND LIVE", LOOK_WORD, SCALE);
-    watch_controls(CHOICE_Y + 2 * CHOICE_H + 36);
+    middle(CHOICE_Y + 2 * CHOICE_H + 10, "A FEW SECONDS BEHIND LIVE", LOOK_WORD, SCALE);
+    watch_controls(CHOICE_Y + 2 * CHOICE_H + 32);
     draw_choices(g);
     hint("UP/DOWN CHOOSE   " OK " SELECT   " BACK " BACK");
 }
@@ -900,12 +933,15 @@ static void draw_about(const LOBBY_GAME* g) {
         help[1] = direct_help();
         help[2] = "DIRECT SHOWS YOU EACH OTHER'S IP ADDRESS";
     }
+    if (kick_box) {
+        help[0] = "THEY CAN'T COME BACK TO THIS LOBBY", help[1] = help[2] = NULL;
+    }
     draw_player(g, line, help);
 }
 
 void lobby_view_draw(uint32_t* frame, int w, int h, double now_ms) {
     int state = lobby_state();
-    int x;
+    int x, listed = 0;
     dst = frame, dst_w = w, dst_h = h, now = now_ms;
     look_back(frame, w, h);
     menu_text(dst, w, h, LEFT, TOP, tr("PLAY ONLINE"), LOOK_NETPLAY, 3);
@@ -921,9 +957,6 @@ void lobby_view_draw(uint32_t* frame, int w, int h, double now_ms) {
     if (question()) {
         draw_question();
         return;
-    }
-    if (lobby_note()[0] != 0 && state != LOBBY_FAILED) {
-        say_note();
     }
     if (state == LOBBY_CODE) {
         draw_code();
@@ -942,6 +975,7 @@ void lobby_view_draw(uint32_t* frame, int w, int h, double now_ms) {
             draw_kept();
         } else {
             draw_list();
+            listed = 1;
         }
     } else if (state == LOBBY_FAILED) {
         say_failed(210);
@@ -949,6 +983,9 @@ void lobby_view_draw(uint32_t* frame, int w, int h, double now_ms) {
     } else {
         middle(210, state == LOBBY_MATCHED ? "STARTING" : "CONNECTING", LOOK_VALUE, SCALE);
         hint(BACK " BACK");
+    }
+    if (!listed && lobby_note()[0] != 0 && state != LOBBY_FAILED) {
+        say_note(43);
     }
 }
 
@@ -1046,7 +1083,15 @@ int lobby_view_act(int up, int down, int left, int right, int ok, int back) {
     if (state == LOBBY_IN && about() != NULL) {
         const LOBBY_GAME* g = about();
         choose(g, up, down);
-        if (ok || back) {
+        if (kick_box && (ok || back)) {
+            if (ok && pick == DO_KICK) {
+                lobby_kick(g);
+                about_id[0] = 0;
+            }
+            kick_box = 0, pick = DO_BACK;
+        } else if (ok && pick == DO_KICK) {
+            kick_box = 1, pick = DO_BACK;
+        } else if (ok || back) {
             about_id[0] = 0;
             if (ok && (pick == DO_JOIN || pick == DO_CHALLENGE || pick == DO_JOIN_DIRECT || pick == DO_CHALLENGE_DIRECT)) {
                 row_find();
@@ -1083,6 +1128,12 @@ int lobby_view_act(int up, int down, int left, int right, int ok, int back) {
         row_find();
         if (up || down) {
             row_set((row + (up ? n - 1 : 1)) % n);
+            grown = 1;
+        } else if ((left || right) && row >= FIRST && row < FIRST + lobby_games()) {
+            int to = row + (left ? -GROWN : GROWN), last = FIRST + lobby_games() - 1;
+            row_set(to < FIRST ? FIRST : to > last ? last : to);
+            top = left ? (top > GROWN ? top - GROWN : 0) : top + GROWN;
+            grown = 1;
         } else if ((left || right || ok) && option() == OPT_MATCH) {
             if (match_type() >= 0) {
                 config_set("match_type", host_match_names[(match_type() + (left ? HOST_MATCHES - 1 : 1)) % HOST_MATCHES]);
@@ -1164,7 +1215,7 @@ int lobby_view_point(int x, int y) {
         return 0;
     }
     i = y >= HOST_Y - 4 && y < KEPT_Y + 17   ? (y - HOST_Y + 4) / (ROOM_Y - HOST_Y)
-        : y >= LIST_Y && y < LIST_Y + SHOWN * ROW_H     ? FIRST + top + (y - LIST_Y) / ROW_H
+        : y >= LIST_Y && y < LIST_Y + shown() * ROW_H    ? FIRST + top + (y - LIST_Y) / ROW_H
         : y >= OPT_Y - 4 && y < OPT_Y - 4 + OPTS * ROW_H ? -1 - (y - OPT_Y + 4) / ROW_H
                                                          : FIRST + lobby_games();
     if (i >= FIRST + lobby_games()) {
@@ -1172,5 +1223,6 @@ int lobby_view_point(int x, int y) {
     }
     row_find();
     row_set(i < 0 ? FIRST + lobby_games() - 1 - i : i);
+    grown = shown() == GROWN;
     return 1;
 }
