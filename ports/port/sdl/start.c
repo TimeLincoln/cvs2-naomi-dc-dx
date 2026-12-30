@@ -221,6 +221,9 @@ static const struct {
       "first to two rounds). In netplay the host's counts" },
     { "boss_rush", "off", ON_ALL, NEEDS_ANY,
       "One player's games are against the bosses, with no continues: on or off. On the Dreamcast, in arcade mode" },
+    { "input_delay", "0", ON_PC | ON_MISTER, NEEDS_ANY,
+      "Frames of delay added to the sticks and buttons in local play, 0 (none) to 4: the arcade board shows an input\n"
+      "later than this does. Netplay has its own, net_delay" },
     { "sound_limit", "off", ON_PC, NEEDS_ANY,
       "The sound kept within range where loud voices meet the music: on, or off for the board's own mix, which clips\n"
       "there (F1's SOUND LIMIT sets it too)" },
@@ -324,9 +327,15 @@ static const struct {
     { "net_direct", "off", ON_PC | ON_MISTER, NEEDS_ANY,
       "The lobby's matches go through its relay, which keeps your IP address from the other player (off). On: straight\n"
       "to the other player, when they have it on too. The ping can be lower, and you can see each other's IP address" },
+    { "net_watch", "on", ON_PC | ON_MISTER, NEEDS_ANY,
+      "Others can watch your lobby matches live, a few seconds late, and their replays after: on or off. Both\n"
+      "players have to allow it. Nobody who watches connects to you, and they only see your name if your account shows it" },
     { "net_stats", "all", ON_PC | ON_MISTER, NEEDS_ANY,
       "At the top of a match: off, names, ping (names and ping), or all: the frames rolled back (R) and the input delay\n"
       "(D) too. F3 (the MiSTer's: its OSD) changes it in a match" },
+    { "replays", "off", ON_PC | ON_MISTER, NEEDS_ANY,
+      "Each netplay match kept as a small file in the replays folder beside the game, to watch again: on or off. To\n"
+      "watch one, drop it on the game, or start the game with --replay and its name" },
 #endif
     { "update_remind", "on", ON_PC, NEEDS_ANY,
       "The note at the start when a newer release is out (UPDATE NOW, LATER, DON'T REMIND ME): on or off. F1 shows a\n"
@@ -1584,7 +1593,7 @@ int start_game(void) {
             host_arcade.version = NAOMI_AUTO;
         }
 #ifdef CVS2_NETPLAY
-        if (net_game >= 0 && net_play()) {
+        if (net_game >= 0 && net_on()) {
             host_arcade.version = net_game == GAME_0008 ? NAOMI_0008 : NAOMI_0007A;   /* the host's */
         }
 #endif

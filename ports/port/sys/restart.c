@@ -22,9 +22,10 @@ int host_mixed_text;        /* netplay: the two sides' languages differ */
 int host_net_menu;
 int host_net_ask;           /* the Dreamcast's NETWORK MODE chosen */
 uint32_t host_tex_serials;
-/* the log's file and the crumb hook, set before the host is kept: here, a restart doesn't clear them */
+/* the log's file and the front end's hooks: here, a restart doesn't clear them */
 FILE* host_log_file;    /* a copy of the log, written as it goes (the PC's cvs2.log) */
 void (*host_crumb)(const char* what);
+void (*nl_palette_show)(uint16_t* lines);   /* the players' own colours (custom_color.c) */
 
 static const HOST_SPAN host_span = { host_span_data_begin, host_span_data_end, host_span_bss_begin, host_span_bss_end };
 

@@ -34,6 +34,7 @@
 #include "menu_words.h"
 #include "update_check.h"
 #include "custom_color.h"
+#include "input_delay.h"
 #include "pad_fix.h"
 #include "hunt.h"
 #include "naomi_state.h"
@@ -150,6 +151,12 @@ static int netting(void);   /* a netplay session on */
 static int paused, pause_turns;
 
 static void pause_ask(void) {
+#ifdef CVS2_NETPLAY
+    if (net_watching()) {
+        net_watch_pause();
+        return;
+    }
+#endif
     if (netting()) {
         host_log("pause: not now: netplay");
         return;
@@ -885,7 +892,7 @@ static int stats_scale(void) {
 static void stats_draw(void) {
     static uint32_t px[STATS_W * STATS_H * STATS_MOST * STATS_MOST];
     static int made;
-    int k = stats_scale(), fresh = 0;
+    int k = stats_scale(), fresh = 0, at, of;
     if (!stats_now || !net_stats_shown()) {
         return;
     }
@@ -902,7 +909,7 @@ static void stats_draw(void) {
         SDL_SetTextureBlendMode(stats_tex, SDL_BLENDMODE_BLEND);
         made = k, fresh = 1;
     }
-    if (fresh || SDL_GetTicks() >= stats_next) {
+    if (fresh || SDL_GetTicks() >= stats_next || net_watch_progress(&at, &of)) {
         stats_next = SDL_GetTicks() + 500;   /* twice a second, so the numbers can be read */
         if (net_stats_read() || fresh) {
             net_stats_paint(px, k, STATS_GAP);
@@ -1693,7 +1700,7 @@ static void present_over(void (*draw)(uint32_t* frame, int w, int h), uint32_t c
 }
 
 static void present_menu(void) {
-    present_over(menu_draw, LOOK_CLEAR);      /* a sixteenth shows, as menu_draw darkens and tints it */
+    present_over(menu_draw, LOOK_CLEAR);
 }
 
 void menu_mouse_event(SDL_Event* e) {
@@ -1704,7 +1711,24 @@ void menu_mouse_event(SDL_Event* e) {
 #endif
 }
 
+#ifdef CVS2_NETPLAY
+/* a watched match's pause: how far it is too */
+static void watch_paused(uint32_t* to, int w, int h) {
+    int at, of;
+    menu_paused(to, w, h);
+    if (net_watch_progress(&at, &of)) {
+        net_progress_draw(to, w, h, at, of);
+    }
+}
+#endif
+
 static void present_paused(void) {
+#ifdef CVS2_NETPLAY
+    if (net_watching()) {
+        present_over(watch_paused, 0xC0000000u);
+        return;
+    }
+#endif
     present_over(menu_paused, 0xC0000000u);   /* a quarter shows */
 }
 
@@ -2125,7 +2149,7 @@ static void game_stop(void) {
 static int game_again(int switching) {
     int netplay = 0;
 #ifdef CVS2_NETPLAY
-    netplay = net_play();
+    netplay = net_on();
 #endif
     if (switching ? !switch_game() : !start_game()) {
         not_started();
@@ -2148,10 +2172,12 @@ static int game_again(int switching) {
 /* the match over, left or not begun: the game alone again, with the lobby over it when the match was the lobby's. 0
    when the program can't go on */
 static int session_end(void) {
-    char left[40] = "";
+    char left[168] = "";
     int lobby;
     if (net_left_lobby()) {
         snprintf(left, sizeof left, "%s left the match", lobby_meet_name());
+    } else if (net_watch_code()[0] != 0 && strcmp(net_over_text(), NET_LEFT) != 0) {
+        snprintf(left, sizeof left, "%s", net_over_text());
     }
     lobby = net_end();
     net_ui = 0, net_debt = 0, pace_slow = 0;
@@ -2321,8 +2347,13 @@ int main(int argc, char** argv) {
         return 1;
     }
 #ifdef CVS2_NETPLAY
-    if (net_link()[0] != 0 && !test_run) {
+    if (net_link_watch()[0] != 0 && !test_run) {
+        net_ask("--watch", net_link_watch());   /* a cvs2://watch/CODE link: a match to watch, live or kept */
+    } else if (net_link()[0] != 0 && !test_run) {
         menu_open_join(net_link());     /* a cvs2://join/CODE link: the player chooses to join */
+    } else if (net_link_lobby() != NULL && !test_run) {
+        lobby_room_join(net_link_lobby());      /* a private lobby's, when it's a code */
+        menu_open_lobby();
     }
 #endif
 #ifdef CVS2_OSC
@@ -2357,7 +2388,7 @@ int main(int argc, char** argv) {
             }
             if (e.type == SDL_EVENT_QUIT || (e.type == SDL_EVENT_KEY_DOWN && key_sym(&e) == SDLK_ESCAPE)) {
 #ifdef CVS2_NETPLAY
-                if (e.type != SDL_EVENT_QUIT && net_ui && net_play()) {
+                if (e.type != SDL_EVENT_QUIT && net_ui && (net_play() || net_watching())) {
                     leave = 1;      /* the match, for the game */
                     continue;
                 }
@@ -2394,6 +2425,11 @@ int main(int argc, char** argv) {
             }
             if (lobby_state() == LOBBY_MATCHED) {
                 net_ask(NULL, NULL);
+            } else {
+                const char* watch = lobby_watch_wanted();
+                if (watch != NULL) {
+                    net_ask("--watch", watch);
+                }
             }
         } else if (net_on() && lobby_state() == LOBBY_MATCHED) {
             lobby_tick((double)SDL_GetTicks());     /* what the others do, for the lobby afterwards */
@@ -2422,7 +2458,11 @@ int main(int argc, char** argv) {
         if (paused && test_run && ++pause_turns > (getenv("CVS2_PAUSE_TURNS") ? atoi(getenv("CVS2_PAUSE_TURNS")) : 60)) {
             pause_ask();
         }
+#ifdef CVS2_NETPLAY
+        sdl_audio_turn(menu_active() || paused || net_watch_paused() == 1);
+#else
         sdl_audio_turn(menu_active() || paused);
+#endif
         if (menu_active()) {
             present_menu();
             frames_idle();
@@ -2486,6 +2526,7 @@ int main(int argc, char** argv) {
                 SDL_Delay((Uint32)stall_ms);
             }
             waited = SDL_GetPerformanceCounter();
+            lobby_watch_tick();
             {
                 Uint64 t0 = SDL_GetPerformanceCounter(), presenting = present_ticks;
                 shown = net_frame(&input, test_run);
@@ -2493,7 +2534,15 @@ int main(int argc, char** argv) {
                 run.game += SDL_GetPerformanceCounter() - t0 - (present_ticks - presenting);
             }
             if (shown) {
+#ifdef CVS2_OSC
+                if (net_watching()) {
+                    osc_update();
+                }
+#endif
                 sdl_audio_frame();
+            } else if (net_watch_paused() == 1) {
+                present_paused();
+                frames_idle();
             } else {
                 /* waiting on the other side: the schedule stays, so that the frames the wait cost are made up,
                    unless the wait is a held frame */
@@ -2501,6 +2550,7 @@ int main(int argc, char** argv) {
                     pace();
                 } else {
                     net_poll();
+                    net_watch_page();
                     SDL_Delay(1);
                     /* but not when this side is ahead: it can't make the wait up, and would leave its frames
                        unshown till net_pace closed the gap (at a session's start, seconds) */
@@ -2512,7 +2562,7 @@ int main(int argc, char** argv) {
             pace_slow = net_fixed ? 0 : net_pace();
             if (net_over()) {
                 if (!test_run) {
-                    if (!net_left_lobby()) {
+                    if (!net_left_lobby() && !(net_ui && net_watch_code()[0] != 0)) {
                         /* let go first, or the other side waits till this one has read it */
                         char why[320];
                         snprintf(why, sizeof why, "%s", net_over_text());
@@ -2534,6 +2584,9 @@ int main(int argc, char** argv) {
 #endif
         {
             Uint64 start = SDL_GetPerformanceCounter(), presenting = present_ticks;
+            if (!hunting) {
+                input_delay_frame(&input);
+            }
             state_test_before(&input, hunt_poked);
             hunt_poked = 0;
             diag_at(DIAG_GAME);

@@ -61,8 +61,9 @@ BOARD = """nl/nl_work nl/nl_math nl/nl_matha naomi/naomi_board sys/fmac_int naom
 OUTSIDE = "naomi/naomi_state naomi/state_min naomi/state_undo sys/state_watch sys/restart".split()
 FRONT = """sdl/netplay sdl/netmenu_sdl sdl/lobby_view sdl/main_sdl sdl/hunt sdl/start sdl/input_sdl sdl/menu_sdl
     sdl/sdl_audio sdl/menu_font sdl/menu_look sdl/menu_words sdl/front_art sdl/front_ground sdl/diag sdl/update_check
-    sdl/color_file sdl/custom_color net/net_play net/net_code net/net_relay net/lobby_relay net/lobby_turn
-    net/net_turn net/lobby net/qr net/net_opts net/net_stats net/net_report net/lobby_report naomi/state_syms
+    sdl/color_file sdl/custom_color sdl/web_links sdl/input_delay net/net_play net/net_replay net/net_code net/net_relay
+    net/lobby_relay net/lobby_turn net/net_turn net/lobby net/qr net/net_opts net/net_stats net/net_report net/lobby_report net/lobby_tv
+    naomi/state_syms
     ext/monocypher/monocypher w64/w64_guest""".split()
 HOST = """w64/w64_host w64/w64_sdl w64/w64_draw render/rd render/rd_soft render/rd_gpu sdl/sdl_save net/net_udp
     net/lobby_link""".split()

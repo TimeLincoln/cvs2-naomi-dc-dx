@@ -64,10 +64,13 @@ USA. In `games/cvs2/cvs2.cfg`:
 
 ## Controls
 
-Set the buttons once in the OSD (System, Define joystick buttons), like for any core. It asks for the game's own
+Set the buttons once in the OSD (System, Define CVS2 Pinedra buttons), like for any core. It asks for the game's own
 buttons in order: LP, MP, HP, LK, MK, HK (light, medium and heavy punch, then kick), Coin, Start, Test and Service,
 then HP2 and HK2, then Pause. HP2 and HK2 are a second heavy punch and kick for an eight-button stick or pad (L2 and
 R2, say). Test opens the arcade's own test program.
+
+Go through the whole list: the buttons are saved once it's done. A short press of the pad's OSD button skips one you
+don't need, and Enter on a keyboard finishes early. Holding the OSD button cancels, and nothing you set is kept.
 
 A pad you haven't set up yet plays like the cabinet, Y X L over B A R:
 
@@ -130,19 +133,24 @@ The game adds these lines at the end of the OSD's page:
   program saves them.
   - Page 1, the game rules: difficulty, damage, timer speed, game speed, **Match type** and **Boss rush** (above),
     then free play, continue, join-in and event.
-  - Page 2: sound, demo sound and **Volume** (0 to 100, `volume` in `cvs2.cfg`), then **Palettes** (custom
-    colours, below), **Unlock bosses** (`unlock`,
-    above), **Crop** (above), **Region** (the board's country, above), **Test menu** (opens the arcade's test
-    program) and **Default settings**.
+  - Page 2: sound, demo sound and **Volume** (0 to 100, `volume` in `cvs2.cfg`), then **Input delay** (below),
+    **Palettes** (custom colours, below), **Unlock bosses** (`unlock`, above), **Crop** (above), **Region** (the
+    board's country, above), **Test menu** (opens the arcade's test program) and **Default settings**.
 
-  To change page, pick the line above the footnote, or press left or right on Back. Free play and the volume change
-  straight away, and so do the palettes. Unlock bosses and Boss rush work from the next game. The settings marked
-  `*` take effect when the game starts. Change one and it shows "(new)", then pick **Restart to take the changes** at the bottom of
-  the page. Settings you can't change right now are greyed out: in netplay, while a replay plays, or in the test
+  To change page, pick the line above the footnote, or press left or right on Back. Free play, the volume, the
+  input delay and the palettes change straight away. Unlock bosses and Boss rush work from the next game. The settings
+  marked `*` take effect when the game starts. Change one and it shows "(new)", then pick **Restart to take the
+  changes** at the bottom of the page. Settings you can't change right now are greyed out: in netplay, while a replay plays, or in the test
   program. The Dreamcast version keeps its game settings in its own Options, so its page has just the volume,
-  palettes, unlock bosses, boss rush and crop.
+  input delay, palettes, unlock bosses, boss rush and crop.
 - **Netplay**, below.
 - **Restart the game** starts just the game again, not the MiSTer. In netplay it leaves the session first.
+
+### Input delay
+
+**Input delay** (`input_delay` in `cvs2.cfg`) makes the game get your stick and buttons 1 to 4 frames late. It's off by
+default. Use it to feel closer to an arcade cabinet, or to practise with the delay you get online. It's for local play:
+netplay ignores it and uses its own.
 
 ### Custom colours
 

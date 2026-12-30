@@ -58,7 +58,7 @@ game's own window, so it works with a controller in Steam's Game Mode.
     and a restart. A setting marked `*` takes effect from the next start. Change one and it shows (NEW), and RESTART
     THE GAME becomes RESTART TO TAKE THE CHANGES.
   - DISPLAY: the renderer, the picture, PALETTES (custom colours, below), the scale and full screen, and the game's
-    speed (RATE), VSYNC and VRR. These work right away.
+    speed (RATE), VSYNC, VRR and INPUT DELAY. These work right away.
   - SOUND: the volume, where the sound goes, and LIMIT.
   - NETPLAY: host or join a game, and its mode and input delay (see [Netplay](#netplay)).
 - F5 in the menu, or Y on a pad: English or Japanese menus (日本語 / English). The button at the top right does the
@@ -222,6 +222,15 @@ On the Dreamcast, pick it in the game's own menus.
 Rugal. There are no continues. It works from the next game, with any match type. On the Dreamcast it's for arcade mode.
 It's off in netplay.
 
+### Input delay (`input_delay`)
+
+`input_delay = 2` (or F1's INPUT DELAY, under DISPLAY) makes the game get your stick and buttons 2 frames late. Pick 1 to
+4, or 0 for none, which is the default. It works right away.
+
+The arcade board takes longer than this port to show what you press, so this gets you closer to how a cabinet feels. It's
+also handy for practising with the delay you get online. It's for local play: netplay ignores it and uses its own
+**Input delay**.
+
 ### Country (`country`, the arcade)
 
 The country the arcade board is set to. It changes the text and a few rules, like the fighters' Japanese names or
@@ -319,6 +328,9 @@ game's own menu opens it too.
   the buttons you play with. On a PC, CTRL+C copies both and CTRL+V pastes either. It closes ten minutes after
   everyone's gone, or after two hours with no match and nobody new. Its games aren't listed on the website: only the
   two who played can see them, on their account's **Your matches** page.
+- **Watch:** matches being played have a small TV beside them. Pick one and choose **Watch**. It runs a few seconds
+  behind the players. **Replays** lists finished matches, and left and right pick which game to start from. Start or your
+  first attack button pauses. Turn **Spectators** off if you don't want to be watched: both players have to allow it.
 - **Your sign-in** is in `lobby.key` next to the game. Don't share that file, or a copy of the folder with it in.
 - **Game stats:** games you finish from **Play online** are listed on the lobby's website: who played, who won, and each
   round's result, time left and longest combo. The player you fought always sees your name. Only game stats and your player name are shown, never your email or
@@ -342,8 +354,14 @@ and then both routers let each other through.
 
 - `cvs2 --host` or `cvs2 --host PORT`: host.
 - `cvs2 --join CODE`, `cvs2 --join IP:PORT` or `cvs2 --join lan`: join.
-- `cvs2 cvs2://join/CODE`: opens the F1 menu's NETPLAY tab with the code filled in. Press Enter to join. A
-  `cvs2://` link handler can pass this to the game.
+- `cvs2 cvs2://join/CODE`: opens the F1 menu's NETPLAY tab with the code filled in. Press Enter to join.
+- `cvs2 cvs2://lobby`: opens the online lobby. `cvs2://lobby/CODE` opens a private one.
+- `cvs2 cvs2://watch/CODE`: watches a match or its replay.
+- `cvs2 --replay FILE`: plays a replay file. You can also drop the file on the game.
+
+**Links on web pages:** turn on **Web links** in F1's NETPLAY tab, and `cvs2://` links open this copy of the game. It's
+off until you turn it on. A link only opens the lobby, fills in a code or shows a match to watch. It never joins or starts a match for you.
+On Linux it needs the AppImage. If you move the game to another folder, turn it on again there.
 
 **In `cvs2.cfg`**, for a machine that should always host or join:
 
@@ -359,6 +377,8 @@ and then both routers let each other through.
 - `net_mode = delay`: Delay, with no rollback (see below).
 - `net_delay`: `auto` (the default), `auto_delay` (prefer delay), `auto_rollback` (prefer rollback), or a fixed 0 to
   10 frames (see below).
+- `net_watch = off`: nobody can watch your lobby matches, live or after.
+- `replays = on`: keeps each netplay match as a small file in the `replays` folder beside the game.
 - `net_challenges = off`: in the lobby, nobody can challenge you unless you host.
 - `menu_language`: the menus' language, `en`, `ja` or `auto` (the computer's, the default).
 - `net_stats`: what shows at the top of a match: `off`, `names`, `ping` (names and ping) or `all` (the default).
@@ -447,6 +467,8 @@ audio_exclusive = on
 
 - **Speed:** `rate = arcade` is the board's speed on a normal arcade monitor. Use `arcade15` for a 15 kHz monitor.
 - **Every frame shown once:** use exclusive full screen with `vrr = on` on a G-Sync or FreeSync display.
+- **Input delay:** the board shows your input a little later than this port does. `input_delay = 2` is a good place to
+  start. We haven't measured a real board yet, so go by feel.
 - **The board's pixels:** `scale = integer` keeps every pixel the same size, with black around it like a cabinet's
   bezel. `resolution = 1` and `aa = 1` draw at the board's 640 by 480, 3D included. `resolution = auto` keeps the
   2D the same and only sharpens the 3D.

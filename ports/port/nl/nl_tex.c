@@ -729,6 +729,8 @@ void nl_tex_use(NL_TEX* t) {
 #define HASH_FIRST 16384
 #endif
 
+uint32_t nl_tex_changes;
+
 /* the texels are copied, so the game may reuse the memory */
 static int tex_load(NL_TEX* t, const NLthd* thd) {
     int w = thd->width, h = thd->height, kind = thd->type >> 8 & 0xff, levels = 0, same;
@@ -855,6 +857,7 @@ int nl_tex_load(NL_TEX* t, const NLthd* thd) {
     uint64_t f0 = fl_now();
     int r = tex_load(t, thd);
     fl.tex_ns += fl_now() - f0;
+    nl_tex_changes += t->tex.serial != last_load[t - nl_tex].serial;
     last_load[t - nl_tex].serial = t->tex.serial;
     PROF_STOP(PZ_NL_TEX, t0);
     return r;
@@ -1161,6 +1164,7 @@ void nl_tex_frame(void) {
 }
 
 void nl_tex_free(NL_TEX* t) {
+    nl_tex_changes++;
 #ifdef __3DS__
     if (t->loaded && hash_ok[t - nl_tex] && t->bytes <= KEEP_ONE && kept_bytes + t->bytes <= KEEP_MOST && keep_freed()) {
         kept_freed[t - nl_tex] = 1;
@@ -1263,7 +1267,6 @@ static int pal_mode = 2;    /* NL_PALETTE_4444 */
 static uint16_t pal_made[1024];
 static int pal_made_mode = -1;
 int nl_palette_direct;
-void (*nl_palette_show)(uint16_t* lines);
 
 void nl_palette_state(void (*add)(void* p, size_t n, const char* name)) {
     add(pal_work, sizeof pal_work, "palette");

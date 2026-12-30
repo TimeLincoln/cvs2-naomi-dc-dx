@@ -24,6 +24,7 @@
 #include "test_settings.h"
 #include "update_check.h"
 #include "custom_color.h"
+#include "input_delay.h"
 #ifdef CVS2_NETPLAY
 #include "netplay.h"
 #include "netmenu_sdl.h"
@@ -59,8 +60,8 @@ enum {
 };
 enum {
     ROW_DEFAULTS = ACTIONS, ROW_RENDERER, ROW_PICTURE, ROW_SPRITES, ROW_HUD, ROW_COLORS, ROW_SCALE, ROW_FULL,
-    ROW_RATE, ROW_VSYNC, ROW_VRR, ROW_SOUND, ROW_OUTPUT, ROW_MODE, ROW_VOLUME, ROW_WORDS, ROW_FREEPLAY, ROW_UNLOCK,
-    ROW_BOSS,
+    ROW_RATE, ROW_VSYNC, ROW_VRR, ROW_DELAY, ROW_SOUND, ROW_OUTPUT, ROW_MODE, ROW_VOLUME, ROW_WORDS, ROW_FREEPLAY,
+    ROW_UNLOCK, ROW_BOSS,
 #ifdef CVS2_ARCADE
     ROW_MATCH,
     ROW_REGION,
@@ -130,7 +131,7 @@ static int page_end(int p) {
     return p == PAGE_CONTROLS ? ROW_DEFAULTS + 1 : p == PAGE_DISPLAY ? ROW_SOUND : p == PAGE_SOUND ? ROW_WORDS : ROWS;
 }
 
-/* the rate: netplay's own while it plays */
+/* the rate and the input delay: netplay's own while it plays */
 static int netting(void) {
 #ifdef CVS2_NETPLAY
     return net_on();
@@ -145,7 +146,7 @@ static int news_shown(void) {
 }
 
 static int row_off(int a) {
-    if (a == ROW_RATE) {
+    if (a == ROW_RATE || a == ROW_DELAY) {
         return netting();
     }
 #ifdef CVS2_ARCADE
@@ -499,6 +500,7 @@ static const char* rate_name(void) {
 enum { VALUE = 15 };     /* the column the values start in */
 
 static const char* setting(int a, char* buf, size_t size) {
+    static const char* const digits[INPUT_DELAY_MOST + 1] = { "0", "1", "2", "3", "4" };
     size_t i;
     if (a == ROW_RENDERER) {
         static const char* const kinds[] = { "SOFT", "GL", "GPU" };
@@ -524,6 +526,9 @@ static const char* setting(int a, char* buf, size_t size) {
         snprintf(buf, size, "%s%s%s", tr(word("vrr", three, 3)), word("vrr", three, 3) != three[0] ? ""
                  : vrr_now() == 1 ? tr(" (ON)") : vrr_now() == 0 ? tr(" (OFF)") : "",
                  fullscreen_kind() == FULL_EXCLUSIVE ? "" : tr("  (EXCLUSIVE ONLY)"));
+    } else if (a == ROW_DELAY) {
+        int n = input_delay();
+        snprintf(buf, size, n == 0 ? "%s" : tr(n == 1 ? "%s FRAME" : "%s FRAMES"), n == 0 ? tr("OFF") : digits[n]);
     } else if (a == ROW_WORDS) {
         snprintf(buf, size, "%s", words_japanese() ? "日本語" : "ENGLISH");
     } else if (a == ROW_COLORS) {
@@ -683,6 +688,7 @@ static const char* row_name(int a) {
     case ROW_RATE: return "RATE";
     case ROW_VSYNC: return "VSYNC";
     case ROW_VRR: return "VRR";
+    case ROW_DELAY: return "INPUT DELAY";
     case ROW_SOUND: return "LIMIT";
     case ROW_OUTPUT: return "OUTPUT";
     case ROW_MODE: return tr_in("sound", "MODE");
@@ -977,8 +983,8 @@ static void draw_settings(int n) {
             draw_text(VALUE, last, tr(row_off(a) ? "F2  (ARCADE ONLY)" : "F2"), row_off(a) ? LOOK_OFF : LOOK_ARROW);
         } else if (a == ROW_CHECK) {
             draw_text(VALUE, last, check_said(one, sizeof one), LOOK_WORD);
-        } else if (row_off(a)) {     /* free play and the region; the rate in netplay */
-            draw_text(VALUE, last, tr(a == ROW_RATE ? "NETPLAY'S" : "ARCADE ONLY"), LOOK_OFF);
+        } else if (row_off(a)) {     /* free play and the region; the rate and the delay in netplay */
+            draw_text(VALUE, last, tr(a == ROW_RATE || a == ROW_DELAY ? "NETPLAY'S" : "ARCADE ONLY"), LOOK_OFF);
         } else if (a < ROW_TEST || a == ROW_UPDATE) {
             int col = draw_value(last, setting(a, one, sizeof one), a == row && !news_on);
             if (row_new(a)) {
@@ -1255,6 +1261,8 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
     } else if ((left || right || enter) && (row == ROW_VSYNC || row == ROW_VRR)) {
         turn_word(row == ROW_VSYNC ? "vsync" : "vrr", three, 3, left ? -1 : 1);
         pacing_changed();
+    } else if ((left || right || enter) && row == ROW_DELAY && !row_off(row)) {
+        input_delay_set((input_delay() + (left ? INPUT_DELAY_MOST : 1)) % (INPUT_DELAY_MOST + 1));
     } else if ((left || right || enter) && row == ROW_FREEPLAY) {
         change_freeplay();
     } else if ((left || right || enter) && row == ROW_SOUND) {

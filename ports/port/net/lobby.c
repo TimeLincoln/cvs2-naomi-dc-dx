@@ -12,6 +12,7 @@
 #include "lobby_link.h"
 #include "lobby_report.h"
 #include "lobby_turn.h"
+#include "lobby_tv.h"
 #include "net_opts.h"
 #include "net_play.h"
 #include "net_report.h"
@@ -49,6 +50,9 @@ static int once_direct;             /* the player chose direct for the match the
 static LOBBY_GAME asking;           /* id "" when nobody is */
 static char room[ROOM_CODE + 1];    /* the private lobby to be in: its code, "new" to make one, "" for the public one */
 static int room_in;                 /* it let this side in */
+static char watch_want[24];         /* the match the player chose to watch */
+static LOBBY_GAME replays[LOBBY_REPLAYS];
+static int nreplays, replays_come;  /* all there were are in */
 
 static const char* server(void) {
     const char* s = getenv("CVS2_LOBBY") != NULL ? getenv("CVS2_LOBBY") : config_get("net_lobby");
@@ -106,11 +110,11 @@ static void fail(const char* why) {
 }
 
 static void connect_now(void) {
-    char path[64];
+    char path[96];
     drop();
     signing_in = token[0] == 0;
     state = LOBBY_OPENING;
-    snprintf(path, sizeof path, "/api/lobby?game=" GAME "%s%s%s", tway_works() ? "&turn=1" : "", room[0] != 0 ? "&room=" : "", room);
+    snprintf(path, sizeof path, "/api/lobby?game=" GAME "&tv=1%s%s%s", tway_works() ? "&turn=1" : "", room[0] != 0 ? "&room=" : "", room);
     sock = link_open(server(), signing_in ? "/api/device?game=" GAME "&label=" DEVICE : path,
                      signing_in ? NULL : token);
     if (sock == NULL) {
@@ -287,6 +291,15 @@ static void tell_again(const LOBBY_GAME* g) {
     }
 }
 
+/* a match to watch, or a replay: WORD code version edition host joiner */
+static void watch_names(LOBBY_GAME* g, char** w) {
+    snprintf(g->id, sizeof g->id, "%s", w[1]);
+    snprintf(g->version, sizeof g->version, "%s", w[2]);
+    snprintf(g->edition, sizeof g->edition, "%s", w[3]);
+    snprintf(g->name, sizeof g->name, "%s", strcmp(w[4], "-") != 0 ? w[4] : "");
+    snprintf(g->other, sizeof g->other, "%s", strcmp(w[5], "-") != 0 ? w[5] : "");
+}
+
 static void heard(char** w, int n) {
     LOBBY_GAME g;
     if (is(w, n, "CODE", 3)) {
@@ -339,6 +352,29 @@ static void heard(char** w, int n) {
                 snprintf(games[i].tags, sizeof games[i].tags, "%s", w[2]);
             }
         }
+    } else if (is(w, n, "LIVE", 7) && strlen(w[1]) < sizeof g.id) {
+        int at = find(games, ngames, w[1]);
+        memset(&g, 0, sizeof g);
+        g.doing = LOBBY_LIVE;
+        watch_names(&g, w);
+        g.watching = atoi(w[6]);
+        if (at >= 0) {
+            games[at] = g;      /* where it was: only how many watch has changed */
+        } else {
+            put_in(&g);
+        }
+    } else if (is(w, n, "REPLAY", 8) && strlen(w[1]) < sizeof g.id) {
+        if (nreplays < LOBBY_REPLAYS && !replays_come) {
+            LOBBY_GAME* r = &replays[nreplays++];
+            memset(r, 0, sizeof *r);
+            r->doing = LOBBY_LIVE;
+            watch_names(r, w);
+            r->games = atoi(w[6]), r->minutes = atoi(w[7]);
+        }
+    } else if (is(w, n, "REPLAYS", 2)) {
+        replays_come = 1;
+    } else if (is(w, n, "DARK", 2)) {
+        take_out(games, &ngames, w[1]);
     } else if (is(w, n, "DEL", 2)) {
         take_out(games, &ngames, w[1]);
     } else if (is(w, n, "ASK", 4)) {
@@ -413,9 +449,11 @@ void lobby_tick(double now_ms) {
     report_start(host_save_path("lobby.games"), server(), host_log);
     while (net_report_take(game)) {
         report_game(game);
+        tv_game();
     }
     if (token[0] != 0) {
         report_tick(now_ms, GAME, token);
+        tv_tick(now_ms, server(), GAME, token);
     }
     renew_login();
     if (state == LOBBY_OPENING && sock == NULL && now >= retry_at) {
@@ -548,6 +586,54 @@ void lobby_join(int i, int direct) {
     /* a server that tells both pings knows the last word */
     snprintf(line, sizeof line, "JOIN %s %s%s", asking.id, asking.version, wants_direct() && asking.direct > 0 ? " direct" : "");
     say(line);
+}
+
+void lobby_watch(int i) {
+    if (state == LOBBY_IN && i >= 0 && i < ngames && games[i].doing == LOBBY_LIVE) {
+        snprintf(watch_want, sizeof watch_want, "%s", games[i].id);
+    }
+}
+
+void lobby_replays_ask(void) {
+    if (state == LOBBY_IN) {
+        nreplays = replays_come = 0;
+        say("REPLAYS");
+    }
+}
+
+int lobby_replays(void) {
+    return replays_come ? nreplays : -1;
+}
+
+const LOBBY_GAME* lobby_replay(int i) {
+    return &replays[i];
+}
+
+void lobby_replay_watch(int i, int game) {
+    if (state == LOBBY_IN && i >= 0 && i < lobby_replays()) {
+        snprintf(watch_want, sizeof watch_want, "%s/%d", replays[i].id, game);
+    }
+}
+
+const char* lobby_watch_wanted(void) {
+    static char code[sizeof watch_want];
+    memcpy(code, watch_want, sizeof code);
+    watch_want[0] = 0;
+    return code[0] != 0 ? code : NULL;
+}
+
+void lobby_watch_open(const char* code) {
+    static const TV_SCREEN screen = { net_watch_head, net_watch_data, net_watch_from, net_watch_end };
+    token_read();
+    tv_watch(server(), GAME, token, code, &screen);
+}
+
+void lobby_watch_tick(void) {
+    tv_watch_tick();
+}
+
+void lobby_watch_close(void) {
+    tv_watch_close();
 }
 
 void lobby_cancel(void) {
@@ -846,6 +932,9 @@ int lobby_meet_tick(double now_ms, const char* own, int port, char theirs[24], i
         if (n >= 2 && strcmp(w[0], "KEY") == 0 && way == 0) {
             net_report_begin();
             report_match(meet_id, w[1]);
+            if (net_opt_watch()) {
+                tv_match(meet_id, meet_host);
+            }
             link_wipe(line, sizeof line);
         } else if (n >= 1 && way == 0) {
             if (strcmp(w[0], "RELAY") == 0 && n >= 3 && strlen(w[1]) < sizeof relay_at && strlen(w[2]) < sizeof relay_ticket) {

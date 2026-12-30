@@ -28,11 +28,30 @@ typedef struct {
 } NET_FRONT;
 
 int net_args(int* argc, char** argv);   /* takes out --host [PORT], --join CODE[/PORT]|IP:PORT|lan, --net off (cvs2.cfg's
-                                           net_host and net_join left alone) and cvs2://join/CODE: 1 for netplay or
-                                           the check */
+                                           net_host and net_join left alone) and a cvs2:// link: 1 for netplay or the
+                                           check. After --link, the link is all that's read */
 const char* net_link(void);             /* a cvs2://join/CODE link's code, or "" */
+const char* net_link_lobby(void);       /* cvs2://lobby[/CODE]: a private lobby's code, "" for the public one; else NULL */
 int net_on(void);
-int net_play(void);                     /* two players, not the check */
+int net_play(void);                     /* two players, not the check nor a replay */
+int net_watching(void);                 /* a kept match played again (--replay FILE), or one that comes (--watch CODE) */
+const char* net_watch_code(void);       /* --watch's code, or "": the front gives what comes to net_watch_head and the rest */
+const char* net_link_watch(void);       /* cvs2://watch/CODE's, or "" */
+int net_watch_head(const unsigned char* p, size_t n);       /* 0: no good, as for the next */
+int net_watch_data(const unsigned char* p, size_t n);
+void net_watch_from(unsigned frame);    /* all there was has come: start here, or NET_WATCH_LIVE for the newest */
+#define NET_WATCH_LIVE 0xFFFFFFFFu
+void net_watch_end(const char* why);    /* no more will come; why: what to say after its last frame */
+int net_watch_color(int* pl, int* slot, void* piece);     /* the next of the players' own colours due by now, as net_share_kept
+                                                             was given them: their size, 0 none, -1 once at the start */
+/* START pauses it, and starts it again (a live one then goes on at the newest); held, it plays from the start. LEFT and
+   RIGHT go back and on. A pause stops after one more frame, for a front that has to keep that one's picture: 2 when
+   it's the next, 1 stopped */
+int net_watch_paused(void);
+void net_watch_pause(void);             /* as START */
+int net_watch_progress(int* at, int* of);   /* where it is and how long, in seconds: 1 while paused and for a moment after
+                                               a move, when it should be shown */
+int net_watch_skipping(void);           /* on its way to where it starts, undrawn: how far in percent, or -1 */
 int net_start(const NET_FRONT* front);  /* before the game starts: the other side found, and its settings agreed */
 void net_settings(int* unlock, int* freeplay, int* country, int* match_type, int* boss_rush);   /* the host's, for both (NULL: not that one) */
 int net_frame(HOST_INPUT* in, int test_run);   /* the session's frames: 1 when a new one was shown */
@@ -69,6 +88,7 @@ int net_mine(int pl);                    /* player pl (0 or 1) is this side's */
    SHARE_MOST bytes, sent sealed until the other side has it. Nothing in the game or its state depends on them */
 enum { SHARE_SLOTS = 4, SHARE_MOST = 200 };
 int net_share(int slot, const void* piece, int size);    /* 0 when there's no session to send it in yet */
+void net_share_kept(int pl, int slot, const void* piece, int size);     /* it goes in the replay too: player pl's */
 int net_share_first(void);                  /* 1 once in each session: nothing was shared in it before */
 int net_shared(int slot, void* piece);      /* the other side's, when a new one came (its bytes, any at all, to be
                                                checked): its size, else 0. piece holds SHARE_MOST */

@@ -171,7 +171,7 @@ CONTROLS, Enter sets that control and then each one below it from the keys or bu
 Back skips one, Escape or holding Start finishes), Delete puts its default back, and Escape closes the menu. SETTINGS has
 the menus' language (F5 and the button at the top right change it too), the arcade's free play, unlock bosses, boss rush, the arcade's match type,
 the Dreamcast's language, the arcade disc, the test program and a restart. DISPLAY has the renderer, the picture,
-scaling and full screen, and the game's speed, vsync and VRR, all taking effect at once. SOUND has the volume, the
+scaling and full screen, and the game's speed, vsync, VRR and input delay, all taking effect at once. SOUND has the volume, the
 output and its mode. NETPLAY hosts or joins a game. `cvs2.cfg` keeps the controls one per line (`p1 b1 = key:A, pad:x`), along with the settings and the window size.
 
 F2 runs the arcade's own test program (the game's settings, its book-keeping and the board's tests). Its EXIT goes
@@ -187,6 +187,7 @@ the check off (PLAYING.md's Updates has the rest).
   memory card.
 - `match_type = ratio`, `3on3` or `single` (or F1's MATCH TYPE): the arcade's match, from the next start
 - `boss_rush = on` (or F1's BOSS RUSH): games against the computer are all bosses, from the next game
+- `input_delay = 0` to `4` (or F1's INPUT DELAY): frames of delay added in local play, to feel closer to the arcade
 
 Saves go next to the executable: the Dreamcast's memory card as `vmu_save_A1.bin` (the same format Flycast uses), and
 the arcade's settings and book-keeping as `eeprom.bin` and `backup.bin`. The US disc keeps its own, as

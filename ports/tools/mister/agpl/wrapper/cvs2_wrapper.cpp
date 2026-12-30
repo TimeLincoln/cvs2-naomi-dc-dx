@@ -769,7 +769,7 @@ int pause_act(int, int)
 
 // The arcade's settings, as its test menu keeps them, on two pages of their own: each saved as the test menu's SAVE &
 // EXIT saves it. The game takes most of them at its start, so those have a "*" and the pages have a restart; free
-// play changes at once, boss rush (boss_rush=) from the next game on. Off in netplay (both sides play the host's), a
+// play and the input delay (input_delay=, local play's) change at once, boss rush (boss_rush=) from the next game on. Off in netplay (both sides play the host's), a
 // replay or the test menu. Match type is cvs2.cfg's match_type=. Volume (cvs2.cfg's volume=, at once) and crop (crop=, lines cut at the
 // top and the bottom for HDMI) can change any time, and so can palettes (custom_colors=: whose colours are shown); unlock (unlock=all: the hidden fighters, from the next game
 // on) is there in both versions. Region is the arcade board's country (country=), from its next start.
@@ -782,7 +782,7 @@ const char *const kBattles[] = { "Ratio", "3 on 3", "Single" };
 const char *const kRegions[] = { "Auto", "USA", "Japan", "Export", "Korea", "Australia" };
 enum { REGIONS = 6 };
 const char *const kPalettes[] = { "All", "Mine", "Off" };
-enum { PALETTES = 3 };
+enum { PALETTES = 3, DELAYS = 5 };
 const SetLine kSetLines[CVS2_SET_UNLOCK + 1] = {
 	{ "Difficulty", 7, nullptr, 1, true },
 	{ "Damage", 3, nullptr, 1, true },
@@ -802,10 +802,10 @@ const SetLine kSetLines[CVS2_SET_UNLOCK + 1] = {
 enum { SET_GAP = -1, SET_OTHER = -3 };      // apart from MENU_ROW_BACK
 const int kSetPage1[] = { CVS2_SET_DIFFICULTY, CVS2_SET_DAMAGE, CVS2_SET_TIMER, CVS2_SET_SPEED, CVS2_SET_BATTLE, CVS2_SET_BOSS, SET_GAP,
 	CVS2_SET_FREEPLAY, CVS2_SET_CONTINUE, CVS2_SET_JOIN, CVS2_SET_EVENT, SET_GAP, SET_OTHER };
-const int kSetPage2[] = { CVS2_SET_SOUND, CVS2_SET_DEMO, CVS2_SET_VOLUME, SET_GAP, CVS2_SET_PALETTES,
+const int kSetPage2[] = { CVS2_SET_SOUND, CVS2_SET_DEMO, CVS2_SET_VOLUME, SET_GAP, CVS2_SET_DELAY, CVS2_SET_PALETTES,
 	CVS2_SET_UNLOCK, CVS2_SET_CROP,
 	CVS2_SET_REGION, CVS2_SET_TEST, CVS2_SET_DEFAULTS, SET_GAP, SET_OTHER };
-const int kSetPageDC[] = { CVS2_SET_VOLUME, CVS2_SET_PALETTES, CVS2_SET_UNLOCK, CVS2_SET_BOSS, CVS2_SET_CROP };
+const int kSetPageDC[] = { CVS2_SET_VOLUME, CVS2_SET_DELAY, CVS2_SET_PALETTES, CVS2_SET_UNLOCK, CVS2_SET_BOSS, CVS2_SET_CROP };
 
 uint32_t g_set_serial;
 int g_set_pending = -1, g_set_pending_value;
@@ -846,12 +846,14 @@ bool set_line(char *line, int which, uint32_t st)
 	else if (which == CVS2_SET_BOSS) snprintf(name, sizeof(name), "Boss rush");
 	else if (which == CVS2_SET_REGION) snprintf(name, sizeof(name), "Region*");
 	else if (which == CVS2_SET_PALETTES) snprintf(name, sizeof(name), "Palettes");
+	else if (which == CVS2_SET_DELAY) snprintf(name, sizeof(name), "Input delay");
 	else snprintf(name, sizeof(name), "%s%s", kSetLines[which].name, restart ? "*" : "");
 	if (which == CVS2_SET_VOLUME) snprintf(w, sizeof(w), v ? "%d" : "Off", v);
 	else if (which == CVS2_SET_CROP) snprintf(w, sizeof(w), v ? "%d lines" : "Off", v);
 	else if (which == CVS2_SET_BOSS) snprintf(w, sizeof(w), "%s", kOffOn[v != 0]);
 	else if (which == CVS2_SET_REGION) snprintf(w, sizeof(w), "%s", v >= 0 && v < REGIONS ? kRegions[v] : "?");
 	else if (which == CVS2_SET_PALETTES) snprintf(w, sizeof(w), "%s", v >= 0 && v < PALETTES ? kPalettes[v] : "?");
+	else if (which == CVS2_SET_DELAY) snprintf(w, sizeof(w), v == 0 ? "Off" : v == 1 ? "%d frame" : "%d frames", v);
 	else if (kSetLines[which].words)
 	{
 		int top = kSetLines[which].max >= 0 ? kSetLines[which].max : 2;
@@ -920,6 +922,7 @@ int set_rows(char (*line)[32], int max, menu_page_t *page)
 		if (which == CVS2_SET_BOSS && !(st & CVS2_SETS_BOSS)) continue;
 		if (which == CVS2_SET_REGION && !(st & CVS2_SETS_REGION)) continue;
 		if (which == CVS2_SET_TEST && !(st & CVS2_SETS_TESTMENU)) continue;
+		if (which == CVS2_SET_DELAY && !(st & CVS2_SETS_DELAY)) continue;
 		if (which == CVS2_SET_PALETTES && !(st & CVS2_SETS_PALETTES)) continue;
 		if (which == CVS2_SET_TEST) strcpy(line[n], " Test menu");
 		else if (which == CVS2_SET_DEFAULTS) strcpy(line[n], " Default settings");
@@ -993,6 +996,11 @@ int set_act(int row, int key)
 	{
 		int v = set_value(which);
 		set_ask(which, key == MENU_KEY_LEFT ? (v + PALETTES - 1) % PALETTES : (v + 1) % PALETTES);
+	}
+	else if (which == CVS2_SET_DELAY)
+	{
+		int v = set_value(which);
+		set_ask(which, key == MENU_KEY_LEFT ? (v + DELAYS - 1) % DELAYS : (v + 1) % DELAYS);
 	}
 	else if (which == CVS2_SET_DEFAULTS) set_ask(CVS2_SET_DEFAULTS, 0);
 	else if (which == CVS2_SET_TEST)

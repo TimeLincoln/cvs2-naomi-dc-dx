@@ -140,7 +140,27 @@ static void add_kept(void* p, size_t n, const char* name, int live) {
 
 static int kept_live;       /* the lists' kept regions go to the undo log */
 
+static unsigned char* drawing_to;
+static const unsigned char* drawing_from;
+static size_t drawing_n;
+static int drawing_on;
+
+static void drawing_piece(void* p, size_t n, const char* name) {
+    (void)name;
+    if (drawing_to != NULL) {
+        memcpy(drawing_to + drawing_n, p, n);
+    }
+    if (drawing_from != NULL) {
+        memcpy(p, drawing_from + drawing_n, n);
+    }
+    drawing_n += n;
+}
+
 void state_add_kept(void* p, size_t n, const char* name) {
+    if (drawing_on) {
+        drawing_piece(p, n, name);
+        return;
+    }
     add_kept(p, n, name, kept_live);
 }
 
@@ -607,24 +627,10 @@ int state_tag_of(const STATE* s) {
 
 static void cells_keep(int back);
 
-int state_load(const STATE* s) {
+/* what a save copied, back in its place */
+static void put_back(const STATE* s) {
     const unsigned char* at = s->data;
     int i;
-    /* a saved stack is never empty (it starts with the wait's jump buffer) nor more than is kept */
-    if (s->frame == NOT_KEPT || s->stack == 0 || s->stack > stack_most) {
-        host_log("state: no sane state to load (frame %u, %lu bytes of stack)", s->frame, (unsigned long)s->stack);
-        return 0;
-    }
-    ahead.on = 0;
-    cells_keep(0);      /* only a copy of the table as it is now */
-    if (undo) {
-        uint64_t t = now_ticks();
-        if (!state_undo_back(s->mark)) {
-            host_log("state: the undo log can't go back to frame %u", s->frame);
-            return 0;
-        }
-        back_ticks += now_ticks() - t;
-    }
     for (i = 0; i < nregions; i++) {
         if (!region[i].live) {
             memcpy(region[i].p, at, region[i].n);
@@ -640,7 +646,79 @@ int state_load(const STATE* s) {
     if (state_loaded != NULL) {
         state_loaded();
     }
+}
+
+int state_load(const STATE* s) {
+    /* a saved stack is never empty (it starts with the wait's jump buffer) nor more than is kept */
+    if (s->frame == NOT_KEPT || s->stack == 0 || s->stack > stack_most) {
+        host_log("state: no sane state to load (frame %u, %lu bytes of stack)", s->frame, (unsigned long)s->stack);
+        return 0;
+    }
+    ahead.on = 0;
+    cells_keep(0);      /* only a copy of the table as it is now */
+    if (undo) {
+        uint64_t t = now_ticks();
+        if (!state_undo_back(s->mark)) {
+            host_log("state: the undo log can't go back to frame %u", s->frame);
+            return 0;
+        }
+        back_ticks += now_ticks() - t;
+    }
+    put_back(s);
     return 1;
+}
+
+size_t state_drawing(unsigned char* to, const unsigned char* from) {
+    drawing_to = to, drawing_from = from, drawing_n = 0;
+    drawing_on = 1;
+    nl_state(drawing_piece);
+    drawing_on = 0;
+    return drawing_n;
+}
+
+static size_t live_bytes(void) {
+    size_t n = 0;
+    int i;
+    for (i = 0; i < nregions; i++) {
+        n += region[i].live ? region[i].n : 0;
+    }
+    return n;
+}
+
+STATE* state_whole(void) {
+    STATE* s = host_try_malloc(state_most() + live_bytes());
+    unsigned char* at;
+    int i;
+    if (s == NULL) {
+        return NULL;
+    }
+    s->tag = -1;
+    state_save(s);
+    at = s->data + fixed_bytes + stack_most;
+    for (i = 0; i < nregions; i++) {
+        if (region[i].live) {
+            memcpy(at, region[i].p, region[i].n);
+            at += region[i].n;
+        }
+    }
+    return s;
+}
+
+void state_whole_load(const STATE* s) {
+    const unsigned char* at = s->data + fixed_bytes + stack_most;
+    int i;
+    ahead.on = 0;
+    cells_keep(0);
+    for (i = 0; i < nregions; i++) {
+        size_t k, n;
+        for (k = 0; region[i].live && k < region[i].n; k += n, at += n) {
+            n = region[i].n - k < 4096 ? region[i].n - k : 4096;
+            if (memcmp(region[i].p + k, at, n) != 0) {      /* the log sees each page written */
+                memcpy(region[i].p + k, at, n);
+            }
+        }
+    }
+    put_back(s);
 }
 
 int state_stops(void) {

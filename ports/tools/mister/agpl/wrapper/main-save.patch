@@ -1,0 +1,102 @@
+diff --git a/input.cpp b/input.cpp
+index 2afa35f..3d817c5 100644
+--- a/input.cpp
++++ b/input.cpp
+@@ -1559,14 +1559,15 @@ static char *get_kbdmap_name(int dev)
+ 	return name;
+ }
+ 
+-void finish_map_setting(int dismiss)
++int finish_map_setting(int dismiss)
+ {
++	int ok = 1;
+ 	mapping = 0;
+-	if (mapping_dev<0) return;
++	if (mapping_dev<0) return 1;
+ 
+ 	if (mapping_type == 3)
+ 	{
+-		if (!dismiss) return;
++		if (!dismiss) return 1;
+ 		if (mapping_count == 3) 
+ 		{
+ 			input_advanced_clear(mapping_dev);
+@@ -1574,7 +1575,7 @@ void finish_map_setting(int dismiss)
+ 		} else if (mapping_store) {
+ 			memset(mapping_set == 2 ? mapping_store->output_codes : mapping_store->input_codes, 0, sizeof(mapping_store->input_codes));
+ 		}
+-		return;
++		return 1;
+ 	}
+ 
+ 	if (mapping_type == 2)
+@@ -1591,9 +1592,10 @@ void finish_map_setting(int dismiss)
+ 			input[i].has_mmap = 0;
+ 		}
+ 
+-		if (!dismiss) save_map(get_map_name(mapping_dev, 0), &input[mapping_dev].map, sizeof(input[mapping_dev].map));
++		if (!dismiss) ok = save_map(get_map_name(mapping_dev, 0), &input[mapping_dev].map, sizeof(input[mapping_dev].map)) == sizeof(input[mapping_dev].map);
+ 		if (dismiss == 2) delete_map(get_map_name(mapping_dev, 0));
+ 	}
++	return ok;
+ }
+ 
+ void input_lightgun_save(int idx, int32_t *cal)
+diff --git a/input.h b/input.h
+index 5a842de..c72c044 100644
+--- a/input.h
++++ b/input.h
+@@ -109,7 +109,7 @@ int get_map_type();
+ int get_map_clear();
+ int get_map_cancel();
+ int get_map_finish();
+-void finish_map_setting(int dismiss);
++int finish_map_setting(int dismiss);	// 0: a pad's map couldn't be saved
+ uint16_t get_map_vid();
+ uint16_t get_map_pid();
+ int get_map_dev();
+diff --git a/menu.cpp b/menu.cpp
+index 716cf97..70bf065 100644
+--- a/menu.cpp
++++ b/menu.cpp
+@@ -1082,6 +1082,17 @@ static int extra_at(uint32_t sub)
+ 	return -1;
+ }
+ 
++// after "Define joystick buttons": the map didn't get onto the card. A button leaves it
++static void map_not_saved()
++{
++	for (int i = 0; i < OsdGetSize(); i++) OsdWrite(i);
++	OsdWrite(5, "     Buttons not saved!");
++	OsdWrite(7, " The SD card is full, or it");
++	OsdWrite(8, " can't be written to");
++	OsdWrite(10, "      Press ESC/Enter");
++	menustate = MENU_JOYDIGMAP2;
++}
++
+ void HandleUI(void)
+ {
+ 	PROFILE_FUNCTION();
+@@ -4347,14 +4358,17 @@ void HandleUI(void)
+ 
+ 			if (!is_menu() && (get_map_button() >= (joy_bcount ? joy_bcount + 4 : 8) || (select & get_map_vid() & get_map_pid())) && joymap_first && get_map_type())
+ 			{
+-				finish_map_setting(0);
+-				menustate = MENU_JOYDIGMAP3;
+-				menusub = 0;
++				if (finish_map_setting(0))
++				{
++					menustate = MENU_JOYDIGMAP3;
++					menusub = 0;
++				}
++				else map_not_saved();
+ 			}
+ 			else if (select || menu || get_map_button() >= (joy_bcount ? joy_bcount + 4 : 8))
+ 			{
+-				finish_map_setting(menu);
+-				if (is_menu())
++				if (!finish_map_setting(menu)) map_not_saved();
++				else if (is_menu())
+ 				{
+ 					menustate = MENU_SYSTEM1;
+ 					menusub = 2;

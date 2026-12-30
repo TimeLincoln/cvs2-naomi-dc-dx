@@ -117,6 +117,26 @@ F3 shows more, less or nothing. On the MiSTer, it's **On screen** on the Netplay
 
 To leave a match, press Escape. On the MiSTer, hold Start and Coin.
 
+### Watching matches and replays
+
+Matches being played show up in the lobby with a small TV beside them. Pick one and choose **Watch**. You
+join at what's happening now, a few seconds behind the players, even if the match started a while ago. Up to 100 people
+can watch the same match.
+
+**Replays** in the lobby lists the latest finished matches. Pick one to watch it from the start, or press left and right
+to start from a later game. The website has a watch link beside matches too.
+
+- **Start** to pause, and again to carry on. A live match then jumps to what's happening now.
+- **Left** to rewind 10 seconds, **Right** to skip 10 seconds. Hold either to keep going.
+- **Hold Start** to restart from the beginning.
+
+**Don't want to be watched?** Turn **Spectators** off in the lobby. A match can only be watched if both of you have it
+on, and nobody who watches connects to you. If you're "Anonymous" on the website, you're anonymous to anyone watching.
+In a private lobby, only the people in it can watch live, and only the two who played can watch the replay.
+
+Replays aren't deleted after a while. New versions of the game play the old ones. A replay from a newer version than
+yours needs you to update first.
+
 ### Match results and your privacy
 
 Finished games from the public lobby are listed on [decomp-lobby.com](https://decomp-lobby.com/games?game=cvs2), with
