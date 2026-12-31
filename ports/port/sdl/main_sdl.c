@@ -27,6 +27,7 @@
 #include "rd_gl1.h"
 #endif
 #include "input_sdl.h"
+#include "game_thread.h"
 #include "menu_sdl.h"
 #include "savestate.h"
 #include "front_art.h"
@@ -703,7 +704,9 @@ static int early_input(void) {
 #ifdef CVS2_SDL3
     SDL_Event e[32];
     int i, n;
-    SDL_PumpEvents();
+    if (!on_game_thread()) {
+        SDL_PumpEvents();   /* (the main thread pumps them while the game thread waits: game_thread.c) */
+    }
     n = SDL_PeepEvents(e, 32, SDL_PEEKEVENT, SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP);
     for (i = 0; i < n; i++) {
         if (!e[i].key.repeat) {
@@ -1379,6 +1382,12 @@ static int shown_now(int late) {
 /* t, and over (a 640 by 480 layer, or NULL) on top of it in the same place, drawn and not yet presented; r: the
    picture's place */
 static void compose(SDL_Texture* t, SDL_Texture* over, SDL_FRect* r) {
+    if (on_game_thread()) {     /* the window is the main thread's (game_thread.h): a caller not routed through main_call */
+        static int told;
+        if (!told++) {
+            host_log("game thread: drawn off the main thread (a bug: the window is the main thread's)");
+        }
+    }
     SDL_RenderClear(renderer);
 #ifdef CVS2_SDL3
     SDL_GetRenderLogicalPresentationRect(renderer, r);
@@ -1487,7 +1496,23 @@ static void frames_report(void) {
     }
 }
 
+static void present_body(void);
+
+static void present_call(void* arg) {
+    (void)arg;
+    present_body();
+}
+
+/* the game's frame shown (nlWaitVSync): by the main thread, which has the window (game_thread.h) */
 void host_present(void) {
+    if (on_game_thread()) {
+        main_call(present_call, NULL);
+        return;
+    }
+    present_body();
+}
+
+static void present_body(void) {
     SDL_Texture* t = screen;
     Uint64 start = SDL_GetPerformanceCounter();
     diag_at(DIAG_PRESENT);
@@ -2409,7 +2434,15 @@ int sdl_ask_english(const char* text) {
 
 /* why the game stops, in the window until a key, a button or a click; with no window, only on stderr. A test run,
    or a call from another thread, says it on stderr alone */
+static void stop_call(void* arg) {
+    sdl_stop((const char*)arg);
+}
+
 void sdl_stop(const char* text) {
+    if (on_game_thread()) {    /* said in the window, by the thread that has it */
+        main_call(stop_call, (void*)text);
+        return;
+    }
     host_log("%s", text);
     if (test_run || thread_id() != main_thread) {
         return;
@@ -2437,7 +2470,15 @@ void sdl_stop(const char* text) {
 }
 
 /* a front end's own screen (netplay's), at the game's size */
+static void page_call(void* arg) {
+    page_show((const uint32_t*)arg);
+}
+
 void page_show(const uint32_t* pixels) {
+    if (on_game_thread()) {
+        main_call(page_call, (void*)pixels);
+        return;
+    }
     SDL_UpdateTexture(screen, NULL, pixels, RD_WIDTH * 4);
     show(screen);
 }
@@ -2509,6 +2550,72 @@ void host_out_of_memory(const char* what, size_t bytes) {
 static void SDLCALL sdl_said(void* data, int category, SDL_LogPriority priority, const char* text) {
     (void)data, (void)category, (void)priority;
     host_log("SDL: %s", text);
+}
+
+/* the game's own calls, on its thread (game_thread.h) */
+static int call_ret;
+
+static void start_call(void* arg) {
+    (void)arg;
+    call_ret = start_game();
+}
+
+static int game_start(void) {
+    game_call(start_call, NULL);
+    return call_ret;
+}
+
+static void switch_call(void* arg) {
+    call_ret = *(int*)arg ? switch_game() : (host_restart(), start_game());
+}
+
+static int game_switch(int switching) {
+    game_call(switch_call, &switching);
+    return call_ret;
+}
+
+static void restart_call(void* arg) {
+    (void)arg;
+    host_restart();
+}
+
+static void init_call(void* arg) {
+    call_ret = naomi_init((const HOST_PROGRAM*)arg, game_path());
+}
+
+static void frame_call(void* arg) {
+    (void)arg;
+    state_test_before(&input, hunt_poked);
+    hunt_poked = 0;
+    diag_at(DIAG_GAME);
+    naomi_run_frame();
+#ifdef CVS2_OSC
+    osc_update();
+#endif
+    diag_at(DIAG_SOUND);
+    sdl_audio_frame();
+    state_test_after(&input);
+}
+
+#ifdef CVS2_NETPLAY
+static void net_call(void* arg) {
+    (void)arg;
+    call_ret = net_frame(&input, test_run);
+}
+
+static int game_net_frame(void) {
+    game_call(net_call, NULL);
+    return call_ret;
+}
+#endif
+
+/* the game on a thread of its own: the PC's (CVS2_GAME_THREAD), unless cvs2.cfg's game_thread = off */
+static void game_thread_begin(void) {
+#ifdef CVS2_GAME_THREAD
+    if (config_on("game_thread") != 0) {
+        game_thread_start();
+    }
+#endif
 }
 
 int main(int argc, char** argv) {
@@ -2612,7 +2719,8 @@ int main(int argc, char** argv) {
     }
 #endif
     ss_prepare();
-    if (!start_game()) {
+    game_thread_begin();
+    if (!game_start()) {
         not_started();
         return 1;
     }
@@ -2730,7 +2838,7 @@ int main(int argc, char** argv) {
             gpu_restart(1);
             sdl_save_flush();
             ss_reset();
-            if (switching ? !switch_game() : (host_restart(), !start_game())) {
+            if (!game_switch(switching)) {
                 not_started();
                 quit = 1;
                 continue;
@@ -2768,7 +2876,7 @@ int main(int argc, char** argv) {
                 net_debt += 1;
                 net_extra++;
                 pace_skip = 1;  /* and one more run, not shown */
-                if (net_frame(&input, test_run)) {
+                if (game_net_frame()) {
                     sdl_audio_frame();
                 }
                 pace_skip = 0;
@@ -2782,7 +2890,7 @@ int main(int argc, char** argv) {
             waited = SDL_GetPerformanceCounter();
             {
                 Uint64 t0 = SDL_GetPerformanceCounter(), presenting = present_ticks;
-                shown = net_frame(&input, test_run);
+                shown = game_net_frame();
                 run.game += SDL_GetPerformanceCounter() - t0 - (present_ticks - presenting);
             }
             if (shown) {
@@ -2819,16 +2927,7 @@ int main(int argc, char** argv) {
 #endif
         {
             Uint64 start = SDL_GetPerformanceCounter(), presenting = present_ticks;
-            state_test_before(&input, hunt_poked);
-            hunt_poked = 0;
-            diag_at(DIAG_GAME);
-            naomi_run_frame();
-#ifdef CVS2_OSC
-            osc_update();
-#endif
-            diag_at(DIAG_SOUND);
-            sdl_audio_frame();
-            state_test_after(&input);
+            game_call(frame_call, NULL);
             /* the arcade's test program, or the game again after it: the host's layers and the programs as they
                started */
             if (naomi_jump() != NULL) {
@@ -2836,13 +2935,14 @@ int main(int argc, char** argv) {
                 host_log("frame %u: %s", presented, next->test ? "the test program" : "the game again");
                 gpu_restart(1);
                 sdl_save_flush();
-                host_restart();
+                game_call(restart_call, NULL);
                 glyphs_load();
                 gpu_restart(0);
                 rd_quality(config_get("render"));
                 rd_begin_frame();
                 host_keep_program(next);
-                if (!naomi_init(next, game_path())) {
+                game_call(init_call, (void*)next);
+                if (!call_ret) {
                     not_started();
                     quit = 1;
                     continue;
@@ -2892,6 +2992,7 @@ int main(int argc, char** argv) {
     diag_stop();
     state_test_report();
     sdl_save_flush();
+    game_thread_stop();
     snd_close();
     sdl_audio_close();
     host_stub_report();

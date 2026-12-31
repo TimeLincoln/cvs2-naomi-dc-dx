@@ -13,6 +13,7 @@ extern volatile unsigned diag_turns;    /* the main loop's turns */
 /* the crash handler, and the watchdog's thread; from the game's (main) thread */
 void diag_start(void);
 void diag_stop(void);
+void diag_game_thread(void);            /* from the game's own thread, once it has one (game_thread.c) */
 #ifndef _WIN32
 void diag_fatal(int sig);               /* a fault's signal, from its handler: its place and stack to the log */
 #endif

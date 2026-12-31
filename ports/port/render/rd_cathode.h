@@ -18,6 +18,7 @@ typedef struct {
     int refreshes;      /* the display's refreshes the beam takes to cross the screen; under 2 it doesn't cross it */
 } RD_CATHODE;
 
+#ifdef CVS2_CATHODE
 bool rd_cathode_init(SDL_GPUDevice* device);
 void rd_cathode_quit(void);
 /* the frame (frame_w by frame_h, R8G8B8A8, the game's picture; frame_h a multiple of c->lines) through the set: the
@@ -32,5 +33,29 @@ SDL_GPUTexture* rd_cathode_refresh(SDL_GPUCommandBuffer* cmd);
 SDL_GPUTexture* rd_cathode_still(SDL_GPUCommandBuffer* cmd);
 /* the picture after the next one has nothing on the phosphor (the set was off, or showed something else) */
 void rd_cathode_forget(void);
+#else
+/* the PC's alone (Windows, x86 Linux: CVS2_CATHODE); elsewhere none, and the menu's row is off */
+static inline bool rd_cathode_init(SDL_GPUDevice* device) {
+    (void)device;
+    return false;
+}
+static inline void rd_cathode_quit(void) {
+}
+static inline SDL_GPUTexture* rd_cathode_picture(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* frame, int frame_w, int frame_h,
+                                                 const RD_CATHODE* c) {
+    (void)cmd, (void)frame, (void)frame_w, (void)frame_h, (void)c;
+    return NULL;
+}
+static inline SDL_GPUTexture* rd_cathode_refresh(SDL_GPUCommandBuffer* cmd) {
+    (void)cmd;
+    return NULL;
+}
+static inline SDL_GPUTexture* rd_cathode_still(SDL_GPUCommandBuffer* cmd) {
+    (void)cmd;
+    return NULL;
+}
+static inline void rd_cathode_forget(void) {
+}
+#endif
 
 #endif

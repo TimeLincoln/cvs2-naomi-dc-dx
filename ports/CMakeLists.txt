@@ -385,7 +385,12 @@ elseif(PSP)
 else()
     set(HOST_SOURCES ${PORT}/render/rd_soft.c)
     if(CVS2_SDL3)
-        list(APPEND HOST_SOURCES ${PORT}/render/rd_gpu.c ${PORT}/render/rd_cathode.c)
+        list(APPEND HOST_SOURCES ${PORT}/render/rd_gpu.c)
+        # the PC's alone (Windows, x86 Linux): Cathode (nativeshvc's CRT) and the game on a thread of its own
+        if(WIN32 OR LINUX_X86)
+            list(APPEND HOST_SOURCES ${PORT}/render/rd_cathode.c)
+            add_compile_definitions(CVS2_CATHODE CVS2_GAME_THREAD)
+        endif()
     endif()
     if(WIN32)
         set(SYS_SOURCES ${PORT}/sys/coro_win32.c ${PORT}/sys/divzero_win32.c)
@@ -435,7 +440,7 @@ else()
     set(FRONT_SOURCES ${PORT}/sdl/main_sdl.c ${PORT}/sdl/hunt.c ${PORT}/sdl/start.c ${PORT}/sdl/input_sdl.c ${PORT}/sdl/menu_sdl.c ${PORT}/sdl/savestate.c
         ${PORT}/sdl/sdl_audio.c ${PORT}/sdl/sdl_save.c ${PORT}/sdl/menu_font.c ${PORT}/sdl/menu_look.c ${PORT}/sdl/front_art.c
         ${PORT}/sdl/front_ground.c ${PORT}/sdl/diag.c ${PORT}/sdl/update_check.c ${PORT}/sdl/update_install.c
-        ${PORT}/sdl/post_filter.c)
+        ${PORT}/sdl/post_filter.c ${PORT}/sdl/game_thread.c)
     # the update check knows the build's version (a release's 0.9.8; dev, or a commit's, checks nothing)
     if(DEFINED CVS2_VERSION)
         set_property(SOURCE ${PORT}/sdl/update_check.c APPEND PROPERTY COMPILE_DEFINITIONS CVS2_VERSION_STR="${CVS2_VERSION}")
