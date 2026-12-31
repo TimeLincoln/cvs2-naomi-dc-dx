@@ -395,6 +395,17 @@ _Static_assert( __builtin_offsetof( PLAYER_WORK, routine_1 ) + sizeof( ((PLAYER_
 
 static PLAYER_WORK tag_left[2][3] ;	/* each member as it last left, for its shots still flying */
 
+/* whether x is on a shots' list (a shot itself, kept by tag_keep_shots as the others are), not an effect */
+static int tag_on_hitck( PLAYER_WORK *x )
+{
+	PLAYER_WORK *ew ;
+	int i ;
+
+	for( i = 0 ; i < SHOT_LIST_MAX ; i ++ )
+		for( ew = Hitck_chain_top[i] ; ew ; ew = ew->work_next ) if( ew == x ) return 1 ;
+	return 0 ;
+}
+
 /* a shot goes away once its thrower's character changes, so those still flying are given the thrower as it left:
    they fly on, and hit with its data */
 static void tag_keep_shots( PLAYER_WORK *w, int m )
@@ -408,6 +419,15 @@ static void tag_keep_shots( PLAYER_WORK *w, int m )
 			nx = ew->work_next ;
 			if( ew->master_add != w ) continue ;
 			if( w->pl_type == 39 && ew == w->pl_shl_adrs ){	/* Chang's companion Choi (kept out from his start, hit like a fighter) is no shot: it goes with him, tagged out or fallen */
+				Push_hitck( ew ) ;
+				continue ;
+			}
+			/* a shot that goes with an effect of the fighter's (Mamahaha's attacks, Rolento's from the effect that set
+			   it): the effect leaves with the fighter (its character changes), so the shot goes too, not left following
+			   a work given back */
+			if( ew->ef_w && ew->ef_w != w && ew->ef_w->master_add == w && !tag_on_hitck( ew->ef_w ) ){
+				if( w->pl_shl_cnt > 0 ) w->pl_shl_cnt -- ;	/* as its own end does */
+				if( w->pl_shl_adrs == ew ) w->pl_shl_adrs = 0 ;
 				Push_hitck( ew ) ;
 				continue ;
 			}
