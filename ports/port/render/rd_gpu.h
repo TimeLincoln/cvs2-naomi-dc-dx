@@ -8,6 +8,7 @@
 
 #include <SDL3/SDL_gpu.h>
 
+#include "rd_cathode.h"
 #include "rd_retro.h"
 
 /* for SDL_CreateGPUDevice: DXBC for Direct3D 12, SPIR-V for Vulkan */
@@ -45,6 +46,15 @@ bool rd_gpu_read_view(uint32_t* argb);
 bool rd_gpu_retro_ok(void);
 void rd_gpu_retro(const RD_RETRO* r);       /* from the next frame */
 bool rd_gpu_retro_shown(void);              /* the last frame came out of it */
+/* Cathode (rd_cathode.c), in place of the retro filters when c->lines isn't 0: false when the GPU can't run it. While
+   it is on the frame is drawn at a whole multiple of the game's 640 by 480 */
+bool rd_gpu_cathode_ok(void);
+void rd_gpu_cathode(const RD_CATHODE* c);   /* from the next frame */
+int rd_gpu_cathode_shown(void);             /* the last frame came out of it: 1, 2 as light (c->hdr) */
+/* the next refresh of the beam's crossing, of the last frame, drawn and submitted: NULL when it has none left */
+SDL_GPUTexture* rd_gpu_cathode_refresh(void);
+/* the last frame steady, all of the crossing's light at once, for a picture shown on (a menu over it) */
+void rd_gpu_cathode_still(void);
 void rd_gpu_quit(void);
 
 #endif

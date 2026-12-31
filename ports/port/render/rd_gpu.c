@@ -124,6 +124,9 @@ static SDL_GPUGraphicsPipeline* retro_pipe;
 static SDL_GPUTexture* retro_tex;
 static int retro_w, retro_h, retro_shown;
 static RD_RETRO retro_ask;
+static RD_CATHODE cathode_ask;      /* Cathode (rd_cathode.c): in place of the retro filters when its lines aren't 0 */
+static SDL_GPUTexture* cathode_tex; /* the last frame from it */
+static int cathode_on, cathode_shown;
 static uint32_t tb_size;
 /* the layers a frame needs (rd_gpu_count.hlsl): each pixel's translucent fragments counted, the most found, and the
    peeling's draws made from it, so that the layers past it draw nothing. CVS2_GPUCOUNT=0, or a device without
@@ -645,6 +648,9 @@ static float view_scale(float resolution, int aa, int h) {
 
 void rd_gpu_view(float resolution, int aa, int w, int h, int sprites) {
     want_scale = view_scale(resolution, aa, h);
+    if (cathode_ask.lines > 0 && cathode_on) {
+        want_scale = (float)(int)want_scale;    /* a whole number of the frame's rows to each of Cathode's lines */
+    }
     want_w = w, want_h = h;
     want_sprites = sprites;
 }
@@ -683,8 +689,8 @@ void rd_gpu_view_size(float resolution, int aa, int h, int* fw, int* fh) {
 }
 
 void rd_gpu_frame_size(int* w, int* h) {
-    *w = retro_shown ? retro_w : out_w > 0 ? out_w : frame_w;
-    *h = retro_shown ? retro_h : out_w > 0 ? out_h : frame_h;
+    *w = cathode_shown ? cathode_ask.w : retro_shown ? retro_w : out_w > 0 ? out_w : frame_w;
+    *h = cathode_shown ? cathode_ask.h : retro_shown ? retro_h : out_w > 0 ? out_h : frame_h;
 }
 
 bool rd_gpu_init(SDL_GPUDevice* device) {
@@ -753,6 +759,7 @@ bool rd_gpu_init(SDL_GPUDevice* device) {
     }
     if (retro_vs != NULL && retro_ps != NULL) {
         retro_pipe = make_resolve_pipe(retro_vs, retro_ps);
+        cathode_on = rd_cathode_init(dev);
     }
     while (!make_targets(n) && n > 1) {
         n--;
@@ -837,6 +844,9 @@ void rd_gpu_quit(void) {
         retro_pipe = NULL;
     }
     release(&retro_tex);
+    rd_cathode_quit();
+    cathode_on = cathode_shown = 0;
+    cathode_tex = NULL;
     SDL_ReleaseGPUShader(dev, retro_vs);
     SDL_ReleaseGPUShader(dev, retro_ps);
     retro_vs = retro_ps = NULL;
@@ -2347,6 +2357,37 @@ static SDL_GPUTexture* retro_pass(SDL_GPUCommandBuffer* cmd) {
     return retro_tex;
 }
 
+bool rd_gpu_cathode_ok(void) {
+    return cathode_on != 0;
+}
+
+void rd_gpu_cathode(const RD_CATHODE* c) {
+    cathode_ask = *c;
+}
+
+int rd_gpu_cathode_shown(void) {
+    return cathode_shown;
+}
+
+SDL_GPUTexture* rd_gpu_cathode_refresh(void) {
+    SDL_GPUCommandBuffer* cmd;
+    SDL_GPUTexture* t;
+    if (!cathode_shown || (cmd = SDL_AcquireGPUCommandBuffer(dev)) == NULL) {
+        return NULL;
+    }
+    t = rd_cathode_refresh(cmd);
+    SDL_SubmitGPUCommandBuffer(cmd);    /* none of the frames' uploads (in_flight's) */
+    return t;
+}
+
+void rd_gpu_cathode_still(void) {
+    SDL_GPUCommandBuffer* cmd;
+    if (cathode_shown && (cmd = SDL_AcquireGPUCommandBuffer(dev)) != NULL) {
+        rd_cathode_still(cmd);
+        SDL_SubmitGPUCommandBuffer(cmd);
+    }
+}
+
 bool rd_gpu_retro_ok(void) {
     return retro_pipe != NULL;
 }
@@ -2366,6 +2407,16 @@ static SDL_GPUTexture* finish(SDL_GPUCommandBuffer* cmd) {
     SDL_GPURenderPass* rp;
     float ratio[4];
     retro_shown = 0;
+    cathode_shown = 0;
+    if (cathode_ask.lines > 0 && cathode_on) {
+        SDL_GPUTexture* t = rd_cathode_picture(cmd, frame_tex[0], frame_w, frame_h, &cathode_ask);
+        if (t != NULL) {
+            cathode_shown = cathode_ask.hdr ? 2 : 1;
+            cathode_tex = t;
+            return t;
+        }
+    }
+    rd_cathode_forget();
     /* the scalers read the game's own pixels: the frame has to be drawn at 640 by 480 for them */
     if (retro_ask.on && retro_pipe != NULL &&
         ((retro_ask.scaler != 2 && retro_ask.scaler != 3) || (frame_w == RD_WIDTH && frame_h == RD_HEIGHT))) {
@@ -2684,7 +2735,10 @@ bool rd_gpu_read_view(uint32_t* argb) {
     int w, h, i;
     const uint8_t* p;
     rd_gpu_frame_size(&w, &h);
-    p = download(retro_shown ? retro_tex : out_tex != NULL ? out_tex : frame_tex[0], w, h);
+    if (cathode_shown == 2) {      /* light in halves: the frame as it was drawn */
+        w = out_w > 0 ? out_w : frame_w, h = out_w > 0 ? out_h : frame_h;
+    }
+    p = download(cathode_shown == 1 ? cathode_tex : retro_shown ? retro_tex : out_tex != NULL ? out_tex : frame_tex[0], w, h);
     if (p == NULL) {
         return false;
     }

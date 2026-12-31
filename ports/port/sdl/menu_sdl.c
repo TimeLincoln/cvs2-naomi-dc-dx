@@ -67,7 +67,7 @@ enum {
 enum { CHEATS = 5 };
 enum {
     ROW_BUTTONS = ACTIONS, ROW_DEFAULTS, ROW_RENDERER, ROW_PICTURE, ROW_SPRITES, ROW_HUD, ROW_SCALE, ROW_FULL, ROW_RATE, ROW_VSYNC,
-    ROW_VRR, ROW_EARLY, ROW_SCALER, ROW_SCANLINES, ROW_SCANSIZE, ROW_MASK, ROW_CURVE, ROW_HITBOXES, ROW_FRAMEDATA,
+    ROW_VRR, ROW_EARLY, ROW_SCALER, ROW_SCANLINES, ROW_SCANSIZE, ROW_MASK, ROW_CURVE, ROW_CRT, ROW_HITBOXES, ROW_FRAMEDATA,
     ROW_INPUTS, ROW_SOUND, ROW_OUTPUT, ROW_MODE, ROW_VOLUME, ROW_FREEPLAY, ROW_UNLOCK, ROW_GAME,
 #ifdef CVS2_ARCADE
     ROW_REGION,
@@ -161,6 +161,12 @@ static int netting(void) {
 }
 
 static int row_off(int a) {
+    if (a == ROW_CRT) {         /* Cathode: the GPU renderer's alone */
+        return !crt_ok();
+    }
+    if (a >= ROW_SCALER && a <= ROW_CURVE) {    /* the retro filters are off while Cathode is on */
+        return crt_get() > 0 && crt_ok();
+    }
     if (a == ROW_RATE) {
         return netting();
     }
@@ -345,8 +351,19 @@ static void change_cheat(int bit, const char* key) {
    0 (off) to 100 in tens */
 static void change_video(int a, int way) {
     static const char* const names[PF_SCALERS] = { "off", "sharp", "2xsai", "xbr" };
+    static const char* const crts[3] = { "off", "tv", "arcade" };
     char value[16];
-    if (a == ROW_SCALER) {
+    if (a == ROW_CRT) {
+        if (!crt_ok()) {
+            return;
+        }
+        config_set("crt", crts[((crt_get() == 240 ? 1 : crt_get() == 480 ? 2 : 0) + way + 3) % 3]);
+        filter_load();
+        if (crt_light_differs()) {
+            renderer_again();   /* HDR's output, or none */
+        }
+        return;
+    } else if (a == ROW_SCALER) {
         config_set("filter", names[(filter_get()->scaler + way + PF_SCALERS) % PF_SCALERS]);
     } else if (a == ROW_SCANSIZE) {
         snprintf(value, sizeof value, "%d", (filter_get()->size - 1 + way + 3) % 3 + 1);
@@ -619,6 +636,8 @@ static const char* setting(int a, char* buf, size_t size) {
         snprintf(buf, size, "%s", names[filter_get()->scaler]);
     } else if (a == ROW_SCANSIZE) {
         snprintf(buf, size, "%dX", filter_get()->size);
+    } else if (a == ROW_CRT) {
+        snprintf(buf, size, "%s", crt_get() == 240 ? "TV" : crt_get() == 480 ? "ARCADE" : "OFF");
     } else if (a == ROW_SCANLINES || a == ROW_MASK || a == ROW_CURVE) {
         int v = a == ROW_SCANLINES ? filter_get()->scanlines : a == ROW_MASK ? filter_get()->mask : filter_get()->curve;
         if (v > 0) {
@@ -747,6 +766,7 @@ static const char* row_name(int a) {
     case ROW_SCANSIZE: return "SCANLINE SIZE";
     case ROW_MASK: return "PHOSPHOR MASK";
     case ROW_CURVE: return "CURVED SCREEN";
+    case ROW_CRT: return "CRT";
     case ROW_HITBOXES: return "SHOW HITBOXES";
     case ROW_FRAMEDATA: return "SHOW FRAME DATA";
     case ROW_INPUTS: return "SHOW INPUTS";
@@ -1142,6 +1162,8 @@ static void draw_settings(int n) {
         draw_text(1, last, row_name(a), row_off(a) ? LOOK_OFF : a == row && !news_on ? LOOK_VALUE : LOOK_LABEL);
         if (a == ROW_TEST) {
             draw_text(VALUE, last, row_off(a) ? "F2  (ARCADE ONLY)" : "F2", row_off(a) ? LOOK_OFF : LOOK_ARROW);
+        } else if (row_off(a) && a >= ROW_SCALER && a <= ROW_CRT) {     /* Cathode's and the filters': their value, greyed */
+            draw_text(VALUE, last, setting(a, one, sizeof one), LOOK_OFF);
         } else if (row_off(a)) {     /* free play and the region; the rate in netplay */
             draw_text(VALUE, last, a == ROW_RATE || (a == ROW_EARLY && netting()) ? "NETPLAY'S"
                                    : a == ROW_EARLY ? "OFF WITH VSYNC" : "ARCADE ONLY", LOOK_OFF);

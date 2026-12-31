@@ -747,6 +747,23 @@ static int pf_percent(const char* key) {
     return n < 0 ? 0 : n > 100 ? 100 : n;
 }
 
+/* Cathode (render/rd_cathode.c), from cvs2.cfg: crt = off, tv (a television's 240 lines) or arcade (the arcade
+   monitor's 480). The GPU renderer's alone; while it is on the retro filters are off */
+static int crt_lines;
+static int crt_light;   /* the renderer was made with its output as light (scRGB), for Cathode's HDR */
+
+int crt_get(void) {
+    return crt_lines;
+}
+
+int crt_ok(void) {
+#ifdef CVS2_SDL3
+    return gpu != NULL && rd_gpu_cathode_ok();
+#else
+    return 0;
+#endif
+}
+
 void filter_load(void) {
     const char* f = config_get("filter");
     int i;
@@ -761,6 +778,12 @@ void filter_load(void) {
     pf_now.size = pf_now.size < 1 ? 1 : pf_now.size > 3 ? 3 : pf_now.size;
     pf_now.mask = pf_percent("mask");
     pf_now.curve = pf_percent("curve");
+    crt_lines = config_get("crt") == NULL ? 0 : strcmp(config_get("crt"), "tv") == 0 ? 240
+              : strcmp(config_get("crt"), "arcade") == 0 ? 480 : 0;
+    if (crt_lines > 0 && crt_ok()) {
+        memset(&pf_now, 0, sizeof pf_now);      /* Cathode in their place */
+        host_log("crt: Cathode, %d lines", crt_lines);
+    }
     if (pf_active(&pf_now) || pf_now.scaler != PF_SCALER_OFF) {
         host_log("filter: %s, scanlines %d%%, mask %d%%, curve %d%%", filter_names[pf_now.scaler], pf_now.scanlines, pf_now.mask,
                  pf_now.curve);
@@ -857,7 +880,7 @@ static SDL_Texture* filter_frame(SDL_Texture* t) {
 
 #ifdef CVS2_SDL3
 static SDL_GPUTexture* gpu_wrapped;     /* gpu_screen's */
-static int gpu_wrapped_w, gpu_wrapped_h;
+static int gpu_wrapped_w, gpu_wrapped_h, gpu_wrapped_light;
 
 /* the GPU's picture settings from cvs2.cfg: resolution (auto or 1 to 12), aa (1 to 4), sprites and hud; a name it
    doesn't know is the default */
@@ -1035,9 +1058,47 @@ static void filter_check(void) {
              w * h, worst);
 }
 
+/* Cathode's beam (rr_scan.h): the display's refreshes a frame's crossing takes, 3% over its time so that it is never
+   short, each presented after the frame's own with vsync timing it to its refresh. Not with vsync off, the frames
+   locked to the refreshes (each present timed before its own), in netplay, a test run or a pause, at under twice the
+   game's rate, nor with cvs2.cfg's beam = off: 0. CVS2_BEAM=n: n for a test run, whatever the display */
+static int crt_refreshes(void) {
+    const SDL_DisplayMode* m;
+    int n;
+    if (getenv("CVS2_BEAM") != NULL) {
+        n = atoi(getenv("CVS2_BEAM"));
+        return n >= 2 ? n : 0;
+    }
+    if (frame_rate <= 0 || vsync_on != 1 || sync_mode == SYNC_LOCKED || netting() || paused || menu_active() ||
+        window == NULL || config_on("beam") == 0) {
+        return 0;
+    }
+    m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+    n = m != NULL ? (int)(1.03 * m->refresh_rate / frame_rate) : 0;
+    return n >= 2 ? n : 0;
+}
+
+/* Cathode for a picture w by h in the window, when it is on: the game's time between pictures, and as light when the
+   renderer's output is (crt_light) and the display has HDR on */
+static void crt_ask(int w, int h) {
+    RD_CATHODE c;
+    memset(&c, 0, sizeof c);
+    if (crt_lines > 0 && crt_ok()) {
+        SDL_PropertiesID p = SDL_GetRendererProperties(renderer);
+        c.lines = crt_lines;
+        c.w = w, c.h = h;
+        c.seconds = frame_rate > 0 ? (float)(1.0 / frame_rate) : 1.0f / 60.0f;
+        c.hdr = crt_light && SDL_GetBooleanProperty(p, SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN, false);
+        c.above = c.hdr ? SDL_GetFloatProperty(p, SDL_PROP_RENDERER_HDR_HEADROOM_FLOAT, 1.0f) : 1.0f;
+        c.refreshes = crt_refreshes();
+    }
+    rd_gpu_cathode(&c);
+}
+
 static SDL_Texture* gpu_frame(void) {
     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu);
     SDL_GPUTexture* t;
+    int light;
     RD_RETRO retro;
     int w, h;
     if (cmd == NULL) {
@@ -1047,19 +1108,24 @@ static SDL_Texture* gpu_frame(void) {
     /* the filters' picture is the size the renderer would draw at (the resolution's), 1280 by 960 at least, as the CPU's */
     retro_ask(&retro, h);
     rd_gpu_retro(&retro);
+    crt_ask(w, h);
     rd_gpu_view(drawn_res(), drawn_aa(), w, h, view_sprites);
     rd_gpu_hud(view_hud);
     t = rd_gpu_end_frame(cmd);
     rd_gpu_submit(cmd);
     gpu_retro_shown = rd_gpu_retro_shown();
     rd_gpu_frame_size(&w, &h);
-    if (gpu_screen != NULL && (t != gpu_wrapped || w != gpu_wrapped_w || h != gpu_wrapped_h)) {
+    light = rd_gpu_cathode_shown() == 2;
+    if (gpu_screen != NULL && (t != gpu_wrapped || w != gpu_wrapped_w || h != gpu_wrapped_h || light != gpu_wrapped_light)) {
         SDL_DestroyTexture(gpu_screen);
         gpu_screen = NULL;
     }
     if (gpu_screen == NULL && t != NULL) {
         SDL_PropertiesID props = SDL_CreateProperties();
-        SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_ABGR8888);
+        SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, light ? SDL_PIXELFORMAT_RGBA64_FLOAT : SDL_PIXELFORMAT_ABGR8888);
+        if (light) {
+            SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_COLORSPACE_NUMBER, SDL_COLORSPACE_SRGB_LINEAR);
+        }
         SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, SDL_TEXTUREACCESS_STATIC);
         SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, w);
         SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, h);
@@ -1070,7 +1136,7 @@ static SDL_Texture* gpu_frame(void) {
             SDL_SetTextureScaleMode(gpu_screen, SDL_SCALEMODE_NEAREST);
             SDL_SetTextureBlendMode(gpu_screen, SDL_BLENDMODE_NONE);    /* the frame's alpha isn't shown */
         }
-        gpu_wrapped = t, gpu_wrapped_w = w, gpu_wrapped_h = h;
+        gpu_wrapped = t, gpu_wrapped_w = w, gpu_wrapped_h = h, gpu_wrapped_light = light;
     }
     return gpu_screen;
 }
@@ -1310,15 +1376,13 @@ static int shown_now(int late) {
     return 0;
 }
 
-/* t, and over (a 640 by 480 layer, or NULL) on top of it in the same place */
-static void show_over(SDL_Texture* t, SDL_Texture* over) {
-#ifdef CVS2_SDL3
-    SDL_FRect r = { 0, 0, 0, 0 };
-#endif
+/* t, and over (a 640 by 480 layer, or NULL) on top of it in the same place, drawn and not yet presented; r: the
+   picture's place */
+static void compose(SDL_Texture* t, SDL_Texture* over, SDL_FRect* r) {
     SDL_RenderClear(renderer);
 #ifdef CVS2_SDL3
-    SDL_GetRenderLogicalPresentationRect(renderer, &r);
-    draw_borders(&r);
+    SDL_GetRenderLogicalPresentationRect(renderer, r);
+    draw_borders(r);
     SDL_RenderTexture(renderer, t, NULL, NULL);
     if ((gpu || glr) && print_on && print_tex != NULL) {
         SDL_RenderTexture(renderer, print_tex, NULL, NULL);
@@ -1327,13 +1391,18 @@ static void show_over(SDL_Texture* t, SDL_Texture* over) {
         SDL_RenderTexture(renderer, over, NULL, NULL);
     }
 #else
-    (void)over;
+    (void)over, (void)r;
     SDL_RenderTexture(renderer, t, NULL, NULL);
 #endif
     if (times_on && times_tex != NULL) {
         render_at(renderer, times_tex, 4, 4, TIMES_W, TIMES_H);
     }
     toast_show();
+}
+
+static void show_over(SDL_Texture* t, SDL_Texture* over) {
+    SDL_FRect r = { 0, 0, 0, 0 };
+    compose(t, over, &r);
 #ifdef CVS2_SDL3
     if (window_shot[0] != 0) {
         shot_window(&r);
@@ -1342,6 +1411,13 @@ static void show_over(SDL_Texture* t, SDL_Texture* over) {
 #endif
     if (shown_now(pace())) {
         SDL_RenderPresent(renderer);
+#ifdef CVS2_SDL3
+        /* the rest of Cathode's crossing, a present a refresh (vsync holds each) */
+        while (gpu && t == gpu_screen && rd_gpu_cathode_refresh() != NULL) {
+            compose(t, over, &r);
+            SDL_RenderPresent(renderer);
+        }
+#endif
     }
 #ifdef CVS2_SDL3
     watch_vsync();
@@ -1537,6 +1613,29 @@ static void first_size(int* w, int* h) {
 }
 
 #ifdef CVS2_SDL3
+/* For Cathode's HDR: SDL_GPU's renderer with its output as light (scRGB), when the crt is on and the window has HDR
+   on; NULL otherwise. Other pictures are shown as before in it, SDL putting their white at the window's */
+static SDL_Renderer* crt_renderer(void) {
+    SDL_Renderer* r;
+    SDL_PropertiesID p;
+    const char* v = config_get("crt");
+    crt_light = 0;
+    if (v == NULL || (strcmp(v, "tv") != 0 && strcmp(v, "arcade") != 0) || config_on("hdr") == 0 ||
+        !SDL_GetBooleanProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false)) {
+        return NULL;
+    }
+    p = SDL_CreateProperties();
+    SDL_SetStringProperty(p, SDL_PROP_RENDERER_CREATE_NAME_STRING, "gpu");
+    SDL_SetPointerProperty(p, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER, window);
+    SDL_SetPointerProperty(p, SDL_PROP_RENDERER_CREATE_GPU_DEVICE_POINTER, gpu);
+    SDL_SetNumberProperty(p, SDL_PROP_RENDERER_CREATE_OUTPUT_COLORSPACE_NUMBER, SDL_COLORSPACE_SRGB_LINEAR);
+    r = SDL_CreateRendererWithProperties(p);
+    SDL_DestroyProperties(p);
+    crt_light = r != NULL;
+    host_log("crt: HDR output %s%s", r != NULL ? "on" : "not made: ", r != NULL ? "" : SDL_GetError());
+    return r;
+}
+
 /* SDL_GPU's renderer; when a step fails, nothing is kept */
 static int open_gpu(void) {
     /* Vulkan first: Direct3D 12 makes each new texture and buffer on its own, and a hyper combo's can stall a
@@ -1553,7 +1652,10 @@ static int open_gpu(void) {
                                       SDL_GPU_SHADERFORMAT_MSL, false, drivers[i]);
         if (gpu != NULL) {
             if (rd_gpu_init(gpu)) {
-                renderer = SDL_CreateGPURenderer(gpu, window);
+                renderer = crt_renderer();
+                if (renderer == NULL) {
+                    renderer = SDL_CreateGPURenderer(gpu, window);
+                }
                 if (renderer != NULL) {
                     host_log("renderer: gpu (%s, %s)", SDL_GetGPUDeviceDriver(gpu), SDL_GetCurrentVideoDriver());
                     return 1;
@@ -1635,7 +1737,20 @@ static int make_renderer(int want) {
     }
 #endif
     set_scaling();
+    filter_load();      /* Cathode or the retro filters, as this renderer can */
     return screen != NULL;
+}
+
+/* 1 when the crt's setting asks for another renderer: HDR output on a window with HDR on, or none */
+int crt_light_differs(void) {
+#ifdef CVS2_SDL3
+    const char* v = config_get("crt");
+    int want = gpu != NULL && v != NULL && (strcmp(v, "tv") == 0 || strcmp(v, "arcade") == 0) && config_on("hdr") != 0 &&
+               SDL_GetBooleanProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
+    return gpu != NULL && want != crt_light;
+#else
+    return 0;
+#endif
 }
 
 int renderer_gpu(void) {
@@ -1663,6 +1778,7 @@ static void close_renderer(void) {
     }
     SDL_DestroyRenderer(renderer);
     renderer = NULL;
+    crt_light = 0;
     if (gpu != NULL) {
         rd_gpu_quit();
         SDL_DestroyGPUDevice(gpu);
@@ -1686,6 +1802,19 @@ int renderer_set(int want) {
 #else
     (void)want;
     return RENDERER_SOFT;
+#endif
+}
+
+/* the same renderer again, made anew: Cathode's HDR output follows the crt's setting when one is made */
+void renderer_again(void) {
+#ifdef CVS2_SDL3
+    int want = renderer_kind();
+    read_frame();
+    close_renderer();
+    if (!make_renderer(want)) {
+        host_log("no renderer: %s", SDL_GetError());
+    }
+    frame_read = 1;
 #endif
 }
 
@@ -1941,6 +2070,7 @@ static void present_over(void (*draw)(uint32_t* frame, int w, int h), uint32_t c
             shown[i] = shown[i] == 0xFF000000u ? clear : shown[i];
         }
         SDL_UpdateTexture(layer, NULL, shown, RD_WIDTH * 4);
+        rd_gpu_cathode_still();     /* the beam's last frame steady under the menu */
         show_over(gpu_screen, layer);
         return;
     }
