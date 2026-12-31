@@ -1476,7 +1476,6 @@ static void pl10_sp64( PLAYER_WORK *w )
 {
 	PL10_LOCAL *lw = PL10_LW( w ) ;
 
-	if( 0 ) pl_char_move( w ) ;	/* left out of the build */
 	pl_char_move( w ) ;
 	if( w->cg_type != 0 ){
 		w->cg_type = 0 ;
@@ -1490,7 +1489,6 @@ static void pl10_sp65( PLAYER_WORK *w )
 {
 	PL10_LOCAL *lw = PL10_LW( w ) ;
 
-	if( 0 ) pl_char_move( w ) ;	/* left out of the build */
 	pl_char_move( w ) ;
 	if( w->cg_end_flag < 0 ){
 		w->routine_3 ++ ;

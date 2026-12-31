@@ -14,6 +14,9 @@
 #include "rd_gpu.h"
 #include "rd_gpu_shaders.h"
 #include "rd_retro_shaders.h"
+#ifdef __APPLE__
+#include "rd_gpu_msl.h"
+#endif
 #include "rd_list.h"
 
 #if defined(__GNUC__) && defined(__i386__)
@@ -139,6 +142,12 @@ static SDL_GPUComputePipeline *most_cp, *draws_cp;
 static SDL_GPUBuffer *most_buf, *draws_buf, *args_buf;
 static SDL_GPUTransferBuffer* draws_trans;
 static uint32_t draws_cap, args_cap;    /* their entries */
+/* a tile GPU (Apple's) reads and writes the whole picture in every pass, one that draws nothing too: there the peels'
+   layers are counted first and waited for, and only those are drawn. CVS2_GPUWAIT=1 or 0 sets it */
+#define MOST_WAITED 64
+static int wait_on;
+static SDL_GPUBuffer* found_buf;
+static SDL_GPUTransferBuffer* found_trans;
 /* with the counts, each pixel's translucent fragments counted in the stencil too, so that a layer draws only where
    the pixel has one */
 static int stencil_on, stencil_clear;
@@ -733,8 +742,24 @@ bool rd_gpu_init(SDL_GPUDevice* device) {
             most_cp = compute(rd_gpu_most_spirv, sizeof rd_gpu_most_spirv, f, "cs_most", 1, 0, 1, 16, 16);
             draws_cp = compute(rd_gpu_draws_spirv, sizeof rd_gpu_draws_spirv, f, "cs_draws", 0, 1, 2, 64, 1);
         }
+#ifdef __APPLE__
+    } else if (SDL_GetGPUShaderFormats(dev) & SDL_GPU_SHADERFORMAT_MSL) {
+        SDL_GPUShaderFormat f = SDL_GPU_SHADERFORMAT_MSL;
+        /* text: each size without the 0 it ends with */
+#define MSL(a) (const unsigned char*)(a), sizeof(a) - 1, f
+        vs = shader(MSL(rd_gpu_vs_msl), "vs_main", vtx, 0, 0);
+        ps = exact_edges ? shader(MSL(rd_gpu_ps_exact_msl), "ps_main", frag, BINDINGS, 2)
+                         : shader(MSL(rd_gpu_ps_msl), "ps_main", frag, BINDINGS, 2);
+        full_vs = shader(MSL(rd_gpu_full_vs_msl), "vs_full", vtx, 0, 0);
+        resolve_ps = shader(MSL(rd_gpu_resolve_ps_msl), "ps_resolve", frag, 1, 1);
+        if (count_on) {
+            most_cp = compute(MSL(rd_gpu_most_msl), "cs_most", 1, 0, 1, 16, 16);
+            draws_cp = compute(MSL(rd_gpu_draws_msl), "cs_draws", 0, 1, 2, 64, 1);
+        }
+#undef MSL
+#endif
     } else {
-        SDL_Log("rd_gpu: the device takes neither DXBC nor SPIR-V");
+        SDL_Log("rd_gpu: the device takes none of the shaders");
         return false;
     }
     memset(&si, 0, sizeof si);
@@ -750,6 +775,17 @@ bool rd_gpu_init(SDL_GPUDevice* device) {
             SDL_Log("rd_gpu: every translucent layer drawn: %s", SDL_GetError());
             count_on = 0;
         }
+    }
+    if (count_on) {
+        const char* wait = getenv("CVS2_GPUWAIT");
+        wait_on = wait != NULL ? atoi(wait) != 0 : (SDL_GetGPUShaderFormats(dev) & SDL_GPU_SHADERFORMAT_MSL) != 0;
+    }
+    if (wait_on) {
+        SDL_GPUBufferCreateInfo bi = { SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ, MOST_WAITED * 4, 0 };
+        SDL_GPUTransferBufferCreateInfo ti = { SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, MOST_WAITED * 4, 0 };
+        found_buf = SDL_CreateGPUBuffer(dev, &bi);
+        found_trans = SDL_CreateGPUTransferBuffer(dev, &ti);
+        wait_on = found_buf != NULL && found_trans != NULL;
     }
     stencil_on = count_on && SDL_GPUTextureSupportsFormat(dev, SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT, SDL_GPU_TEXTURETYPE_2D,
                                                           SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET);
@@ -821,7 +857,7 @@ void rd_gpu_submit(SDL_GPUCommandBuffer* cmd) {
 void rd_gpu_quit(void) {
     SDL_GPUTexture** own[] = { &frame_tex[0], &frame_tex[1], &depth_tex, &key_q[0], &key_q[1], &key_o[0], &key_o[1],
                                &pal_tex, &dummy_rgba, &dummy_r32, &out_tex, &count_tex };
-    SDL_GPUBuffer** bufs[] = { &most_buf, &draws_buf, &args_buf };
+    SDL_GPUBuffer** bufs[] = { &most_buf, &draws_buf, &args_buf, &found_buf };
     SDL_GPUGraphicsPipeline** p = &pipes[0][0][0][0];
     size_t i;
     wait_flight(0), wait_flight(1);
@@ -863,6 +899,10 @@ void rd_gpu_quit(void) {
     if (draws_trans != NULL) {
         SDL_ReleaseGPUTransferBuffer(dev, draws_trans);
         draws_trans = NULL;
+    }
+    if (found_trans != NULL) {
+        SDL_ReleaseGPUTransferBuffer(dev, found_trans);
+        found_trans = NULL;
     }
     if (most_cp != NULL) {
         SDL_ReleaseGPUComputePipeline(dev, most_cp);
@@ -1275,6 +1315,7 @@ static int ntrec, maxtrec, sort_failed;
 typedef struct {
     int peel, from, to;
     SDL_Rect box;           /* in the frame's pixels */
+    int layers;             /* to peel */
 } STEP;
 static STEP* steps;
 static int nsteps, maxsteps;
@@ -1692,6 +1733,10 @@ static int heap_pop(void) {
     }
 }
 
+static int peel_layers(void) {
+    return layers_env ? layers_env : rd_q.nosort ? 4 : 12;
+}
+
 static void add_step(int peel, int from, int to, const SDL_Rect* box) {
     if (nsteps > 0 && !peel && !steps[nsteps - 1].peel) {
         steps[nsteps - 1].to = to;
@@ -1707,6 +1752,7 @@ static void add_step(int peel, int from, int to, const SDL_Rect* box) {
         steps = p, maxsteps = m;
     }
     steps[nsteps].peel = peel, steps[nsteps].from = from, steps[nsteps].to = to;
+    steps[nsteps].layers = peel_layers();
     steps[nsteps++].box = *box;
 }
 
@@ -1774,10 +1820,6 @@ static SDL_Rect frame_box(float x0, float y0, float x1, float y1) {
     px1 = px1 > frame_w ? frame_w : px1, py1 = py1 > frame_h ? frame_h : py1;
     box.x = px0, box.y = py0, box.w = px1 > px0 ? px1 - px0 : 0, box.h = py1 > py0 ? py1 - py0 : 0;
     return box;
-}
-
-static int peel_layers(void) {
-    return layers_env ? layers_env : rd_q.nosort ? 4 : 12;
 }
 
 /* records gathered for a peel: their box, and the most of them over a bin (the layers it likely needs) */
@@ -2233,9 +2275,8 @@ static void count_upload(SDL_GPUCopyPass* copy) {
 }
 
 /* each pixel's fragments counted, the most found, and each layer's draws made: entries a layer */
-static void count_layers(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* rp, int layers, int entries) {
-    uint32_t u[4] = { (uint32_t)frame_w, (uint32_t)frame_h, (uint32_t)layers, (uint32_t)entries };
-    SDL_GPUStorageBufferReadWriteBinding rw[2];
+static void count_most(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* rp, const uint32_t u[4]) {
+    SDL_GPUStorageBufferReadWriteBinding rw[1];
     SDL_GPUTextureSamplerBinding tb;
     SDL_GPUComputePass* cp;
     draw_whole(cmd, rp, P_COUNT, 5, NULL, -1);
@@ -2246,9 +2287,17 @@ static void count_layers(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* rp, int l
     tb.texture = count_tex, tb.sampler = point;
     SDL_BindGPUComputePipeline(cp, most_cp);
     SDL_BindGPUComputeSamplers(cp, 0, &tb, 1);
-    SDL_PushGPUComputeUniformData(cmd, 0, u, sizeof u);
+    SDL_PushGPUComputeUniformData(cmd, 0, u, 4 * sizeof *u);
     SDL_DispatchGPUCompute(cp, (Uint32)(frame_w + 15) / 16u, (Uint32)(frame_h + 15) / 16u, 1);
     SDL_EndGPUComputePass(cp);
+}
+
+static void count_layers(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* rp, int layers, int entries) {
+    uint32_t u[4] = { (uint32_t)frame_w, (uint32_t)frame_h, (uint32_t)layers, (uint32_t)entries };
+    SDL_GPUStorageBufferReadWriteBinding rw[2];
+    SDL_GPUComputePass* cp;
+    count_most(cmd, rp, u);
+    memset(rw, 0, sizeof rw);
     rw[0].buffer = args_buf, rw[0].cycle = true;
     rw[1].buffer = most_buf;
     cp = SDL_BeginGPUComputePass(cmd, NULL, 0, rw, 2);
@@ -2567,14 +2616,69 @@ static void peel(SDL_GPUCommandBuffer* cmd, const STEP* st, int layers) {
     scissor_on = 0;
 }
 
+/* cmd, which has the opaque frame, sent with a count of each peel's layers, and waited for: the steps' layers are then
+   those found. The translucent list writes no depth, so counting before any of it is drawn finds the same */
+static void find_layers(SDL_GPUCommandBuffer* cmd) {
+    uint32_t u[4] = { (uint32_t)frame_w, (uint32_t)frame_h, 0, 0 };
+    SDL_GPUCopyPass* copy;
+    SDL_GPUFence* fence;
+    int i, n = 0, ok = 0;
+    stencil_clear = 0;
+    scissor_on = 1;
+    for (i = 0; i < nsteps && n < MOST_WAITED; i++) {
+        SDL_GPUBufferLocation a = { NULL, 0 }, b = { found_buf, 0 };
+        if (!steps[i].peel) {
+            continue;
+        }
+        peel_b = batches[RD_TRANS] + steps[i].from, npeel_b = steps[i].to - steps[i].from;
+        peel_box = steps[i].box;
+        if (!count_room(npeel_b, steps[i].layers)) {
+            break;
+        }
+        copy = SDL_BeginGPUCopyPass(cmd);
+        count_upload(copy);
+        SDL_EndGPUCopyPass(copy);
+        count_most(cmd, begin(cmd, count_tex, 1, 0.0f, CLEAR_STENCIL), u);
+        copy = SDL_BeginGPUCopyPass(cmd);
+        a.buffer = most_buf, b.offset = (Uint32)n++ * 4;
+        SDL_CopyGPUBufferToBuffer(copy, &a, &b, 4, false);
+        SDL_EndGPUCopyPass(copy);
+    }
+    scissor_on = 0;
+    if (n > 0) {
+        SDL_GPUBufferRegion src = { found_buf, 0, (Uint32)n * 4 };
+        SDL_GPUTransferBufferLocation dst = { found_trans, 0 };
+        copy = SDL_BeginGPUCopyPass(cmd);
+        SDL_DownloadFromGPUBuffer(copy, &src, &dst);
+        SDL_EndGPUCopyPass(copy);
+    }
+    fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    if (fence != NULL) {
+        ok = SDL_WaitForGPUFences(dev, true, &fence, 1);
+        SDL_ReleaseGPUFence(dev, fence);
+    }
+    if (ok && n > 0) {
+        const uint32_t* found = SDL_MapGPUTransferBuffer(dev, found_trans, false);
+        int k = 0;
+        for (i = 0; found != NULL && k < n; i++) {
+            if (steps[i].peel) {
+                steps[i].layers = (int)found[k] < steps[i].layers ? (int)found[k] : steps[i].layers;
+                k++;
+            }
+        }
+        if (found != NULL) {
+            SDL_UnmapGPUTransferBuffer(dev, found_trans);
+        }
+    }
+}
+
 SDL_GPUTexture* rd_gpu_end_frame(SDL_GPUCommandBuffer* cmd) {
     SDL_GPUCopyPass* copy;
     SDL_GPURenderPass* rp;
     FRAMEU fu;
     float zscale;
-    int n, i;
-    /* the translucent layers peeled */
-    int layers = peel_layers();
+    int n, i, saves = 0;
+    SDL_GPUCommandBuffer *rest = cmd, *first = NULL;
     frame_no++;
     if (frame_no % 60 == 0) {
         evict();
@@ -2585,6 +2689,11 @@ SDL_GPUTexture* rd_gpu_end_frame(SDL_GPUCommandBuffer* cmd) {
         const RD_TEXTURE* t = rd_frame->states[i].tex;
         state_tex[i] = t == NULL ? NULL : i > 0 && rd_frame->states[i - 1].tex == t ? state_tex[i - 1] : texture(t);
     }
+    for (i = 0; i < nsteps && wait_on; i++) {
+        saves += steps[i].peel;
+    }
+    first = saves ? SDL_AcquireGPUCommandBuffer(dev) : NULL;
+    cmd = first != NULL ? first : cmd;
     copy = SDL_BeginGPUCopyPass(cmd);
     {
         SDL_GPUTransferBufferLocation src = { vtrans, 0 };
@@ -2624,6 +2733,13 @@ SDL_GPUTexture* rd_gpu_end_frame(SDL_GPUCommandBuffer* cmd) {
     }
     draw_list(cmd, rp, RD_OPAQUE, P_OPAQUE, 0, NULL, -1);
     draw_list(cmd, rp, RD_PUNCH, P_PUNCH, 0, NULL, -1);
+    if (first != NULL) {
+        SDL_EndGPURenderPass(rp);
+        rp = NULL;
+        find_layers(first);
+        cmd = rest;
+        SDL_PushGPUFragmentUniformData(cmd, 1, &fu, sizeof fu);
+    }
     /* the translucent list: sorted, blended as drawn, and peeled */
     for (i = 0; i < nsteps; i++) {
         if (!steps[i].peel) {
@@ -2637,7 +2753,9 @@ SDL_GPUTexture* rd_gpu_end_frame(SDL_GPUCommandBuffer* cmd) {
             SDL_EndGPURenderPass(rp);
             rp = NULL;
         }
-        peel(cmd, &steps[i], layers);
+        if (steps[i].layers > 0) {
+            peel(cmd, &steps[i], steps[i].layers);
+        }
     }
     if (rp != NULL) {
         SDL_EndGPURenderPass(rp);

@@ -22,6 +22,19 @@ Where the DIMM board's DES key lies in the PIC is as MAME's `naomigd.cpp` reads 
 Compiled from `rd_gpu.hlsl`, `rd_gpu_resolve.hlsl` and `rd_gpu_count.hlsl` by Microsoft's fxc and dxc
 (`port/tools/gpu_shaders.sh`); nothing else.
 
+## port/render/rd_gpu_msl.h
+
+The same shaders for Metal, made from their SPIR-V by [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross)
+(`port/tools/gpu_msl.py`); nothing else.
+
+## port/sdl/menu_font_ja.inc
+
+The menus' Japanese letters are from M+ BITMAP FONTS 2.2.4, Copyright 2002-2005 COZ (Debian's
+[xfonts-mplus](https://deb.debian.org/debian/pool/main/x/xfonts-mplus/), `mplus_j10r.bdf`). Its licence: "Unlimited
+permission is granted to use, copy, and distribute it, with or without modification, either commercially and
+noncommercially. THESE FONTS ARE PROVIDED "AS IS" WITHOUT WARRANTY." `tools/menu_font_ja.py` takes the letters the menus
+use.
+
 ## Libraries
 
 The PC build links [SDL](https://libsdl.org), and the Windows and Linux releases carry it (`SDL3.dll`,
@@ -40,7 +53,11 @@ zstd's (BSD-3-Clause, or GPLv2) and dr_flac (public domain, or MIT-0). Their lic
 
 `port/ext/gekkonet` is [GekkoNet](https://github.com/HeatXD/GekkoNet) (BSD-2-Clause), with zpp_bits (MIT), for
 netplay's sessions; it has local changes, listed in its `VERSION.txt`. `port/ext/monocypher` is
-[Monocypher](https://monocypher.org) (BSD-2-Clause or CC0), for netplay's encryption.
+[Monocypher](https://monocypher.org) 4.0.3 (BSD-2-Clause or CC0), for netplay's encryption.
+
+The Mac's program has the runtime of [WABT](https://github.com/WebAssembly/wabt)'s wasm2c in it (Apache-2.0,
+`tools/mac/LICENSE-wabt.txt`), and [wasi-libc](https://github.com/WebAssembly/wasi-libc) (MIT, for its musl parts too).
+Its package carries `SDL3.framework`.
 
 Capcom vs. SNK 2 and Capcom are trademarks of Capcom; SNK is a trademark of SNK Corporation. This project is not
 affiliated with or endorsed by Capcom, SNK or Sega.

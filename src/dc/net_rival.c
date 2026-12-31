@@ -22,7 +22,7 @@ extern Sint32 kb_input_sub( void ) ;
 extern Sint32 Task_bar_ck( void ) ;
 extern void nwDispStr_Html( Float x, Float y, Float z, char *str ) ;
 extern Sint16 tk_sw_on_ck( int key ) ;
-extern void tk_lever_ck3( Sint8 *p, int a, int b ) ;
+extern Sint32 tk_lever_ck3( Sint8 *p, Uint8 max, Uint8 mode ) ;
 extern void Hall_search_request( void ) ;
 extern void Koso_message_request( void ) ;
 extern void Request_UserSite( void ) ;

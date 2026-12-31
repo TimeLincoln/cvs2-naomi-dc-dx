@@ -11,6 +11,8 @@ Marvel vs. Capcom 2 ports' code.
 To play on Windows, unzip a release, put the game's data in `roms/cvs2` and `disc` next to `cvs2.exe`, and run it.
 `PLAYING.md` has the keys and settings. Linux works the same way, with the `.AppImage`. The other machines have their
 own guides: [3DS.md](3DS.md), [PSP.md](PSP.md) (Dreamcast version only) and [MISTER.md](MISTER.md).
+[NETPLAY.md](NETPLAY.md) shows how to play online, with pictures.
+[MAC.md](MAC.md) has the experimental Mac version, arcade only.
 [OSC.md](OSC.md) covers sending the fight's state out to scoreboards and lights (PC, Linux and MiSTer).
 
 **No game data is included.** You need at least one of these:
@@ -102,6 +104,7 @@ Settings in `cvs2.cfg`:
 
 - `rate = dc`, `arcade`, `arcade15` or a number from 57 to 61: the game's speed. `arcade` is the arcade board's
   slightly slower speed at 31 kHz, and `arcade15` its speed at 15 kHz.
+- `dc_rate`: the same, for the Dreamcast version only. Without it, both versions run at `rate`.
 - `vsync = on` or `off`: decide vsync yourself
 - `early = on`: a press shows the next frame early (needs vsync off; `PLAYING.md` has the details)
 - `scale`, `pillars`, `resolution`, `aa`, `sprites` and `hud`: the picture (`PLAYING.md` covers each one)
@@ -120,6 +123,7 @@ current folder. The test switches:
 - `CVS2_VMU=FILE`: use this memory card (a missing file is a blank card); otherwise test runs have none
 - `CVS2_FREEPLAY`, `CVS2_UNLOCK` and `CVS2_SNDLIMIT` (0 or 1) and `CVS2_COUNTRY` (`auto`, `usa` or `japan`): in
   test runs these count instead of `freeplay =`, `unlock =`, `sound_limit =` and `country =` (on every host)
+- `CVS2_MATCH` (`ratio`, `3on3` or `single`) and `CVS2_BOSS` (0 or 1): the same for `match_type =` and `boss_rush =`
 - `CVS2_CLOCK=seconds`: fix the clock (UTC)
 - `CVS2_WAV=FILE`: record the sound
 
@@ -157,34 +161,58 @@ buttons are its X Y L A B R. A `gamecontrollerdb.txt` next to the executable add
 | F2                           | the arcade's test button, which opens its test program            |
 | 9                            | the arcade's service button                                       |
 | F3                           | game and drawing time per frame, and the frame rate               |
+| F4                           | custom colours: everyone's, only yours, or none                   |
 | F9                           | switch to the other version                                       |
 | F10                          | scaling: `integer` (whole multiples), `fit` (4:3) or `stretch`    |
 | F11, Alt+Enter               | full screen, `desktop` or `exclusive` (F1's FULL SCREEN)          |
 | Escape                       | quit                                                              |
 
-The F1 menu has four tabs; Tab or a shoulder button changes the tab, and Shift+Tab goes back. The mouse works too. On
+The F1 menu has five tabs; Tab or a shoulder button changes the tab, and Shift+Tab goes back. The mouse works too. On
 CONTROLS, Enter sets that control and then each one below it from the keys or buttons you press in turn (F2 or holding
 Back skips one, Escape or holding Start finishes), Delete puts its default back, and Escape closes the menu. SETTINGS has
-the sound, the arcade's free play, unlock all, the Dreamcast's language, the arcade disc, the test program and a
-restart. DISPLAY has the renderer, the picture, scaling and full screen, and the game's speed, vsync and VRR, all
-taking effect at once. NETPLAY hosts or joins a game. `cvs2.cfg` keeps the controls one per
-line (`p1 b1 = key:A, pad:x`), along with the settings and the window size.
+the menus' language (F5 and the button at the top right change it too), the arcade's free play, unlock bosses, boss rush, the arcade's match type,
+the Dreamcast's language, the arcade disc, the test program and a restart. DISPLAY has the renderer, the picture,
+scaling and full screen, and the game's speed, vsync, VRR and input delay, all taking effect at once. SOUND has the volume, the
+output and its mode. NETPLAY hosts or joins a game. `cvs2.cfg` keeps the controls one per line (`p1 b1 = key:A, pad:x`), along with the settings and the window size.
 
 F2 runs the arcade's own test program (the game's settings, its book-keeping and the board's tests). Its EXIT goes
 back to the game.
 
-Once a day the game checks GitHub for a newer release. When there is one, it offers to update itself at the start,
-and F1 shows it too; the release is checked against its signature before it's installed. `update_check = off` turns
+Each time it starts, the game checks GitHub for a newer release. When there is one, it offers to update itself, and
+F1 shows it too (CHECK NOW in SETTINGS looks again); the release is checked against its signature before it's installed. `update_check = off` turns
 the check off (PLAYING.md's Updates has the rest).
 
 - `freeplay = on` (or F1's FREE PLAY): arcade free play, straight away
-- `unlock = all` (or F1's UNLOCK on the Dreamcast): open the hidden fighters. On the arcade that's the four it never
+- `unlock = all` (or F1's UNLOCK BOSSES): open the hidden fighters. On the arcade that's the four it never
   opens; on the Dreamcast, both bosses, the two hidden stages and the options' secrets. None of it gets saved to the
   memory card.
+- `match_type = ratio`, `3on3` or `single` (or F1's MATCH TYPE): the arcade's match, from the next start
+- `boss_rush = on` (or F1's BOSS RUSH): games against the computer are all bosses, from the next game
+- `input_delay = 0` to `4` (or F1's INPUT DELAY): frames of delay added in local play, to feel closer to the arcade
 
 Saves go next to the executable: the Dreamcast's memory card as `vmu_save_A1.bin` (the same format Flycast uses), and
 the arcade's settings and book-keeping as `eeprom.bin` and `backup.bin`. The US disc keeps its own, as
 `eeprom-0008.bin` and `backup-0008.bin`.
+
+### Custom colours
+
+You can give the fighters your own colours on Windows, Linux and the MiSTer. MISTER.md has the MiSTer's folder and menu.
+
+1. Find or make a PNG of the fighter in the colours you want. It has to be an indexed PNG, which carries its own list
+   of colours. PalMod saves these, and so do most galleries. Save the original picture, not a screenshot or a preview.
+2. Put it in a folder named `palettes`, beside `cvs2.cfg`.
+3. Name it after the fighter and the button you pick them with: `iori-hp.png`. The buttons are `lp`, `mp`, `hp`, `lk`,
+   `mk`, `hk`, `ppp` and `kkk`. Plain `iori.png` is used for every button that has no file of its own.
+
+Names like claw, boxer, dictator and gouki work too. You can add or change files while the game runs. They're read when
+the fighter is picked.
+
+In a netplay match, you and the other player see each other's colours. There's nothing to download: the game sends the
+colours, never the file. F4, or **Palettes** under Display, chooses between everyone's colours, only yours, or none.
+With none, yours aren't sent either.
+
+If both players would look the same, player 2 keeps the game's own colours. The character select always shows the game's
+own pictures. If a file isn't used, `cvs2.log` says why (`logs/last-run.log` on the MiSTer).
 
 ## Linux (32-bit x86)
 
@@ -198,6 +226,35 @@ To build anywhere else, you need gcc's 32-bit libraries and an i686 SDL3:
 
     cmake -G Ninja -B build-linux -DCMAKE_C_FLAGS=-m32 -DCMAKE_PREFIX_PATH=SDL_PREFIX
     ninja -C build-linux
+
+## Linux (32-bit ARM)
+
+The PC build also runs on ARM Linux (armhf), for handhelds and boards with no desktop: SDL draws straight to the
+screen (KMSDRM) and plays through ALSA. There's no release of it. `sh tools/linux-arm/build.sh VERSION OUTDIR`
+cross-compiles it in `tools/linux-arm/Dockerfile`'s image, on an x86-64 or ARM64 host, into `OUTDIR/cvs2` and
+`OUTDIR/lib`.
+
+A 64-bit system often has no 32-bit libraries, even where its kernel runs 32-bit programs. For one of those, add the
+folder the game will be in there: `sh tools/linux-arm/build.sh VERSION OUTDIR /home/me/cvs2` puts glibc, Mesa and ALSA
+in `OUTDIR/lib` too (about 170 MB), and the game loads them from that folder. Tell Mesa where its parts are when you
+start it:
+
+    cd /home/me/cvs2
+    export LIBGL_DRIVERS_PATH=$PWD/lib/dri GBM_BACKENDS_PATH=$PWD/lib/gbm
+    export __EGL_VENDOR_LIBRARY_FILENAMES=$PWD/lib/egl_mesa.json
+    ./cvs2
+
+- Set `renderer = gl`, `fullscreen = desktop` and `resolution = 1` in `cvs2.cfg`. The OpenGL renderer needs desktop
+  OpenGL, which Mesa has for Mali GPUs too (Panfrost).
+- With two screens, `SDL_VIDEO_DISPLAY_PRIORITY=DSI-2` picks the one with that connector's name.
+- `SDL_AUDIO_ALSA_DEFAULT_DEVICE=plughw:1` picks another sound card, or passes by an ALSA setup whose plugins are
+  64-bit.
+- With no keyboard, EXIT THE GAME in the menu (hold Back and press the right shoulder) quits.
+
+## Mac (experimental)
+
+`python tools/mac/build.py PCBUILD VERSION OUT` makes the Mac package on Windows, from a finished PC build.
+[MAC.md](MAC.md) says what it needs.
 
 ## 3DS (devkitARM, libctru, citro3d)
 

@@ -11,5 +11,6 @@ This folder is a derived work, under the GNU Affero General Public License 3.0
   `main-vrr.patch` is upstream's guard from 32958d2 in `video_set_mode`: without it `vrr_mode=3` in MiSTer.ini
   (or `vrr_mode=1` on a TV with HDMI VRR and no FreeSync) hangs MiSTer_CVS2 at the core load: the PLL search
   for a pixel clock of 0 never ends.
+  `main-save.patch` is ours: a message when a pad's buttons couldn't be saved.
   `cvs2_wrapper.cpp` is a cut-down version of 3s-mister-arm's
   thirdsarm_wrapper.cpp; `cvs2_joy_shm.h` is its mister_joy_shm.h renamed.

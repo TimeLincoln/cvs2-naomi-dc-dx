@@ -12,6 +12,6 @@ typedef struct {
 	Uint8	renda_cnt ;	/* 3c7: the buttons mashed in the super combo by 236236 */
 	Uint8	kick2_flag ;	/* 3c8: the 75 Shiki Kai's second kick, once asked for */
 } PL10_LOCAL ;
-#define	PL10_LW( w )	( ( PL10_LOCAL * )( w )->local_work )
+#define	PL10_LW( w )	( ( PL10_LOCAL * )&( w )->local_work[0] )
 
 #endif

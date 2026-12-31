@@ -7,7 +7,7 @@
 extern void tk_eff_change( PLAYER_WORK *w, Sint16 no ) ;	/* the model drawn */
 extern void netInit_Cursor( PLAYER_WORK *w ) ;
 extern void tk_bright_sub( PLAYER_WORK *w ) ;
-extern void tk_kettei_sub( PLAYER_WORK *w ) ;
+extern Sint32 tk_kettei_sub( PLAYER_WORK *w ) ;
 extern Sint8 tk_lever_ck( Uint8 *p, Uint8 a, int b ) ;	/* a choice moved by the keys */
 extern void tk_bg_set( void ) ;
 extern Sint16 tk_sw_on_ck( int key ) ;
@@ -15,7 +15,7 @@ extern void Dcon_Work_Init( void ) ;
 extern void Sound_Heart_SYSTEM( int a, int b ) ;
 extern void net_time_disp( void ) ;
 extern void nwDispStr_Html( Float x, Float y, Float z, char *str ) ;
-extern void net_char_load( int no ) ;
+extern void net_char_load( Uint8 no ) ;
 extern void font_zoom_set( Float x, Float y ) ;
 
 extern Uint8 COM_R_No_0 ;
@@ -160,7 +160,6 @@ static void entry_move( NET_FILE *file )
 	case 0 :
 		switch( file->routine_2 ){
 		case 0 :
-			if( 0 ) Sound_Heart_SYSTEM( 0, NET_SE_CANCEL ) ;	/* left out of the build */
 			file->routine_2 ++ ;
 			file->mes_no = 0 ;
 			file->disp_page = 0 ;
@@ -369,8 +368,6 @@ static void entry_move( NET_FILE *file )
 				if( tk_sw_on_ck( 0x1010 ) ){
 					file->routine_3 ++ ;
 					file->timer = 16 ;
-					if( 0 ) tk_lever_ck( &file->sel_no, 0, SEL_UD_STOP ) ;	/* left out of the build */
-					if( 0 ) break ;	/* left out of the build */
 					dialog_signal = 1 ;
 					Sound_Heart_SYSTEM( 0, NET_SE_DECIDE ) ;
 				}

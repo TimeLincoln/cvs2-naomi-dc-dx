@@ -9,7 +9,7 @@ extern int sprintf( char *s, const char *fmt, ... ) ;
 /* the works of the network game's screens */
 extern void tk_eff_dummy( PLAYER_WORK *w ) ;
 extern void tk_eff_release( PLAYER_WORK *w ) ;
-extern void tk_lever_ck( Uint8 *p, int a, int b ) ;	/* a choice moved by the keys */
+extern Sint32 tk_lever_ck( Uint8 *p, Uint8 max, Uint8 mode ) ;	/* a choice moved by the keys */
 extern void net_time_disp( void ) ;
 extern void nwDispStr_Html( Float x, Float y, Float z, char *str ) ;
 extern void tk_eff_mv3( PLAYER_WORK *w ) ;

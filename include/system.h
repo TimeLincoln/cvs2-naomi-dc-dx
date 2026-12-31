@@ -39,7 +39,12 @@ extern Sint16 host_meter_rest[2] ;	/* each side's quarters left over, carried to
 extern int host_cheats ;	/* the host's cheats: bits 1 vitality, 2 gauge, 4 clock, kept full for both sides (s_play.c's cheat_apply) */
 /* the mode setup screen's rows, from the top (dc/home_menu.c runs it, dc/surv.c draws it) */
 enum { ROW_TEAM, ROW_ASSIST, ROW_EX, ROW_MATCH, ROW_DMG, ROW_METER, ROW_RED, ROW_START, ROW_EXIT } ;
+extern int host_match_type ;	/* the host's match_type, the arcade's: a conf_battle_type, or -1 for the test menu's */
+extern int host_boss_rush ;	/* the host's boss_rush = on: BossModeCk's code without its buttons */
 extern int host_english ;	/* the host's language = en: the Dreamcast's English patch */
+extern int host_mixed_text ;	/* netplay: the other side reads the other language */
+extern int host_net_menu ;	/* the host has its own netplay to open now */
+extern int host_net_ask ;	/* set to ask for it: NETWORK MODE chosen */
 #endif
 
 /* what is kept in main RAM from the start (sys_data_load) */

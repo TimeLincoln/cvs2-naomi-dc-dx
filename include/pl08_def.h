@@ -14,6 +14,6 @@ typedef struct {
 	Uint8	swipe_flag ;	/* 3ca: set once the Sky High Claw's swipe starts */
 	Uint8	pose_step ;	/* 3cb: the step of a win pose or an entrance */
 } PL08_LOCAL ;
-#define	PL08_LW( w )	( ( PL08_LOCAL * )( w )->local_work )
+#define	PL08_LW( w )	( ( PL08_LOCAL * )&( w )->local_work[0] )
 
 #endif

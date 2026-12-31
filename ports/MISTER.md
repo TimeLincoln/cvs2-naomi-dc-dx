@@ -64,10 +64,13 @@ USA. In `games/cvs2/cvs2.cfg`:
 
 ## Controls
 
-Set the buttons once in the OSD (System, Define joystick buttons), like for any core. It asks for the game's own
+Set the buttons once in the OSD (System, Define CVS2 Pinedra buttons), like for any core. It asks for the game's own
 buttons in order: LP, MP, HP, LK, MK, HK (light, medium and heavy punch, then kick), Coin, Start, Test and Service,
 then HP2 and HK2, then Pause. HP2 and HK2 are a second heavy punch and kick for an eight-button stick or pad (L2 and
 R2, say). Test opens the arcade's own test program.
+
+Go through the whole list: the buttons are saved once it's done. A short press of the pad's OSD button skips one you
+don't need, and Enter on a keyboard finishes early. Holding the OSD button cancels, and nothing you set is kept.
 
 A pad you haven't set up yet plays like the cabinet, Y X L over B A R:
 
@@ -108,6 +111,9 @@ settings are still saved. Turn it back on before you report a bug.
 - `unlock = all`: open every hidden fighter, from the next start. On the arcade that's Evil Ryu, Orochi Iori, Shin
   Akuma and God Rugal; on the Dreamcast, Shin Akuma, God Rugal, the hidden stages and the options' secrets. The
   memory card only keeps what you've really won. It's also on the Game settings page below.
+- `match_type = 3on3` (or `single`): the arcade's other match types. 3 on 3 is three equal fighters each. Single is one
+  each, first to two rounds. `ratio` is the normal game.
+- `boss_rush = on`: fight the bosses one after another when you play alone, with no continues.
 - `osc = HOST:PORT`: send the fight's state over the network, for a scoreboard or stage lights on another machine
   (OSC.md in the source lists the messages). Off by default.
 - `crop = 24`: cut lines off the top and bottom (any number up to 120), so the rest fills more of an HDMI screen.
@@ -125,20 +131,38 @@ The game adds these lines at the end of the OSD's page:
   the Pause button. Not in netplay, while a replay plays, or in the test program.
 - **Game settings** has the arcade test program's settings, on two pages. They're saved the same way the test
   program saves them.
-  - Page 1, the game rules: difficulty, damage, timer speed and game speed, then free play, continue, join-in and
-    event. The battle type is there too once the test program's password has opened it.
-  - Page 2: sound, demo sound and **Volume** (0 to 100, `volume` in `cvs2.cfg`), then **Unlock all** (`unlock`,
-    above), **Crop** (above), **Region** (the board's country, above), **Test menu** (opens the arcade's test
-    program) and **Default settings**.
+  - Page 1, the game rules: difficulty, damage, timer speed, game speed, **Match type** and **Boss rush** (above),
+    then free play, continue, join-in and event.
+  - Page 2: sound, demo sound and **Volume** (0 to 100, `volume` in `cvs2.cfg`), then **Input delay** (below),
+    **Palettes** (custom colours, below), **Unlock bosses** (`unlock`, above), **Crop** (above), **Region** (the
+    board's country, above), **Test menu** (opens the arcade's test program) and **Default settings**.
 
-  To change page, pick the line above the footnote, or press left or right on Back. Free play and the volume change
-  straight away. Unlock all opens the fighters from the next game. The settings marked `*` take effect when the
-  game starts. Change one and it shows "(new)", then pick **Restart to take the changes** at the bottom of
-  the page. Settings you can't change right now are greyed out: in netplay, while a replay plays, or in the test
+  To change page, pick the line above the footnote, or press left or right on Back. Free play, the volume, the
+  input delay and the palettes change straight away. Unlock bosses and Boss rush work from the next game. The settings
+  marked `*` take effect when the game starts. Change one and it shows "(new)", then pick **Restart to take the
+  changes** at the bottom of the page. Settings you can't change right now are greyed out: in netplay, while a replay plays, or in the test
   program. The Dreamcast version keeps its game settings in its own Options, so its page has just the volume,
-  unlock all and crop.
+  input delay, palettes, unlock bosses, boss rush and crop.
 - **Netplay**, below.
 - **Restart the game** starts just the game again, not the MiSTer. In netplay it leaves the session first.
+
+### Input delay
+
+**Input delay** (`input_delay` in `cvs2.cfg`) makes the game get your stick and buttons 1 to 4 frames late. It's off by
+default. Use it to feel closer to an arcade cabinet, or to practise with the delay you get online. It's for local play:
+netplay ignores it and uses its own.
+
+### Custom colours
+
+You can give the fighters your own colours, from indexed PNGs like the ones PalMod and most galleries save.
+
+1. Make a folder named `palettes` in `games/cvs2`.
+2. Put the PNG in it, named after the fighter and the button you pick them with: `iori-hp.png`. The buttons are `lp`,
+   `mp`, `hp`, `lk`, `mk`, `hk`, `ppp` and `kkk`. Plain `iori.png` is used for every button that has no file of its own.
+
+In netplay, you and the other player see each other's colours. You don't need any files to see theirs. **Palettes** on
+the Game settings page chooses between everyone's colours (All), only yours (Mine), or none (Off). You can change it
+during a match.
 
 ### Speed
 
@@ -187,12 +211,19 @@ for the MiSTer. `games/cvs2/logs/wrapper.log` says `spd_quirk=N` when it's on.
 Two players over a LAN or the internet, against another MiSTer or a PC on the same release. Press F12, then go to
 the Netplay page:
 
+- **Play online:** opens the lobby on the game's own screen, where you find someone to play. The first time, scan the QR
+  code with your phone and sign in. Move with the stick; button 1 or Start chooses and button 2 goes back. You can host a
+  game and keep playing while you wait. **Connection** is on Relay, which keeps your IP address from the other player.
+  If the relay is ever off, it asks you both before playing directly. Finished games are listed on the lobby's website,
+  with your name only if you chose that when you signed up.
+  To leave a match, hold Start and Coin, or use this page.
+- **On screen:** what a match from the lobby shows at the top: nothing, names, names and ping, or all.
 - **Host a game:** the game restarts and waits (UDP port 7000), and the page shows a code to give the other player.
 - **Join on this network:** joins the first game hosted on your network.
 - **Join with a code:** enter the host's code, one character at a time.
 - **Mode** and **Input delay:** leave them on Rollback and Auto, which suit a LAN and the internet alike. Auto (prefer
   delay) gives a long-distance match fewer corrections for a little more delay, and Auto (prefer rollback) does the
-  opposite. Your delay only changes your own screen. No rollback is for a wired LAN tournament. The page explains
+  opposite. Your delay only changes your own screen. Delay mode is for a wired LAN tournament. The page explains
   each choice. Settings kept by an earlier release go back to these defaults once.
 
 Both players start a fresh game with the host's game and settings, and no saves are read or written. Your own game

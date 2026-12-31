@@ -205,7 +205,11 @@ static int pack_good(void) {
 }
 
 int dc_eng_ready(const char* disc_path) {
-    int ok = dc_eng_mount(disc_path) && pack_good();
+    int ok;
+    if (host_english) {
+        return 1;       /* the running game reads it: left open */
+    }
+    ok = dc_eng_mount(disc_path) && pack_good();
     dc_eng_unmount();
     return ok;
 }

@@ -988,7 +988,6 @@ Sint32 tk_lever_ck_tou( Uint8 *x, Uint8 *y, Uint8 cols, Uint8 rows, Sint8 *shut 
 		goto back ;
 	}
 	if( key == PDD_KEYUS_TAB ){
-		if( 0 ) shut ++ ;	/* left out of the build */
 		wait[0] = 20 ;
 		no = *y * 2 + *x ;
 		i = 0 ;
@@ -1005,15 +1004,14 @@ Sint32 tk_lever_ck_tou( Uint8 *x, Uint8 *y, Uint8 cols, Uint8 rows, Sint8 *shut 
 			last = cols * rows - 1 ;
 			goto back ;
 		}
-		if( key == PDD_KEYUS_TAB ){
-			if( 0 ) ;	/* left out of the build */
-			wait[0] = 10 ;
-			no = *y * 2 + *x ;
-			i = 0 ;
-			old = no ;
-			goto next ;
-		}
+		if( key != PDD_KEYUS_TAB ) goto stick ;
+		wait[0] = 10 ;
+		no = *y * 2 + *x ;
+		i = 0 ;
+		old = no ;
+		goto next ;
 	}
+stick :
 	if( tk_sw_on_ck( KEY_UP ) || net_kbd.key == PDD_KEYUS_UP ){
 		wait[1] = 20 ;
 		goto up ;
@@ -1057,7 +1055,8 @@ next :
 		if( no >= n ) no = 0 ;
 		else no ++ ;
 		if( !shut[no] ) goto found ;
-		if( ++ i > n ) goto found ;
+		i ++ ;
+		if( i > n ) goto found ;
 	}
 	if( no == 0 ) ;	/* never reached: the loop leaves by its gotos */
 	goto found ;
@@ -1066,11 +1065,11 @@ back :
 		if( !no ) no = last ;
 		else no -- ;
 		if( !shut[no] ) break ;
-		if( ++ i > n ) break ;
+		i ++ ;
+		if( i > n ) break ;
 	}
 found :
-	if( old == no ) goto none ;
-	if( 0 ) ;	/* left out of the build */
+	if( old == no ) return 0 ;
 	*x = no & 1 ;
 	*y = no >> 1 ;
 	goto moved ;
@@ -1150,7 +1149,6 @@ Sint32 tk_lever_ck4( Uint8 *p, Uint8 max, Uint8 mode, Sint8 *shut )
 	}
 	return 0 ;
 inc :
-	if( 0 ) goto dec ;	/* left out of the build */
 	i = 0 ;
 	no = *p ;
 	if( mode < SEL_UD_STOP ){
@@ -1158,7 +1156,8 @@ inc :
 			if( no == max ) no = 0 ;
 			else no ++ ;
 			if( !shut[no] ) break ;
-			if( ++ i > max ) break ;
+			i ++ ;
+			if( i > max ) break ;
 		}
 	}
 	else {
@@ -1166,7 +1165,8 @@ inc :
 			if( no == max ) no = max ;
 			else no ++ ;
 			if( !shut[no] ) break ;
-			if( ++ i > max ) break ;
+			i ++ ;
+			if( i > max ) break ;
 		}
 	}
 	if( *p == no ) return 0 ;
@@ -1179,7 +1179,8 @@ dec :
 			if( !no ) no = max ;
 			else no -- ;
 			if( !shut[no] ) break ;
-			if( ++ i > max ) break ;
+			i ++ ;
+			if( i > max ) break ;
 		}
 	}
 	else {
@@ -1187,7 +1188,8 @@ dec :
 			if( !no ) return 0 ;
 			no -- ;
 			if( !shut[no] ) break ;
-			if( ++ i > max ) break ;
+			i ++ ;
+			if( i > max ) break ;
 		}
 	}
 	if( *p == no ) return 0 ;

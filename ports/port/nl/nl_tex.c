@@ -731,6 +731,8 @@ void nl_tex_use(NL_TEX* t) {
 #define HASH_FIRST 16384
 #endif
 
+uint32_t nl_tex_changes;
+
 /* the texels are copied, so the game may reuse the memory */
 static int tex_load(NL_TEX* t, const NLthd* thd) {
     int w = thd->width, h = thd->height, kind = thd->type >> 8 & 0xff, levels = 0, same;
@@ -880,6 +882,7 @@ int nl_tex_load(NL_TEX* t, const NLthd* thd) {
     int r = tex_load(t, thd);
     note_origin(t, thd->address, thd->type, thd->width, thd->height, r);
     fl.tex_ns += fl_now() - f0;
+    nl_tex_changes += t->tex.serial != last_load[t - nl_tex].serial;
     last_load[t - nl_tex].serial = t->tex.serial;
     PROF_STOP(PZ_NL_TEX, t0);
     return r;
@@ -1188,6 +1191,7 @@ void nl_tex_frame(void) {
 }
 
 void nl_tex_free(NL_TEX* t) {
+    nl_tex_changes++;
 #ifdef __3DS__
     if (t->loaded && hash_ok[t - nl_tex] && t->bytes <= KEEP_ONE && kept_bytes + t->bytes <= KEEP_MOST && keep_freed()) {
         kept_freed[t - nl_tex] = 1;
@@ -1549,14 +1553,21 @@ static uint32_t argb(uint16_t c) {
 }
 
 void nlLoadCorePaletteData(void) {
+    static uint16_t changed[1024];
+    const uint16_t* pal = pal_work;
     int i;
-    if (pal_made_mode == pal_mode && memcmp(pal_made, pal_work, sizeof pal_work) == 0) {
+    if (nl_palette_show != NULL && pal_mode == 0) {
+        memcpy(changed, pal_work, sizeof changed);
+        nl_palette_show(changed);
+        pal = changed;
+    }
+    if (pal_made_mode == pal_mode && memcmp(pal_made, pal, sizeof pal_made) == 0) {
         return;
     }
     for (i = 0; i < 1024; i++) {
-        rd_palette[i] = argb(pal_work[i]);
+        rd_palette[i] = argb(pal[i]);
     }
-    memcpy(pal_made, pal_work, sizeof pal_work);
+    memcpy(pal_made, pal, sizeof pal_made);
     pal_made_mode = pal_mode;
     rd_palette_serial++;
 }

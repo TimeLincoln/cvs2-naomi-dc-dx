@@ -11,8 +11,8 @@ extern unsigned long strlen( const char *s ) ;
 
 extern void tk_eff_change( PLAYER_WORK *w, Sint16 no ) ;
 extern void tk_bright_sub( PLAYER_WORK *w ) ;
-extern void tk_kettei_sub( PLAYER_WORK *w ) ;
-extern Sint8 tk_lever_ck( Uint8 *p, Uint8 a, int b ) ;	/* a choice moved by the keys */
+extern Sint32 tk_kettei_sub( PLAYER_WORK *w ) ;
+extern Sint32 tk_lever_ck( Uint8 *p, Uint8 max, Uint8 mode ) ;	/* a choice moved by the keys */
 extern void tk_bg_set( void ) ;
 extern Sint16 tk_sw_on_ck( int key ) ;
 extern void kbdExecServer( void ) ;

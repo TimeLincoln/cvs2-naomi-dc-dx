@@ -164,4 +164,7 @@ int sdl_ask_english(const char* text);   /* the English patch: 1 install, 0 Japa
 void sdl_stop(const char* text);
 void sdl_progress(const char* text, uint32_t done, uint32_t total);     /* a one-time job's screen, with a bar */
 
+/* main_sdl.c's: how much longer (or shorter) netplay's frames are now, as a part; their sound with them */
+double pace_part(void);
+
 #endif

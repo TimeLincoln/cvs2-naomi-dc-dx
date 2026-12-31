@@ -1517,12 +1517,11 @@ static Uint16 edit_sp_set_00( Uint16 c )
 {
 	Uint8 v[3] ;
 	Uint8 shift[4] = { 10, 5, 0 } ;
-	Uint16 g ;
+	Uint16 g = 0 ;
 	Uint16 n ;
 	Sint16 i ;
 
 	for( i = 0 ; i < 3 ; i ++ ) v[i] = c >> shift[i] & 31 ;
-	if( 0 ) g = ( v[0] + v[1] + v[2] ) / 3 ;	/* left out of the build */
 	g = ( v[0] + v[1] + v[2] ) / 3 ;
 	n = 0x8000 ;
 	for( i = 0 ; i < 3 ; i ++ ) n |= g << shift[i] ;
@@ -1655,10 +1654,8 @@ static void mes_window( Sint8 no, int yesno )
 
 	lines = ce_msg_lines[no] ;
 	x0 = 120.0f ;
-	y = 200.0f ;
-	y0 = y ;
+	y0 = y = 200.0f ;
 	font_col_set( FONT_WHITE ) ;
-	if( 0 ) font_col_set( FONT_WHITE ) ;	/* left out of the build */
 	for( i = 0 ; i < lines ; i ++, y += 20.0f ){
 		len = strlen( ce_msg_tbl[no][i] ) ;
 		x = ( 40 - len ) * 5 + x0 ;
@@ -1672,7 +1669,7 @@ static void mes_window( Sint8 no, int yesno )
 	h = lines * 20.0f ;
 	if( yesno ){
 		mes_yesno_put( y + 20.0f ) ;
-		h += 40.0f ;
+		h = h + 40.0f ;
 	}
 	mes_window_sub( 114.0f, y0 - 6.0f, 11.0f, 412.0f, h + 12.0f, 0xff000000 ) ;
 	mes_window_sub( 112.0f, y0 - 8.0f, 11.1f, 416.0f, h + 16.0f, 0xffffffff ) ;

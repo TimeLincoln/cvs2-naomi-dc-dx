@@ -13,6 +13,6 @@ typedef struct {
 	Uint8	unk_3cc ;
 	Uint8	em_land_flag ;	/* 3cd: set once the opponent thrown by special move 6 has landed */
 } PL18_LOCAL ;
-#define	PL18_LW( w )	( ( PL18_LOCAL * )( w )->local_work )
+#define	PL18_LW( w )	( ( PL18_LOCAL * )&( w )->local_work[0] )
 
 #endif

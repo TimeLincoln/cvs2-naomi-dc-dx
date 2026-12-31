@@ -16,6 +16,6 @@ typedef struct {
 	Sint8	win_step ;	/* 3d2: the step of her flying win pose */
 	Uint8	unk_3d3 ;
 } PL0E_LOCAL ;
-#define	PL0E_LW( w )	( ( PL0E_LOCAL * )( w )->local_work )
+#define	PL0E_LW( w )	( ( PL0E_LOCAL * )&( w )->local_work[0] )
 
 #endif

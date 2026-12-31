@@ -32,6 +32,7 @@
 #include "naomi_state.h"
 #include "rd.h"
 #include "coro.h"
+#include "guest.h"
 #include "prof.h"
 #include "nl_port.h"
 #include "snd.h"
@@ -268,6 +269,8 @@ int naomi_map_ram(void) {
 #elif defined(__PSP__)
     extern int psp_ram_mapped;      /* taken before newlib's heap (port/psp/psp_mem.c) */
     return psp_ram_mapped;
+#elif defined(__wasm__)
+    return 1;       /* the machine's own memory, which the linker keeps clear of there */
 #elif defined(__linux__)
     void* want = (void*)(uintptr_t)NAOMI_RAM_BASE;
     void* p = mmap(want, NAOMI_RAM_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
@@ -320,6 +323,21 @@ static void init_data(void) {
     }
 }
 
+#ifdef __wasm__
+/* the coroutine and its stacks are the host's (guest.h) */
+static int state_on;
+int board_resim;
+unsigned board_runs;
+
+static void game_entry(void* arg) {
+    (void)arg;
+    program->main();
+    host_log("the game's main() returned");
+    for (;;) {
+        w64_coro_wait(0);
+    }
+}
+#else
 /* rollback (naomi_state.c): where the game waits for the vertical blank, and how deep its stack is there */
 static void* wait_jb[5];
 static char* wait_low;
@@ -339,6 +357,8 @@ static void game_entry(void* arg) {
     }
 }
 
+#endif
+
 /* the game's deepest use is about 29 KB */
 #if defined(__3DS__) || defined(__PSP__)
 #define GAME_STACK (256u << 10)
@@ -350,9 +370,13 @@ void board_start(const HOST_PROGRAM* prog) {
     program = prog;
     HOST_CRUMB("init_data");
     init_data();
+#ifdef __wasm__
+    w64_coro_make(game_entry, GAME_STACK);
+#else
     host_coro = coro_self();
     HOST_CRUMB("coro_create");
     game_coro = coro_create(game_entry, NULL, GAME_STACK);
+#endif
     HOST_CRUMB("board started");
 }
 
@@ -371,7 +395,11 @@ static const HOST_PROGRAM* jump;
 void naomi_jump_to(const HOST_PROGRAM* prog) {
     jump = prog;
     for (;;) {
+#ifdef __wasm__
+        w64_coro_wait(0);
+#else
         coro_switch(host_coro);
+#endif
     }
 }
 
@@ -393,10 +421,14 @@ void board_stop(void) {
         stop_fn();
     }
     frame_fn = NULL;
+#ifdef __wasm__
+    w64_coro_drop();
+#else
     if (game_coro != NULL) {
         coro_delete(game_coro);
         game_coro = NULL;
     }
+#endif
     jump = NULL;
     intr[0] = intr[1] = NULL;
     naomi_rom_close();
@@ -517,7 +549,11 @@ void naomi_run_frame(void) {
     if (board_resim) {
         rd_discard = 1;             /* a frame run again is not drawn */
     }
+#ifdef __wasm__
+    w64_coro_run();
+#else
     coro_switch(game_coro);
+#endif
     if (board_resim) {
         rd_discard = discard;
     }
@@ -542,6 +578,7 @@ void host_poll(void) {
     }
 }
 
+#ifndef __wasm__
 /* the lowest byte of its caller's frame, or near it */
 static __attribute__((noinline)) char* stack_low(void) {
     volatile char c = 0;
@@ -598,6 +635,8 @@ static __attribute__((noinline)) void wait_deep(void) {
     }
 }
 
+#endif
+
 void nlWaitVSync(void) {
     static int trace_at = -2;
     if (trace_at == -2) {
@@ -614,6 +653,9 @@ void nlWaitVSync(void) {
         host_present();
     }
     GZ_OUT();
+#ifdef __wasm__
+    w64_coro_wait(state_on);
+#else
     if (!state_on) {
         coro_switch(host_coro);
         return;
@@ -632,6 +674,7 @@ void nlWaitVSync(void) {
             wait_deep();
         }
     }
+#endif
 }
 
 void board_state_on(void) {
@@ -645,6 +688,23 @@ void board_clear(void) {
     memset(backup, 0, n);
 }
 
+#ifdef __wasm__
+int board_waited(void) {
+    return w64_coro_waited();
+}
+
+size_t board_stack_used(void) {
+    return w64_stack_used();
+}
+
+size_t board_stack_save(void* to) {
+    return w64_stack_save(to);
+}
+
+void board_stack_load(const void* from, size_t n) {
+    w64_stack_load(from, n);
+}
+#else
 int board_waited(void) {
     return wait_low != NULL;
 }
@@ -671,6 +731,7 @@ void board_stack_load(const void* from, size_t n) {
     memcpy(wait_low, (const char*)from + sizeof wait_jb, n);
     state_jump = 1;
 }
+#endif
 
 /* a stack saved in another run: the words in it (and in the jump buffer) that point into that run's stack move to this
    one's, for the stack is where malloc put it */

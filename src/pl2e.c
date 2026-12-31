@@ -2125,7 +2125,7 @@ static void pl2e_spc5( PLAYER_WORK *w )
 	Sint16 x ;
 
 	if( -- w->timer1 == 0 ){
-		w->routine_3 ++ ;
+		w->routine_3 = w->routine_3 + 1 ;
 		pl_char_move( w ) ;
 		em->down_flag = 1 ;
 		land_pos_set( em ) ;
@@ -2133,7 +2133,6 @@ static void pl2e_spc5( PLAYER_WORK *w )
 		ef_phit_set( w, x, +32 + ( Rnd() & 31 ) ) ;
 		catch_out2( w, 87 ) ;
 		gouki_mp_off( em ) ;
-		if( 0 ) gouki_mp_off( em ) ;	/* left out of the build */
 		CpSnd_pl_vo_Req( w, 25 ) ;
 		if( pl_finishes( em ) ){
 			w->routine_0 = PL_FIGHT ;

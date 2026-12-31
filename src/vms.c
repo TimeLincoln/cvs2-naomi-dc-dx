@@ -892,7 +892,6 @@ void vms_init( void )
 	syTmrGenSetClock( 4 ) ;
 	syTmrGenStart() ;
 	buInit( 122, 0xff, NULL, vms_callback_set ) ;
-	if( 0 ) ;	/* left out of the build */
 	unk_0C1C4848[3] = unk_0C1C4848[2] = unk_0C1C4848[1] = unk_0C1C4848[0] = 0 ;
 	vms_groove_no = vms_col_no = unk_0C1C4850 = unk_0C1C484C = 0 ;
 }

@@ -57,12 +57,21 @@ typedef struct {
     int16_t max_timer, orig_combo_timer;    /* MAX's frames left (S, N, K), the A groove's Original Combo's */
     int8_t be_flag, pl_type, groove_no, groove_type, cpu_flag, round_win_cnt, guard_point;
     uint8_t stun_point, stun_max, ko_flag;
+    uint8_t combo_most;                     /* the hits of the round's longest combo */
+    int8_t team_no, team_cnt;               /* the member fighting, 0 the first, of how many */
+    int8_t team_type[4], team_ratio[4];     /* the members in the order they fight, and their ratios (1 to 4) */
+    int8_t pl_color;                        /* the colour picked: 0 to 7, 8 the Dreamcast's edited one */
+    int8_t member_type[4], member_color[4]; /* the team in the order picked, and their colours, -1 none yet */
+    const uint16_t* colors;                 /* its file's colours: 8 sets of 6 rows of 16 (custom_color.c), NULL before one is loaded */
 } HOST_FIGHTER;
 
 typedef struct {
     HOST_FIGHTER pl[2];
     int16_t round_time;
     int8_t round_no, round_over, time_over, winner, round_result, battle_type;
+    int8_t versus;                          /* two people's fight */
+    int8_t decided, game_won;               /* the round's winner is known; the sides that won the game with it, a bit each */
+    int8_t finish;                          /* the finishing blow's effect: 0 none, from 2 a super's */
 } HOST_FIGHT;
 
 /* port/game/program.c: the arcade's game (arc) and test program (test), the Dreamcast's program (dc) */
@@ -94,6 +103,10 @@ enum { HOST_COUNTRY_AUTO, HOST_COUNTRY_USA, HOST_COUNTRY_JAPAN, HOST_COUNTRY_EXP
        HOST_COUNTRY_AUSTRALIA, HOST_COUNTRIES };
 extern const char* const host_country_names[HOST_COUNTRIES];   /* the words above, in HOST_COUNTRY_ order */
 int host_country_parse(const char* s);      /* a HOST_COUNTRY_, or -1 for anything else */
+enum { HOST_MATCHES = 3 };
+extern const char* const host_match_names[HOST_MATCHES];
+int config_match_type(void);                /* cvs2.cfg's match_type, or -1 (unset) */
+int config_boss_rush(void);
 int config_country(void);                   /* cvs2.cfg's country, which the next start takes (auto if unset) */
 /* what the restarts leave as it is (restart.c, outside the host's data): the disc asked for (a front end's version
    setting; NAOMI_AUTO takes the one found, GDL-0007A when both are there), the arcade's two games, and the one
@@ -196,6 +209,8 @@ extern int host_netplay;            /* a netplay match (restart.c): no files of 
 extern int host_cheats;             /* HOST_CHEAT_*: infinite vitality and gauge for each side, and time (s_play.c) */
 /* vitality and gauge for each side alone (s_play.c's CHEAT_*: the same bits), and the clock */
 enum { HOST_CHEAT_VITAL_P1 = 1, HOST_CHEAT_VITAL_P2 = 2, HOST_CHEAT_GAUGE_P1 = 4, HOST_CHEAT_GAUGE_P2 = 8, HOST_CHEAT_TIME = 16 };
+extern int host_match_type;         /* match_type, the arcade's: 0 ratio, 1 3 on 3, 2 single, -1 the test menu's */
+extern int host_boss_rush;          /* boss_rush = on */
 void host_set_freeplay(int on);     /* and switched while the game runs */
 void* host_user_eeprom(void);       /* the game's settings, as the EEPROM keeps them (nl_am.c), or NULL */
 void* host_user_backup(void);       /* and its book-keeping, as the backup memory does */
@@ -243,6 +258,10 @@ int dc_eng_mount(const char* disc_path);
 void dc_eng_unmount(void);
 int dc_eng_file(const char* name, uint32_t* lba, uint32_t* bytes);
 void dc_eng_hold(int held);         /* 1: the disc's own files read, as if the pack were not mounted */
+extern int host_loads_now;          /* netplay: no load of the Dreamcast's read over several frames */
+extern int host_mixed_text;         /* netplay: one side plays the Dreamcast in English, the other in Japanese */
+extern int host_net_menu;           /* the front has a netplay screen to open now, for the Dreamcast's NETWORK MODE */
+extern int host_net_ask;            /* NETWORK MODE chosen: the front opens it */
 extern int host_english;            /* language = en: the English patch's files and text (dc_eng.c) */
 extern int host_english_found;      /* its .dcp or pack at the last Dreamcast start (the PC's start.c) */
 const char* dc_eng_find(const char* disc_path);     /* a 1.2 .dcp there or beside the program, or NULL */
@@ -341,7 +360,9 @@ const char* pick_message(void);         /* why none can run ("" when the player 
 enum { PICK_QUIT, PICK_NO_DATA, PICK_NO_ARCADE, PICK_NO_DC, PICK_BAD_DISC, PICK_NO_ROOM };
 int pick_why(void);                     /* why pick_game or start_game gave up: a PICK_ */
 const char* config_get(const char* key);             /* cvs2.cfg's, or NULL */
-double config_rate(void);                            /* the game's frames a second: rate, or CVS2_FPS; 0 unpaced */
+double config_rate(void);                            /* the game's frames a second: rate (dc_rate), or CVS2_FPS; 0 unpaced */
+const char* config_rate_word(void);                  /* cvs2.cfg's rate for this version, or NULL */
+void config_rate_set(const char* value);             /* kept as rate, or the Dreamcast's as dc_rate */
 int config_on(const char* key);                      /* cvs2.cfg's key: 1 on, 0 off, -1 auto or not set */
 void config_read(void);                              /* cvs2.cfg read now, before pick_game reads it */
 int config_log_off(void);                            /* log = off (or CVS2_LOG=off): no log file */
@@ -361,6 +382,8 @@ int game_discs(void);                     /* the arcade discs found, as naomi_ro
 enum { GAME_0007A, GAME_0008, GAME_DC, GAME_DC_EN, GAMES };
 int game_offer(void);                     /* the host's: the game this side would play */
 int game_take(int game);                  /* the joining side's: 0 when its data isn't here */
+int game_english(void);                   /* 1: this side plays the Dreamcast version in English */
+void game_put_back(void);                 /* after the match: this side's own again */
 uint64_t game_data_id(void);              /* the running game's data, the same where the data is the same */
 /* memory the caller can do without: NULL when there is none. On the 3DS any other allocation that fails stops
    the program with host_out_of_memory. */

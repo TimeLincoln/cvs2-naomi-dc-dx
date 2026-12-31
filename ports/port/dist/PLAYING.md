@@ -56,21 +56,27 @@ game's own window, so it works with a controller in Steam's Game Mode.
     SKIP, or Start until it says FINISH, and let go (a quick press sets them like any other button). Delete puts a
     control back to its default.
     DEFAULT CONTROLS puts back all of one player's.
-  - SETTINGS: the sound, free play, UNLOCK ALL, REGION, the test menu, REMIND ME and a restart. A setting marked `*` takes
-    effect from the next start. Change one and it shows (NEW), and RESTART THE GAME becomes RESTART TO TAKE THE
-    CHANGES.
-  - DISPLAY: the renderer, the picture, the scale and full screen, and the game's speed (RATE), VSYNC and VRR. These
-    work right away. Below them are the retro filters and the overlays (hitboxes, frame data, input history).
+  - SETTINGS: the menus' language, free play, UNLOCK BOSSES, BOSS RUSH, MATCH TYPE, REGION, the version, the cheats,
+    the test menu, REMIND ME and a restart. A setting marked `*` takes effect from the next start. Change one and it
+    shows (NEW), and RESTART THE GAME becomes RESTART TO TAKE THE CHANGES.
+  - DISPLAY: the renderer, the picture, PALETTES (custom colours, below), the scale and full screen, and the game's
+    speed (RATE), VSYNC, VRR and INPUT DELAY. These work right away. Below them are the retro filters and the overlays
+    (hitboxes, frame data, input history).
+  - SOUND: the volume, where the sound goes, and LIMIT.
   - NETPLAY: host or join a game, and its mode and input delay (see [Netplay](#netplay)).
   - STATES: ten save state slots, each with a picture of the frame it was saved at. Enter (A on a pad) loads the slot,
     S (X) saves into it and Delete (Y) clears it. Loading closes the menu.
+- F5 in the menu, or Y on a pad: English or Japanese menus (日本語 / English). The button at the top right does the
+  same. The menus start in your computer's language. On the MiSTer it's button 3 in the lobby.
 - F2: the arcade's test button. It opens the arcade's own test menu (its settings, book-keeping and board tests),
   using player 1's controls. Pick EXIT to go back to the game.
-- F3: frame times.
-- F5: save a state into the chosen slot. F8: load it. F6 and F7: the slot before and after (the menu's STATES tab shows
-  them all). Each state is a file in a `states` folder next to the game (about 10 MB), so it is still there the next time
-  you start the game and load it, from any point (the title screen is enough). A state belongs to the program that
-  saved it: after you update or rebuild the game, the old files no longer load. Not in netplay.
+- F3: frame times. In a netplay match, it changes what shows at the top instead: nothing, names,
+  names and ping, or all.
+- F5 (outside the menu): save a state into the chosen slot. F8: load it. F6 and F7: the slot before and after (the
+  menu's STATES tab shows them all). Each state is a file in a `states` folder next to the game (about 10 MB), so it
+  is still there the next time you start the game and load it, from any point (the title screen is enough). A state
+  belongs to the program that saved it: after you update or rebuild the game, the old files no longer load. Not in
+  netplay.
 - P or Pause: pause, and press again to carry on. P only works if no control uses it. Not in netplay.
 - F9: switch between the arcade and the Dreamcast.
 - F10: scaling (integer, fit, stretch).
@@ -147,6 +153,25 @@ The timer, gauges, text and menus:
 - `smooth`: smoothed.
 - `sharp`: the same as the sprites.
 
+### Custom colours (`custom_colors`)
+
+You can give the fighters your own colours.
+
+1. Find or make a PNG of the fighter in the colours you want. It has to be an indexed PNG, which carries its own list
+   of colours. PalMod saves these, and so do most galleries. Save the original picture, not a screenshot or a preview.
+2. Put it in a folder named `palettes`, beside `cvs2.cfg`.
+3. Name it after the fighter and the button you pick them with: `iori-hp.png`. The buttons are `lp`, `mp`, `hp`, `lk`,
+   `mk`, `hk`, `ppp` and `kkk`. Plain `iori.png` is used for every button that has no file of its own.
+
+In netplay, you and the other player see each other's colours, with nothing to download. F4, or PALETTES under
+DISPLAY, picks whose you see:
+
+- `all` (default): everyone's.
+- `mine`: only yours.
+- `off`: nobody's. Yours aren't sent to the other player either.
+
+If a file isn't used, `cvs2.log` says why.
+
 ### The window
 
 - `scale` (also F10 or F1's SCALE): how the picture fits the window.
@@ -175,6 +200,8 @@ The timer, gauges, text and menus:
   - `arcade`: the arcade board's speed, a touch slower.
   - `arcade15`: the board on a 15 kHz arcade monitor, slower again.
   - or a number of frames a second, from 57 to 61.
+- `dc_rate`: the Dreamcast version's own speed. F1's RATE sets it when you're playing that version. Without it, the
+  Dreamcast version runs at `rate` too.
 
 With exclusive full screen on a G-Sync or FreeSync display, every frame is shown once, at the game's own speed. A
 normal 60 Hz display shows a frame twice now and then.
@@ -193,6 +220,32 @@ If you have both arcade discs, F1's ARCADE DISC picks one, from the next start:
 
 `freeplay = on` (or F1's FREE PLAY) lets you start games with START, no coins. It works right away.
 
+### Match type (`match_type`, the arcade)
+
+The arcade has three kinds of match, which it normally hides behind passwords in the test menu. F1's MATCH TYPE sets it
+too. It takes effect from the next start.
+
+- `ratio`: the normal game. Your team shares 4 points.
+- `3on3`: three fighters each, all of equal strength.
+- `single`: one fighter each, first to win two rounds.
+
+On the Dreamcast, pick it in the game's own menus.
+
+### Boss rush (`boss_rush`)
+
+`boss_rush = on` (or F1's BOSS RUSH) makes your games against the computer a run of bosses that ends with Shin Akuma or God
+Rugal. There are no continues. It works from the next game, with any match type. On the Dreamcast it's for arcade mode.
+It's off in netplay.
+
+### Input delay (`input_delay`)
+
+`input_delay = 2` (or F1's INPUT DELAY, under DISPLAY) makes the game get your stick and buttons 2 frames late. Pick 1 to
+4, or 0 for none, which is the default. It works right away.
+
+The arcade board takes longer than this port to show what you press, so this gets you closer to how a cabinet feels. It's
+also handy for practising with the delay you get online. It's for local play: netplay ignores it and uses its own
+**Input delay**.
+
 ### Country (`country`, the arcade)
 
 The country the arcade board is set to. It changes the text and a few rules, like the fighters' Japanese names or
@@ -207,7 +260,7 @@ Fightcade's board is set to Japan. Changing the country resets the arcade's own 
 
 ### Unlock (`unlock`)
 
-`unlock = all` (or `on`, `yes`, `1`, or F1's UNLOCK ALL) opens everything the game keeps hidden, from the next game
+`unlock = all` (or `on`, `yes`, `1`, or F1's UNLOCK BOSSES) opens everything the game keeps hidden, from the next game
 on. `earned` (the default, also `off`) keeps only what you've won. The log says which one each game is using.
 
 - On the arcade: Evil Ryu, Orochi Iori, Shin Akuma and God Rugal on the select screen. The arcade never lets anyone
@@ -291,6 +344,9 @@ and leaves your disc untouched. You can delete the `.dcp` afterwards.
 - `language = en`: English, the default when the patch is found (installs the patch first if its `.dcp` is there).
 - `language = ja`: Japanese.
 
+Online, each player sees their own language: someone playing in English can play someone in Japanese, and only the one
+who wants English needs the patch.
+
 F1's DC LANGUAGE sets it too, from the next start. The patch only works on the Japanese disc, version 1.001 as
 Redump has it. Any other disc, or one that's already patched, plays as it is.
 
@@ -327,14 +383,46 @@ Two players can play over a LAN or the internet, each with their own player 1 co
 (delay-based only; see 3DS.md).
 
 Both players need the same release and the game data for whatever the host is playing. Netplay always starts from
-the game's defaults and doesn't touch your saves. The host's unlock, free play and country settings are used. F1, F2,
+the game's defaults and doesn't touch your saves. The host's match type, unlock, free play and country settings are used, and boss rush is off.
+**Play online** has the match type and the bosses in its own settings, and shows what each host has chosen
+(+B means the bosses are unlocked). F1, F2,
 F9 and the pause are off during a match; Escape leaves.
 
-Only play with people you trust. Going through a relay (below) also hides your address from them.
+Matches from **Play online** go through our relay, so the other player can't see your IP address. In every other kind of
+match they can, so only play those with people you trust, or use a relay of your own (below).
 
-**From the game:** press F1 and go to the **NETPLAY** tab.
+**From the game:** press F1 and go to the **NETPLAY** tab. On the Dreamcast version, choosing **NETWORK MODE** in the
+game's own menu opens it too.
 
-- **Host:** the game restarts and waits, showing your code. Ctrl+C (or Y on a pad) copies it. Send it to the other
+- **Play online:** the lobby, where you find someone to play. The first time, scan the QR code or open the address
+  shown, and sign in. You see everyone who's there and whether they're hosting, idle, busy or
+  playing. Join someone who's hosting, challenge someone who's idle, or host a game and keep playing while you wait.
+  Turn **Challenges** off to show as busy. If you turn someone down, they have to wait before asking again: 5
+  seconds, 5, 10, then 30 each time. You can also ignore them, for this session or forever, when they ask or by picking
+  them in the list. Pick them again to stop ignoring them. When someone wants to
+  play, you choose **Play** or **Not now**. The pings by each game are
+  guesses from where you both are: through the relay, then direct in brackets. The real one shows in the match. After a match you're both back in the lobby. **Connection** is how your
+  matches connect: **Relay** hides your IP address. **Direct** can have a lower ping, but you can see each other's IP
+  address. It's only used when you've both chosen it. When direct would be much better, you can also pick **Join direct**
+  for that match alone, and the other player picks **Play direct** or **Play by relay**. If the relay is ever off, the game asks you both if you'd like to play
+  directly instead, and only goes ahead if you both say yes.
+- **Private lobby:** in the lobby, pick **Private lobby** to make one, and give your friends its code. They pick
+  **Private lobby** too and put the code in. Only the players in it see each other, and you stay in it between matches
+  until you leave. If you made it, you can also kick a player from it: pick them in the list. A code is also a combo
+  of eight moves, like up, up, down, HK: pick **Enter a combo** and do it with the buttons you play with. On a PC,
+  CTRL+C copies both and CTRL+V pastes either. It closes ten minutes after everyone's gone, or after two hours with no
+  match and nobody new. Its games aren't listed on the website: only the two who played can see them, on their
+  account's **Your matches** page.
+- **Watch:** matches being played have a small TV beside them. Pick one and choose **Watch**. It runs a few seconds
+  behind the players. **Replays** lists finished matches, and left and right pick which game to start from. Start or
+  your first attack button pauses, and holding Down leaves. Turn **Spectators** off if you don't want to be watched:
+  both players have to allow it.
+- **Your sign-in** is in `lobby.key` next to the game. Don't share that file, or a copy of the folder with it in.
+- **Game stats:** games you finish from **Play online** are listed on the lobby's website: who played, who won, and each
+  round's result, time left and longest combo. The player you fought always sees your name. Only game stats and your player name are shown, never your email or
+  anything private. You choose whether to show your name when you sign up, and you can change it on your account page. If
+  you don't, you're "Anonymous".
+- **Host:** the game waits, showing your code. Ctrl+C (or Y on a pad) copies it. Send it to the other
   player. On the same network they don't need it.
 - **Join on this network:** joins the first game hosted on your network.
 - **Join with code or IP:** paste (Ctrl+V) or type the host's code, or an `IP:PORT`, and press Enter. On a pad, press
@@ -346,6 +434,9 @@ Only play with people you trust. Going through a relay (below) also hides your a
   A change makes the joining player ready again. Escape (B) leaves. If the joining player can't play what the host
   chose (its data isn't here), the lobby says so and the host can't start until it is changed.
 - **Mode** and **Input delay:** see "Which settings?" below. The defaults suit most matches.
+- **Show stats:** each player's name and connection, at the top of the screen. Choose none, names,
+  names and ping, or all. F3 goes through them during a match. The ping is green up to 60 ms, yellow
+  up to 120 and red above that. `R` is how many frames rollback just had to guess, and `D` is the input delay in frames.
 
 If a router blocks the joining player, their screen shows a code of its own. The host pastes it into **Their code**,
 and then both routers let each other through.
@@ -355,8 +446,14 @@ and then both routers let each other through.
 
 - `cvs2 --host` or `cvs2 --host PORT`: host.
 - `cvs2 --join CODE`, `cvs2 --join IP:PORT` or `cvs2 --join lan`: join.
-- `cvs2 cvs2://join/CODE`: opens the F1 menu's NETPLAY tab with the code filled in. Press Enter to join. A
-  `cvs2://` link handler can pass this to the game.
+- `cvs2 cvs2://join/CODE`: opens the F1 menu's NETPLAY tab with the code filled in. Press Enter to join.
+- `cvs2 cvs2://lobby`: opens the online lobby. `cvs2://lobby/CODE` opens a private one.
+- `cvs2 cvs2://watch/CODE`: watches a match or its replay.
+- `cvs2 --replay FILE`: plays a replay file. You can also drop the file on the game.
+
+**Links on web pages:** turn on **Web links** in F1's NETPLAY tab, and `cvs2://` links open this copy of the game. It's
+off until you turn it on. A link only opens the lobby, fills in a code or shows a match to watch. It never joins or starts a match for you.
+On Linux it needs the AppImage. If you move the game to another folder, turn it on again there.
 
 **In `cvs2.cfg`**, for a machine that should always host or join:
 
@@ -369,9 +466,14 @@ and then both routers let each other through.
   router and want people to join by IP. On a LAN or a VPN (Radmin, Hamachi) you don't need it.
 - `net_relay = ADDRESS`: host through a relay (someone's server running `cvs2-relay`). Your code becomes the
   relay's, so the other player never sees your address. A relay also gets past routers that block a direct game.
-- `net_mode = delay`: no rollback (see below).
+- `net_mode = delay`: Delay, with no rollback (see below).
 - `net_delay`: `auto` (the default), `auto_delay` (prefer delay), `auto_rollback` (prefer rollback), or a fixed 0 to
   10 frames (see below).
+- `net_watch = off`: nobody can watch your lobby matches, live or after.
+- `replays = on`: keeps each netplay match as a small file in the `replays` folder beside the game.
+- `net_challenges = off`: in the lobby, nobody can challenge you unless you host.
+- `menu_language`: the menus' language, `en`, `ja` or `auto` (the computer's, the default).
+- `net_stats`: what shows at the top of a match: `off`, `names`, `ping` (names and ping) or `all` (the default).
 - `net_delay_most`: the most delay plain `auto` picks. 2 by default, or 3 on a screen of 120 Hz or more, which shows
   each frame sooner, so the extra frame feels about the same.
 - `net_prediction`: how many frames rollback can guess ahead (8 by default).
@@ -404,7 +506,7 @@ arrives, and corrects the picture if the guess was wrong.
 Your delay only changes your own screen. The other player's game is the same whatever you pick, so each of you can
 choose your own.
 
-**No rollback** makes each frame wait for the other player's input. Nothing is ever corrected, but a late packet
+**Delay** makes each frame wait for the other player's input. Nothing is ever corrected, but a late packet
 pauses the game. It's for a wired LAN tournament, with Input delay on 1. If either side picks it, both play it, with
 the longer of the two delays. A 3DS always plays this way.
 
@@ -457,6 +559,8 @@ audio_exclusive = on
 
 - **Speed:** `rate = arcade` is the board's speed on a normal arcade monitor. Use `arcade15` for a 15 kHz monitor.
 - **Every frame shown once:** use exclusive full screen with `vrr = on` on a G-Sync or FreeSync display.
+- **Input delay:** the board shows your input a little later than this port does. `input_delay = 2` is a good place to
+  start. We haven't measured a real board yet, so go by feel.
 - **The board's pixels:** `scale = integer` keeps every pixel the same size, with black around it like a cabinet's
   bezel. `resolution = 1` and `aa = 1` draw at the board's 640 by 480, 3D included. `resolution = auto` keeps the
   2D the same and only sharpens the 3D.
@@ -467,8 +571,8 @@ audio_exclusive = on
 
 ## Updates
 
-On PC and Linux, the game checks GitHub once a day for a newer release. If there is one, it asks when the game
-starts: UPDATE NOW, LATER, or DON'T REMIND ME. F1 also shows it at the top right on every tab, with UPDATE NOW,
+On PC and Linux, the game checks GitHub for a newer release each time it starts. If there is one, it asks: UPDATE
+NOW, LATER, or DON'T REMIND ME. F1 also shows it at the top right on every tab, with UPDATE NOW,
 whatever you picked. Press up from a tab's top row to reach it, or click it.
 
 UPDATE NOW downloads the release, checks its signature, installs it over this copy, and restarts the game. Your
@@ -478,10 +582,11 @@ that only the maintainer holds, not GitHub, so a package changed on GitHub after
 The game can't update itself in a folder it can't write to, or on Linux when it isn't run from its AppImage. Then
 UPDATE NOW offers the releases page instead.
 
+- F1's CHECK NOW, under SETTINGS, looks for a newer release straight away.
 - F1's REMIND ME (or `update_remind = off` in `cvs2.cfg`) turns off the question at the start. F1 still shows a new
   release.
-- `update_check = off` stops the daily check altogether. The check asks GitHub over HTTPS, so GitHub sees your IP
-  address, as with any web page. Its answer is kept in `update_check.txt` beside the executable.
+- `update_check = off` stops the check at the start. CHECK NOW still works. A check asks GitHub over HTTPS, so
+  GitHub sees your IP address, as with any web page.
 
 ## Saves
 

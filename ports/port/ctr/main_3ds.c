@@ -1555,6 +1555,11 @@ int main(int argc, char** argv) {
             }
             continue;
         }
+        host_net_menu = !netting();
+        if (host_net_ask) {     /* the Dreamcast's NETWORK MODE */
+            host_net_ask = 0;
+            net_req = 1;
+        }
         if (net_req && !netting()) {
             net_req = 0;
             if (!net_page(NULL)) {

@@ -13,6 +13,6 @@ typedef struct {
 	Sint16	bounce_flag ;	/* 3c8: the Gigantic Pressure's bounce along the ground */
 	Uint8	unk_3ca ;
 } PL19_LOCAL ;
-#define	PL19_LW( w )	( ( PL19_LOCAL * )( w )->local_work )
+#define	PL19_LW( w )	( ( PL19_LOCAL * )&( w )->local_work[0] )
 
 #endif

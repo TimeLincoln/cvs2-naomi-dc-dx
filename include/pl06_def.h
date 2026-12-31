@@ -13,6 +13,6 @@ typedef struct {
 	Uint8	keep_flag ;	/* 3ca: set when a punch keeps the slaps going */
 	Uint8	unk_3cb ;
 } PL06_LOCAL ;
-#define	PL06_LW( w )	( ( PL06_LOCAL * )( w )->local_work )
+#define	PL06_LW( w )	( ( PL06_LOCAL * )&( w )->local_work[0] )
 
 #endif

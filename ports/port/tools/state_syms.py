@@ -1,7 +1,9 @@
 """The game's data, name by name, for a state checksum that every host makes the same (naomi_state.c): each name's
 place in its program's data or bss span, the room up to the next name, and an id from its module and name.
 
-  state_syms.py NM OUT.c PREFIX PROGRAM.o OBJECTS.rsp...   (and OUT.txt: the names, to read)
+  state_syms.py NM OUT.c PREFIX TEXT PROGRAM.o OBJECTS.rsp...   (and OUT.txt: the names, to read)
+
+TEXT lists the names that go by the game's language (port/data/text_names_dc.txt), which are marked.
 
 The lists are the objects between the program's span names, in link order: the game's modules and the host's that
 gen_host links into the program (its data, maple.c's), all of them the program's.
@@ -52,7 +54,17 @@ def fnv(text):
     return h
 
 
-def main(tool, out, prefix, program, *rsps):
+def main(tool, out, prefix, text, program, *rsps):
+    with open(text) as f:
+        text = [line.split() for line in f if line.strip() and line[0] != "#"]
+
+    def part(key, size):
+        """the text in a name of size bytes: where, and how many"""
+        for name, *at in text:
+            if re.fullmatch(name, key.split("#")[0]):
+                return (int(at[0], 16), int(at[1], 16)) if at else (0, size)
+        return 0, 0
+
     objects = []
     for rsp in rsps:
         with open(rsp) as f:
@@ -96,7 +108,8 @@ def main(tool, out, prefix, program, *rsps):
         f.write('#include "naomi_state.h"\n\n')
         f.write(f"const STATE_SYM {prefix}_state_syms[] = {{\n")
         for id_, bss, off, size, key in rows:
-            f.write(f"    {{ 0x{id_:08x}u, {int(bss)}, 0x{off:x}, 0x{size:x} }},\n")
+            at, n = part(key, size)
+            f.write(f"    {{ 0x{id_:08x}u, {int(bss)}, 0x{off:x}, 0x{size:x}, 0x{at:x}, 0x{n:x} }},\n")
         f.write("};\n")
         f.write(f"const unsigned {prefix}_state_nsyms = {len(rows)};\n")
     with open(re.sub(r"\.c$", ".txt", out), "w", newline="\n") as f:

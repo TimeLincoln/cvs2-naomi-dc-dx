@@ -1,0 +1,15 @@
+# the Dreamcast program's data that holds the game's text, or goes by it: module:name (a regular expression), and the
+# text's offset and bytes in hex where it is only a part. Netplay's checksum leaves it out when one side plays in
+# English and the other in Japanese (port/tools/state_syms.py)
+pause\.s:(cmd_list_.*|print)
+opt_card\.s:card_mes
+groove_edit\.s:port_static_groove_edit_edit_str
+vms:(port_static_vms_)?vms_(name|comment)_.*
+sys_def:pl_name_.*
+system:stream_tbl
+work:(PlayerName|ReplayWork|ld_req)
+sys_trans:str2?_(buf|cnt)
+win_mes:win_mes_(tbl|len|cnt|str[01]|dst[01]|src[01]|step|timer|lines)
+win_mes:end_str[01]
+col_edit\.s:color_edit_work
+work:SystemWork 1c4 10

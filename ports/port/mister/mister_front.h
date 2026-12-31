@@ -17,6 +17,7 @@ extern int mister_timed;                    /* the frame's parts timed (CVS2_STA
 int mister_gl_init(void);                   /* 0 without the core's library or context */
 void mister_gl_draw(void);                  /* the frame's lists, before rd_begin_frame */
 void mister_gl_swap(void);                  /* shown from the next vblank, waited for when vsynced */
+void mister_gl_hold(void);                  /* netplay's: the next swap a refresh later */
 int mister_gl_vsynced(void);
 int mister_gl_crop(void);                   /* crop= as taken at the start, or -1 without the core */
 void mister_gl_show(const uint32_t* argb);   /* a whole RD_WIDTH x RD_HEIGHT picture, piped or not */
@@ -55,6 +56,7 @@ void mister_sys_stop(unsigned frames);
 /* the keyboard's and pads' controls added in (mister_input.c); 1 once the player has asked to quit */
 void mister_input_read(HOST_INPUT* in);
 int mister_input_quit(void);
+void mister_input_stay(void);               /* the quit taken as something else: a lobby's match left */
 /* the first start's unpack of name, on the wrapper's OSD */
 void mister_unpacking(const char* name, uint32_t done_kb, uint32_t total_kb);
 /* a line for the player on the wrapper's OSD (a wrapper that has the room for it) */
@@ -72,10 +74,13 @@ void mister_pause_state(unsigned state);
 /* and its settings page: a setting asked for (1: which, one of the arcade's or MISTER_SET_*, and its value), and the
    settings as saved and whether they can change now, MISTER_SETS_* */
 enum { MISTER_SET_UNLOCK = 11, MISTER_SET_VOLUME = 12, MISTER_SET_CROP = 13, MISTER_SET_DEFAULTS = 14,
-       MISTER_SET_RESTART = 15, MISTER_SET_TEST = 16, MISTER_SET_REGION = 17, MISTER_SET_VALUES = 24 };
+       MISTER_SET_RESTART = 15, MISTER_SET_TEST = 16, MISTER_SET_REGION = 17, MISTER_SET_LOBBY = 18, MISTER_SET_NETSTATS = 19,
+       MISTER_SET_PALETTES = 20, MISTER_SET_BOSS = 21, MISTER_SET_DELAY = 22,
+       MISTER_SET_VALUES = 24 };        /* LOBBY: 1 opens the online lobby, 0 leaves its match */
 enum { MISTER_SETS_SHOWN = 1, MISTER_SETS_NET = 2, MISTER_SETS_SCRIPT = 4, MISTER_SETS_TEST = 8, MISTER_SETS_WAITING = 16,
        MISTER_SETS_DC = 32, MISTER_SETS_VOLUME = 64, MISTER_SETS_UNLOCK = 128, MISTER_SETS_TESTMENU = 256,
-       MISTER_SETS_REGION = 512 };
+       MISTER_SETS_REGION = 512, MISTER_SETS_LOBBY = 1024, MISTER_SETS_PALETTES = 2048,
+       MISTER_SETS_BOSS = 4096, MISTER_SETS_DELAY = 8192 };
 int mister_setting_asked(int* which, int* value);
 void mister_settings_state(unsigned state, const int8_t* values, int count);
 /* the exit status of a run that was netplay's: the wrapper starts the game again as it was */
@@ -86,6 +91,18 @@ void mister_settings_state(unsigned state, const int8_t* values, int count);
 int mister_stopping(void);
 /* netplay (mister_net.c): the other side found and the settings agreed, or 0 */
 int mister_net_start(void);
+/* a match from the lobby, begun and ended while the program runs. mister_net_match: the other side met and the settings
+   agreed, or 0; mister_net_end: over, and the lobby told why */
+int mister_net_match(void);
+int mister_net_watch(const char* code);     /* or a match to watch: 1 when it can start */
+void mister_net_end(void);
+/* the lobby (mister_lobby.c): opened; a frame of its screens over the picture under, 0 when the player is done there;
+   the screen while a match connects, 0 when the player cancels; the names and ping over a match's frames */
+void mister_lobby_open(void);
+int mister_lobby_frame(const uint32_t* under, int* coins);
+int mister_lobby_connecting(int fresh, int late);
+int mister_lobby_watching(int fresh, int far);
+void mister_lobby_stats(void);
 /* CVS2_NET_CATCHUP=1: frames run late are made up unshown; otherwise netplay only holds frames */
 int mister_net_catches_up(void);
 /* once a frame in a session: the status for the wrapper, now and then */

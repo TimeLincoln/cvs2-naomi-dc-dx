@@ -13,6 +13,6 @@ typedef struct {
 	Uint8	dust_flag ;	/* 3c8: set once a dive's first dust is out */
 	Uint8	follow_flag ;	/* 3c9: the follow-up asked for during moves 4 and 5 */
 } PL1A_LOCAL ;
-#define	PL1A_LW( w )	( ( PL1A_LOCAL * )( w )->local_work )
+#define	PL1A_LW( w )	( ( PL1A_LOCAL * )&( w )->local_work[0] )
 
 #endif

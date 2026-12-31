@@ -6,7 +6,7 @@
 extern void tk_eff_change( PLAYER_WORK *w, Sint16 no ) ;	/* the model drawn */
 extern void netInit_Cursor( PLAYER_WORK *w ) ;
 extern void tk_bright_sub( PLAYER_WORK *w ) ;
-extern void tk_kettei_sub( PLAYER_WORK *w ) ;
+extern Sint32 tk_kettei_sub( PLAYER_WORK *w ) ;
 extern int sprintf( char *s, const char *format, ... ) ;
 
 Uint8 boad_set_ok ;	/* the panel is in */

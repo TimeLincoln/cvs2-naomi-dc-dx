@@ -1,6 +1,7 @@
 /*
  * rd_gpu.h  The SDL_GPU back end (SDL3): the frame drawn by the GPU, by rd_soft.c's rules.
- * CVS2_GPULAYERS sets the translucent layers (12, 4 with nosort); CVS2_GPUEDGES=0 the GPU's own edges.
+ * CVS2_GPULAYERS sets the translucent layers (12, 4 with nosort); CVS2_GPUEDGES=0 the GPU's own edges;
+ * CVS2_GPUWAIT=1 counts those layers first and draws no more (the Mac's own way, 0 for the other).
  */
 
 #ifndef RD_GPU_H
@@ -11,8 +12,8 @@
 #include "rd_cathode.h"
 #include "rd_retro.h"
 
-/* for SDL_CreateGPUDevice: DXBC for Direct3D 12, SPIR-V for Vulkan */
-#define RD_GPU_SHADER_FORMATS (SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_SPIRV)
+/* for SDL_CreateGPUDevice: DXBC for Direct3D 12, SPIR-V for Vulkan, MSL for Metal */
+#define RD_GPU_SHADER_FORMATS (SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_MSL)
 
 #define RD_GPU_MAX_SCALE 12
 

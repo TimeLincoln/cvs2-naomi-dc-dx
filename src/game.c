@@ -8,7 +8,7 @@ extern void *memset( void *s, int c, unsigned long n ) ;
 #ifdef TARGET_DC
 extern int CS_SoftResetCheck( int game ) ;
 extern void CS_PauseInit( void ) ;
-extern void EasySelectMainMove( void ) ;	/* the home modes' select */
+extern int EasySelectMainMove( void ) ;	/* the home modes' select */
 extern void Replay_play_set( void ) ;	/* the match's settings from the replay's */
 #endif
 
@@ -378,6 +378,9 @@ static Sint8 same_em_check( Sint8 no, Sint8 side, Sint8 kind )
 /****************************************************************/
 void BossModeCk( PLAYER_WORK *pl )
 {
+#ifdef HOST_PORT
+	if( host_boss_rush ) pl->code_flag = 1 ;
+#endif
 #ifdef TARGET_DC
 	if( OPTION_OPEN( code_open ) ){
 		if( ( Psw[pl->pl_id].new & KEY_BUTTON ) == ( KEY_LP | KEY_MP ) ) pl->code_flag = 1 ;

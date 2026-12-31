@@ -75,11 +75,11 @@ void block_msg_disp( int x, int y )
 	font_print( x, y, 11.91f, "セーブを行うには　　ブロックの" ) ;
 	font_col_set( FONT_YELLOW ) ;
 #ifdef HOST_PORT
-	if( host_english ){	/* the English patch's line has the blank for the number at its start */
-		font_print( x, y, 11.91f, "１２" ) ;
-	} else
-#endif
+	/* the English patch's line starts with the number */
+	font_print( host_english ? x : x + 160, y, 11.91f, "１２" ) ;
+#else
 	font_print( x + 160, y, 11.91f, "１２" ) ;
+#endif
 	font_col_set( FONT_WHITE ) ;
 	font_print( x, y + 32, 11.91f, "空きがあるメモリーカードが必要です" ) ;
 }
