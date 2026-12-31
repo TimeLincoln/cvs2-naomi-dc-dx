@@ -51,10 +51,11 @@ bool rd_gpu_retro_shown(void);              /* the last frame came out of it */
 bool rd_gpu_cathode_ok(void);
 void rd_gpu_cathode(const RD_CATHODE* c);   /* from the next frame */
 int rd_gpu_cathode_shown(void);             /* the last frame came out of it: 1, 2 as light (c->hdr) */
-/* the next refresh of the beam's crossing, of the last frame, drawn and submitted: NULL when it has none left */
-SDL_GPUTexture* rd_gpu_cathode_refresh(void);
-/* the last frame steady, all of the crossing's light at once, for a picture shown on (a menu over it) */
-void rd_gpu_cathode_still(void);
+int rd_gpu_cathode_beaming(void);           /* the last frame's light was kept for the beam as well */
+/* the beam's next refresh (rd_cathode_scan), drawn and submitted, by the thread that shows the pictures: its texture,
+   w by h (*hdr light in halves), or NULL when there is none */
+SDL_GPUTexture* rd_gpu_cathode_scan(int again, int* w, int* h, int* hdr);
+void rd_gpu_cathode_scan_end(void);         /* the beam stopped */
 void rd_gpu_quit(void);
 
 #endif

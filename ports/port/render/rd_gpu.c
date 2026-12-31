@@ -815,6 +815,7 @@ void rd_gpu_submit(SDL_GPUCommandBuffer* cmd) {
     wait_flight(next_flight);
     in_flight[next_flight] = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
     next_flight ^= 1;
+    rd_cathode_submitted();     /* a picture's light for the beam, now that its drawing is on the GPU's queue */
 }
 
 void rd_gpu_quit(void) {
@@ -2369,23 +2370,25 @@ int rd_gpu_cathode_shown(void) {
     return cathode_shown;
 }
 
-SDL_GPUTexture* rd_gpu_cathode_refresh(void) {
-    SDL_GPUCommandBuffer* cmd;
-    SDL_GPUTexture* t;
-    if (!cathode_shown || (cmd = SDL_AcquireGPUCommandBuffer(dev)) == NULL) {
-        return NULL;
-    }
-    t = rd_cathode_refresh(cmd);
-    SDL_SubmitGPUCommandBuffer(cmd);    /* none of the frames' uploads (in_flight's) */
-    return t;
+int rd_gpu_cathode_beaming(void) {
+    return cathode_shown && rd_cathode_beaming();
 }
 
-void rd_gpu_cathode_still(void) {
-    SDL_GPUCommandBuffer* cmd;
-    if (cathode_shown && (cmd = SDL_AcquireGPUCommandBuffer(dev)) != NULL) {
-        rd_cathode_still(cmd);
-        SDL_SubmitGPUCommandBuffer(cmd);
+SDL_GPUTexture* rd_gpu_cathode_scan(int again, int* w, int* h, int* hdr) {
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(dev);
+    if (cmd == NULL) {
+        return NULL;
     }
+    if (!rd_cathode_scan(cmd, again, w, h, hdr)) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        return NULL;
+    }
+    SDL_SubmitGPUCommandBuffer(cmd);    /* none of the frames' uploads (in_flight's) */
+    return rd_cathode_scan_texture();
+}
+
+void rd_gpu_cathode_scan_end(void) {
+    rd_cathode_scan_end();
 }
 
 bool rd_gpu_retro_ok(void) {

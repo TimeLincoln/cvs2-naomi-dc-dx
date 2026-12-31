@@ -22,15 +22,18 @@ typedef struct {
 bool rd_cathode_init(SDL_GPUDevice* device);
 void rd_cathode_quit(void);
 /* the frame (frame_w by frame_h, R8G8B8A8, the game's picture; frame_h a multiple of c->lines) through the set: the
-   texture to show at c->w by c->h, or NULL when it can't be made. With c->refreshes 2 or more, the first refresh of the
-   beam's crossing */
+   texture to show at c->w by c->h, all of its light at once, or NULL when it can't be made. With c->refreshes 2 or
+   more its light is kept for the beam as well, for rd_cathode_scan once the command buffer is submitted */
 SDL_GPUTexture* rd_cathode_picture(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* frame, int frame_w, int frame_h,
                                    const RD_CATHODE* c);
-/* the next refresh of the crossing rd_cathode_picture began, of the same picture: NULL when it has none left */
-SDL_GPUTexture* rd_cathode_refresh(SDL_GPUCommandBuffer* cmd);
-/* the picture the beam crossed last, all of the crossing's light at once and steady (rr_scan.h's last refresh), for a
-   window that shows it on: NULL when there's none, or it has been drawn already */
-SDL_GPUTexture* rd_cathode_still(SDL_GPUCommandBuffer* cmd);
+void rd_cathode_submitted(void);    /* rd_cathode_picture's command buffer was submitted: the beam may cross with it */
+int rd_cathode_beaming(void);       /* the last picture's light was kept for the beam */
+/* The beam's next refresh, by the thread that shows the pictures (any one thread, not necessarily the drawing one's):
+   the crossing's next part into rd_cathode_scan_texture, w by h (*hdr: light in halves). A crossing that is over
+   begins again with the newest picture; with none newer, with the same one again when `again`, else 0 */
+int rd_cathode_scan(SDL_GPUCommandBuffer* cmd, int again, int* w, int* h, int* hdr);
+SDL_GPUTexture* rd_cathode_scan_texture(void);
+void rd_cathode_scan_end(void);     /* the beam stopped: its pictures are let go */
 /* the picture after the next one has nothing on the phosphor (the set was off, or showed something else) */
 void rd_cathode_forget(void);
 #else
@@ -46,13 +49,19 @@ static inline SDL_GPUTexture* rd_cathode_picture(SDL_GPUCommandBuffer* cmd, SDL_
     (void)cmd, (void)frame, (void)frame_w, (void)frame_h, (void)c;
     return NULL;
 }
-static inline SDL_GPUTexture* rd_cathode_refresh(SDL_GPUCommandBuffer* cmd) {
-    (void)cmd;
+static inline void rd_cathode_submitted(void) {
+}
+static inline int rd_cathode_beaming(void) {
+    return 0;
+}
+static inline int rd_cathode_scan(SDL_GPUCommandBuffer* cmd, int again, int* w, int* h, int* hdr) {
+    (void)cmd, (void)again, (void)w, (void)h, (void)hdr;
+    return 0;
+}
+static inline SDL_GPUTexture* rd_cathode_scan_texture(void) {
     return NULL;
 }
-static inline SDL_GPUTexture* rd_cathode_still(SDL_GPUCommandBuffer* cmd) {
-    (void)cmd;
-    return NULL;
+static inline void rd_cathode_scan_end(void) {
 }
 static inline void rd_cathode_forget(void) {
 }

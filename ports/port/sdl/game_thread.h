@@ -21,8 +21,10 @@ int on_game_thread(void);       /* the caller is it */
 void game_call(void (*fn)(void*), void* arg);
 /* fn(arg) on the main thread, the game thread waiting for it; on the main thread, at once */
 void main_call(void (*fn)(void*), void* arg);
-/* the main thread's own work while a call runs: 1 when it did some (a picture shown), 0 when there was none to do */
-void game_thread_serve(int (*fn)(void));
+/* the main thread's own work while a call runs: fn(jobs_only) is 1 when it did what the game thread handed it (a picture
+   to show), 2 when it did work of its own (the beam's refresh; never with jobs_only), 0 when there was none. All that
+   was handed over is done before the call returns */
+void game_thread_serve(int (*fn)(int jobs_only));
 /* from the game thread: the main thread has work for its serve (a picture to show) */
 void game_thread_wake(void);
 

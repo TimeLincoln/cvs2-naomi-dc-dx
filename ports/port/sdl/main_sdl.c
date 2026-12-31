@@ -1098,32 +1098,14 @@ static void crt_ask(int w, int h) {
     rd_gpu_cathode(&c);
 }
 
-static SDL_Texture* gpu_frame(void) {
-    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu);
-    SDL_GPUTexture* t;
-    int light;
-    RD_RETRO retro;
-    int w, h;
-    if (cmd == NULL) {
-        return gpu_screen;
+/* a GPU texture as SDL's, made again when it or its size changes; light: RGBA16F as scRGB light (Cathode's HDR) */
+static SDL_Texture* gpu_wrap(SDL_Texture** tex, SDL_GPUTexture** was, int* ww, int* wh, int* wl, SDL_GPUTexture* t, int w,
+                             int h, int light) {
+    if (*tex != NULL && (t != *was || w != *ww || h != *wh || light != *wl)) {
+        SDL_DestroyTexture(*tex);
+        *tex = NULL;
     }
-    view_size(&w, &h);
-    /* the filters' picture is the size the renderer would draw at (the resolution's), 1280 by 960 at least, as the CPU's */
-    retro_ask(&retro, h);
-    rd_gpu_retro(&retro);
-    crt_ask(w, h);
-    rd_gpu_view(drawn_res(), drawn_aa(), w, h, view_sprites);
-    rd_gpu_hud(view_hud);
-    t = rd_gpu_end_frame(cmd);
-    rd_gpu_submit(cmd);
-    gpu_retro_shown = rd_gpu_retro_shown();
-    rd_gpu_frame_size(&w, &h);
-    light = rd_gpu_cathode_shown() == 2;
-    if (gpu_screen != NULL && (t != gpu_wrapped || w != gpu_wrapped_w || h != gpu_wrapped_h || light != gpu_wrapped_light)) {
-        SDL_DestroyTexture(gpu_screen);
-        gpu_screen = NULL;
-    }
-    if (gpu_screen == NULL && t != NULL) {
+    if (*tex == NULL && t != NULL) {
         SDL_PropertiesID props = SDL_CreateProperties();
         SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, light ? SDL_PIXELFORMAT_RGBA64_FLOAT : SDL_PIXELFORMAT_ABGR8888);
         if (light) {
@@ -1133,25 +1115,101 @@ static SDL_Texture* gpu_frame(void) {
         SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, w);
         SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, h);
         SDL_SetPointerProperty(props, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, t);
-        gpu_screen = SDL_CreateTextureWithProperties(renderer, props);
+        *tex = SDL_CreateTextureWithProperties(renderer, props);
         SDL_DestroyProperties(props);
-        if (gpu_screen != NULL) {
-            SDL_SetTextureScaleMode(gpu_screen, SDL_SCALEMODE_NEAREST);
-            SDL_SetTextureBlendMode(gpu_screen, SDL_BLENDMODE_NONE);    /* the frame's alpha isn't shown */
+        if (*tex != NULL) {
+            SDL_SetTextureScaleMode(*tex, SDL_SCALEMODE_NEAREST);
+            SDL_SetTextureBlendMode(*tex, SDL_BLENDMODE_NONE);    /* the frame's alpha isn't shown */
         }
-        gpu_wrapped = t, gpu_wrapped_w = w, gpu_wrapped_h = h, gpu_wrapped_light = light;
+        *was = t, *ww = w, *wh = h, *wl = light;
     }
-    return gpu_screen;
+    return *tex;
+}
+
+/* the frame's settings for the GPU renderer, from the window: by the main thread, before the frame (game_thread.h) */
+static void gpu_prepare(void) {
+    RD_RETRO retro;
+    int w, h;
+    view_size(&w, &h);
+    /* the filters' picture is the size the renderer would draw at (the resolution's), 1280 by 960 at least, as the CPU's */
+    retro_ask(&retro, h);
+    rd_gpu_retro(&retro);
+    crt_ask(w, h);
+    rd_gpu_view(drawn_res(), drawn_aa(), w, h, view_sprites);
+    rd_gpu_hud(view_hud);
+}
+
+/* the frame drawn by the GPU renderer (on either thread): what came of it, for gpu_drawn_show */
+typedef struct {
+    SDL_GPUTexture* t;
+    int w, h, light, retro, beam;
+} GPU_DRAWN;
+static GPU_DRAWN drawn;
+
+static void gpu_draw(void) {
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu);
+    if (cmd == NULL) {
+        drawn.t = NULL;
+        return;
+    }
+    drawn.t = rd_gpu_end_frame(cmd);
+    rd_gpu_submit(cmd);
+    drawn.retro = rd_gpu_retro_shown();
+    rd_gpu_frame_size(&drawn.w, &drawn.h);
+    drawn.light = rd_gpu_cathode_shown() == 2;
+    drawn.beam = rd_gpu_cathode_beaming();
+}
+
+static SDL_Texture* gpu_scan;           /* Cathode's beam's picture, a refresh's (rd_cathode_scan) */
+static SDL_GPUTexture* scan_wrapped;
+static int scan_wrapped_w, scan_wrapped_h, scan_wrapped_light;
+static int beam_on;                     /* the last frame's light is kept for the beam: it crosses the screen */
+
+/* by the main thread: the frame drawn as SDL's texture (gpu_screen, all of its light), and the beam on or off */
+static SDL_Texture* gpu_drawn_show(void) {
+    gpu_retro_shown = drawn.retro;
+    if (beam_on && !drawn.beam) {
+        rd_gpu_cathode_scan_end();
+    }
+    beam_on = drawn.beam;
+    if (drawn.t == NULL) {
+        return gpu_screen;
+    }
+    return gpu_wrap(&gpu_screen, &gpu_wrapped, &gpu_wrapped_w, &gpu_wrapped_h, &gpu_wrapped_light, drawn.t, drawn.w,
+                    drawn.h, drawn.light);
+}
+
+static SDL_Texture* gpu_frame(void) {
+    gpu_prepare();
+    gpu_draw();
+    return gpu_drawn_show();
+}
+
+/* the beam's next refresh as SDL's texture: the crossing's next part, or (again) the same picture crossed once more
+   when none newer is drawn; NULL when there is none */
+static SDL_Texture* beam_next(int again) {
+    int w, h, hdr;
+    SDL_GPUTexture* t;
+    if (!gpu || !beam_on || (t = rd_gpu_cathode_scan(again, &w, &h, &hdr)) == NULL) {
+        return NULL;
+    }
+    return gpu_wrap(&gpu_scan, &scan_wrapped, &scan_wrapped_w, &scan_wrapped_h, &scan_wrapped_light, t, w, h, hdr);
 }
 
 /* the frame's debug text (nlPrintf: the test program's screens) over the GPU's picture, as rd_soft's frame has it */
 static SDL_Texture* print_tex;
 
-static void print_update(void) {
-    uint32_t* text = print_text;
+/* the frame's debug text into print_text (on either thread), then shown (print_upload, the main thread's) */
+static void print_prepare(void) {
     print_on = nl_print_chars() > 0;
+    if (print_on) {
+        memset(print_text, 0, sizeof print_text);
+    }
+    nl_print_draw(print_text, RD_WIDTH);
+}
+
+static void print_upload(void) {
     if (!print_on) {
-        nl_print_draw(text, RD_WIDTH);
         return;
     }
     if (print_tex == NULL) {
@@ -1163,9 +1221,12 @@ static void print_update(void) {
         SDL_SetTextureBlendMode(print_tex, SDL_BLENDMODE_BLEND);
         SDL_SetTextureScaleMode(print_tex, SDL_SCALEMODE_NEAREST);
     }
-    memset(text, 0, sizeof print_text);
-    nl_print_draw(text, RD_WIDTH);
-    SDL_UpdateTexture(print_tex, NULL, text, RD_WIDTH * 4);
+    SDL_UpdateTexture(print_tex, NULL, print_text, RD_WIDTH * 4);
+}
+
+static void print_update(void) {
+    print_prepare();
+    print_upload();
 }
 #endif
 
@@ -1411,6 +1472,14 @@ static void compose(SDL_Texture* t, SDL_Texture* over, SDL_FRect* r) {
 
 static void show_over(SDL_Texture* t, SDL_Texture* over) {
     SDL_FRect r = { 0, 0, 0, 0 };
+#ifdef CVS2_SDL3
+    /* Cathode's beam, the game on this thread: its crossing a present a refresh (vsync holds each), from its first */
+    int beam = gpu && t == gpu_screen && over == NULL && beam_on;
+    SDL_Texture* s;
+    if (beam && (s = beam_next(0)) != NULL) {
+        t = s;
+    }
+#endif
     compose(t, over, &r);
 #ifdef CVS2_SDL3
     if (window_shot[0] != 0) {
@@ -1421,9 +1490,8 @@ static void show_over(SDL_Texture* t, SDL_Texture* over) {
     if (shown_now(pace())) {
         SDL_RenderPresent(renderer);
 #ifdef CVS2_SDL3
-        /* the rest of Cathode's crossing, a present a refresh (vsync holds each) */
-        while (gpu && t == gpu_screen && rd_gpu_cathode_refresh() != NULL) {
-            compose(t, over, &r);
+        while (beam && (s = beam_next(0)) != NULL) {
+            compose(s, over, &r);
             SDL_RenderPresent(renderer);
         }
 #endif
@@ -1503,9 +1571,135 @@ static void present_call(void* arg) {
     present_body();
 }
 
+static void frame_hash(void) {
+    if (getenv("CVS2_FRAMELOG")) {
+        uint32_t h = 2166136261u;
+        int i;
+        for (i = 0; i < RD_WIDTH * RD_HEIGHT; i += 7) {
+            h = (h ^ frame[i]) * 16777619u;
+        }
+        fl_hash = h;
+    }
+}
+
+#ifdef CVS2_SDL3
+/* The GPU renderer with the game on its own thread (game_thread.h): the game thread draws its frame and waits for its
+   time, and hands the main thread the picture (gpu_job) to show at once; the main thread meanwhile shows Cathode's
+   beam a refresh at a time (gpu_serve), never waiting for the game. Not for the filters made on the CPU from the frame
+   read back (filter_frame), nor a test's comparison of the two (CVS2_FILTER_CHECK): those show by the main thread */
+static SDL_Mutex* job_lock;
+static struct {
+    int ready, late;
+    GPU_DRAWN drawn;
+} gpu_job;
+
+static int gpu_apart(void) {
+    return gpu && job_lock != NULL && rd_gpu_retro_ok() && getenv("CVS2_FILTER_CHECK") == NULL;
+}
+
+static void present_apart(void) {
+    Uint64 start = SDL_GetPerformanceCounter();
+    int late;
+    diag_at(DIAG_PRESENT);
+    frames_mark(start);
+    gpu_draw();
+    frame_read = 0;
+    print_prepare();
+    rd_begin_frame();
+    presented++;
+    screenshot();
+    frame_hash();
+    draw_ticks += SDL_GetPerformanceCounter() - start;
+    fl_draw = SDL_GetPerformanceCounter() - start;
+    run.draw += fl_draw;
+    times_frames++;
+    late = pace();      /* its time, by the game's timer: the beam goes on meanwhile */
+    SDL_LockMutex(job_lock);
+    gpu_job.drawn = drawn;
+    gpu_job.late = late;
+    gpu_job.ready = 1;
+    SDL_UnlockMutex(job_lock);
+    game_thread_wake();
+    present_ticks += SDL_GetPerformanceCounter() - start;
+    diag_at(DIAG_GAME);
+}
+
+/* the main thread's while a call runs: the picture handed over (1), else the beam's next refresh (2), else nothing */
+static int gpu_serve(int jobs_only) {
+    SDL_FRect r = { 0, 0, 0, 0 };
+    SDL_Texture* t;
+    int late, ready;
+    if (job_lock == NULL) {
+        return 0;
+    }
+    SDL_LockMutex(job_lock);
+    ready = gpu_job.ready;
+    if (ready) {
+        drawn = gpu_job.drawn;
+        late = gpu_job.late;
+        gpu_job.ready = 0;
+    }
+    SDL_UnlockMutex(job_lock);
+    if (ready) {
+        t = gpu_drawn_show();
+        print_upload();
+        if (gpu_retro_shown) {
+            SDL_SetTextureScaleMode(t, FILTER_SMOOTH(pf_now.scaler));
+            gpu_retro_modes = 1;
+        } else if (gpu_retro_modes && t == gpu_screen && gpu_screen != NULL) {
+            SDL_SetTextureScaleMode(t, SDL_SCALEMODE_NEAREST);
+            gpu_retro_modes = 0;
+        } else if (pf_sharp_only(&pf_now)) {
+            SDL_SetTextureScaleMode(t, FILTER_SMOOTH(PF_SCALER_SHARP));
+        }
+        if (times_on) {
+            times_update();
+        }
+        if (!beam_on && t != NULL) {    /* (with the beam, its next crossing shows it) */
+            compose(t, NULL, &r);
+            if (window_shot[0] != 0) {
+                shot_window(&r);
+                window_shot[0] = 0;
+            }
+            if (shown_now(late)) {
+                SDL_RenderPresent(renderer);
+            }
+        }
+        watch_vsync();
+        return 1;
+    }
+    if (!jobs_only && (t = beam_next(1)) != NULL) {
+        /* a refresh's time at least between them, should a present not wait for its refresh (a hidden window) */
+        static Uint64 last;
+        const SDL_DisplayMode* m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+        Uint64 now, period = SDL_NS_PER_SECOND / (Uint64)(m != NULL && m->refresh_rate > 0 ? m->refresh_rate : 120.0f);
+        compose(t, NULL, &r);
+        if (window_shot[0] != 0) {
+            shot_window(&r);
+            window_shot[0] = 0;
+        }
+        SDL_RenderPresent(renderer);
+        now = SDL_GetTicksNS();
+        if (last != 0 && now - last < period / 2) {
+            SDL_DelayPrecise(period - (now - last));
+            now = SDL_GetTicksNS();
+        }
+        last = now;
+        return 2;
+    }
+    return 0;
+}
+#endif
+
 /* the game's frame shown (nlWaitVSync): by the main thread, which has the window (game_thread.h) */
 void host_present(void) {
     if (on_game_thread()) {
+#ifdef CVS2_SDL3
+        if (gpu_apart()) {
+            present_apart();
+            return;
+        }
+#endif
         main_call(present_call, NULL);
         return;
     }
@@ -1563,14 +1757,7 @@ static void present_body(void) {
     } else if (pf_sharp_only(&pf_now)) {
         SDL_SetTextureScaleMode(t, FILTER_SMOOTH(PF_SCALER_SHARP));
     }
-    if (getenv("CVS2_FRAMELOG")) {
-        uint32_t h = 2166136261u;
-        int i;
-        for (i = 0; i < RD_WIDTH * RD_HEIGHT; i += 7) {
-            h = (h ^ frame[i]) * 16777619u;
-        }
-        fl_hash = h;
-    }
+    frame_hash();
     draw_ticks += SDL_GetPerformanceCounter() - start;
     fl_draw = SDL_GetPerformanceCounter() - start;
     run.draw += fl_draw;
@@ -2095,7 +2282,6 @@ static void present_over(void (*draw)(uint32_t* frame, int w, int h), uint32_t c
             shown[i] = shown[i] == 0xFF000000u ? clear : shown[i];
         }
         SDL_UpdateTexture(layer, NULL, shown, RD_WIDTH * 4);
-        rd_gpu_cathode_still();     /* the beam's last frame steady under the menu */
         show_over(gpu_screen, layer);
         return;
     }
@@ -2583,6 +2769,16 @@ static void init_call(void* arg) {
     call_ret = naomi_init((const HOST_PROGRAM*)arg, game_path());
 }
 
+/* a frame on the game thread; the GPU renderer's settings for it from the window first, by the main thread */
+static void game_frame(void (*fn)(void*)) {
+#ifdef CVS2_SDL3
+    if (game_thread_on() && gpu_apart()) {
+        gpu_prepare();
+    }
+#endif
+    game_call(fn, NULL);
+}
+
 static void frame_call(void* arg) {
     (void)arg;
     state_test_before(&input, hunt_poked);
@@ -2604,7 +2800,7 @@ static void net_call(void* arg) {
 }
 
 static int game_net_frame(void) {
-    game_call(net_call, NULL);
+    game_frame(net_call);
     return call_ret;
 }
 #endif
@@ -2612,8 +2808,9 @@ static int game_net_frame(void) {
 /* the game on a thread of its own: the PC's (CVS2_GAME_THREAD), unless cvs2.cfg's game_thread = off */
 static void game_thread_begin(void) {
 #ifdef CVS2_GAME_THREAD
-    if (config_on("game_thread") != 0) {
-        game_thread_start();
+    if (config_on("game_thread") != 0 && game_thread_start()) {
+        job_lock = SDL_CreateMutex();
+        game_thread_serve(gpu_serve);
     }
 #endif
 }
@@ -2927,7 +3124,7 @@ int main(int argc, char** argv) {
 #endif
         {
             Uint64 start = SDL_GetPerformanceCounter(), presenting = present_ticks;
-            game_call(frame_call, NULL);
+            game_frame(frame_call);
             /* the arcade's test program, or the game again after it: the host's layers and the programs as they
                started */
             if (naomi_jump() != NULL) {

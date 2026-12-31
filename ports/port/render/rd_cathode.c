@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include <SDL3/SDL_log.h>
+#include <SDL3/SDL_mutex.h>
 
 #include "rd_cathode_shaders.h"
 
@@ -37,15 +38,34 @@ static SDL_GPUSampler* filtered;
 static SDL_GPUTexture* none;        /* a black texel, for what a program is given nothing in */
 
 /* the targets: the lines; the dots' light, the glass along the lines and down them; the phosphor, two each (gun.frag's
-   two) for this picture and the one before; the glass's sum, this picture's and the one before's; beam.frag's three; the
-   tube's light in halves, this picture's and the one before's (scan.frag); and the window's picture */
-static SDL_GPUTexture *lines_t, *near_t, *across_t, *spread_t, *phosphor_t[2][2], *glass_t[2], *beam_t[3], *tube_t[2][2], *out_t;
-static int wide, lines, dots, out_w, out_h, out_hdr, tube_h;   /* the sizes they were made at */
+   two) for this picture and the one before; the glass's sum, this picture's and the one before's; beam.frag's three; and
+   the window's picture */
+static SDL_GPUTexture *lines_t, *near_t, *across_t, *spread_t, *phosphor_t[2][2], *glass_t[2], *beam_t[3], *out_t;
+static int wide, lines, dots, out_w, out_h, out_hdr;     /* the sizes they were made at */
 static int turn;                    /* which of the two phosphor and glass targets is this picture's */
 static int kept;                    /* the picture before is on them, at these sizes */
-static int keep, tubed;             /* which of tube_t is this picture's; pictures the beam has drawn in a row */
-static struct { int over, at, hdr; } scan;     /* the crossing: refreshes, the one shown last (from 1) */
 static UNIFORMS base;               /* what every pass of this picture is given */
+
+/* The beam (rr_scan.h's, on a front end where the picture is drawn on one thread and shown on another): each picture's
+   tube light (tube.frag, in halves) is kept in one of KEEPS sets, and the thread that shows the pictures crosses the
+   screen with the newest one, a refresh at a time (scan.frag), into scan_t. A crossing reads two sets, its picture's
+   and the one before's, so a third is always free to draw into; one drawn and not yet shown may be drawn over by a
+   newer. The sets' states are under `held`; the crossing is the showing thread's alone, and the rest the drawing one's */
+enum { KEEPS = 3 };
+enum { K_FREE, K_DRAWING, K_DRAWN, K_SHOWN };
+static struct {
+    SDL_GPUTexture* tube[2];
+    int state, w, h, hdr, tube_h, refreshes;
+    unsigned no;                    /* in the order drawn */
+    UNIFORMS base;
+} keeps[KEEPS];
+static SDL_Mutex* held;
+static unsigned drawn_no;
+static int drawing = -1;            /* the set this picture's tube went into, published as it is submitted */
+static int beamed;                  /* the last picture made a set */
+static struct { int now, was, over, at; } cross = { -1, -1, 0, 0 };
+static SDL_GPUTexture* scan_t;
+static int scan_w, scan_h, scan_hdr;
 
 static SDL_GPUShader* make_shader(const unsigned char* code, size_t size, SDL_GPUShaderStage stage, int samplers,
                                   int uniforms) {
@@ -108,14 +128,27 @@ static void release_targets(void) {
     for (i = 0; i < 2; i++) {
         release(&glass_t[i]);
         for (j = 0; j < 2; j++) {
-            release(&phosphor_t[i][j]), release(&tube_t[i][j]);
+            release(&phosphor_t[i][j]);
         }
     }
     for (i = 0; i < 3; i++) {
         release(&beam_t[i]);
     }
-    wide = lines = dots = out_w = out_h = tube_h = 0;
-    kept = tubed = 0;
+    wide = lines = dots = out_w = out_h = 0;
+    kept = 0;
+}
+
+/* the beam's sets and its picture: at the end, both threads done with them */
+static void release_keeps(void) {
+    int i;
+    for (i = 0; i < KEEPS; i++) {
+        release(&keeps[i].tube[0]), release(&keeps[i].tube[1]);
+        keeps[i].state = K_FREE, keeps[i].tube_h = 0;
+    }
+    release(&scan_t);
+    scan_w = scan_h = 0;
+    cross.now = cross.was = -1, cross.over = cross.at = 0;
+    drawing = -1, beamed = 0;
 }
 
 bool rd_cathode_init(SDL_GPUDevice* device) {
@@ -160,6 +193,7 @@ bool rd_cathode_init(SDL_GPUDevice* device) {
     si.address_mode_u = si.address_mode_v = si.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     filtered = SDL_CreateGPUSampler(dev, &si);
     none = make_target(light, 1, 1);
+    held = SDL_CreateMutex();
     for (i = 0; i <= P_SCREEN_HDR; i++) {
         if (pipe[i] == NULL) {
             SDL_Log("rd_cathode: pipeline %d: %s", i, SDL_GetError());
@@ -167,7 +201,7 @@ bool rd_cathode_init(SDL_GPUDevice* device) {
             return false;
         }
     }
-    if (filtered == NULL || none == NULL) {
+    if (filtered == NULL || none == NULL || held == NULL) {
         rd_cathode_quit();
         return false;
     }
@@ -180,7 +214,12 @@ void rd_cathode_quit(void) {
         return;
     }
     release_targets();
+    release_keeps();
     release(&none);
+    if (held != NULL) {
+        SDL_DestroyMutex(held);
+        held = NULL;
+    }
     for (i = 0; i < PIPES; i++) {
         if (pipe[i] != NULL) {
             SDL_ReleaseGPUGraphicsPipeline(dev, pipe[i]);
@@ -205,7 +244,8 @@ void rd_cathode_quit(void) {
 }
 
 void rd_cathode_forget(void) {
-    kept = tubed = 0;
+    kept = 0;
+    beamed = 0;
 }
 
 /* one pass: program `p` into `n` targets (all one size), reading tex (nativeshvc's 2, 3, 4, 11 and 12; NULL nothing),
@@ -280,25 +320,39 @@ static int targets(int w, int l, int d, int ow, int oh, int hdr) {
     return 1;
 }
 
-/* the tube's light in halves, this picture's and the one before's (tube.frag), made when the beam first crosses */
-static int tube_targets(void) {
-    int i, j, h = (out_h + 1) / 2;
-    if (tube_t[0][0] != NULL && tube_h == h) {
-        return 1;
-    }
-    for (i = 0; i < 2; i++) {
-        for (j = 0; j < 2; j++) {
-            release(&tube_t[i][j]);
-            tube_t[i][j] = make_target(SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM, out_w, h);
-            if (tube_t[i][j] == NULL) {
-                tube_h = 0;
-                return 0;
-            }
+/* a set for this picture's tube light, w by h: one free, or drawn and not yet shown (a newer takes its place); its
+   halves made at that size; -1 none */
+static int keep_take(int w, int h) {
+    int i, k = -1, th = (h + 1) / 2;
+    SDL_LockMutex(held);
+    for (i = 0; i < KEEPS; i++) {
+        if (keeps[i].state == K_FREE && (k < 0 || keeps[k].state != K_FREE)) {
+            k = i;
+        } else if (keeps[i].state == K_DRAWN && k < 0) {
+            k = i;
         }
     }
-    tube_h = h;
-    tubed = 0;
-    return 1;
+    if (k >= 0) {
+        keeps[k].state = K_DRAWING;
+    }
+    SDL_UnlockMutex(held);
+    if (k < 0) {
+        return -1;
+    }
+    if (keeps[k].tube[0] == NULL || keeps[k].w != w || keeps[k].tube_h != th) {
+        release(&keeps[k].tube[0]), release(&keeps[k].tube[1]);
+        keeps[k].tube[0] = make_target(SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM, w, th);
+        keeps[k].tube[1] = make_target(SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM, w, th);
+        keeps[k].tube_h = keeps[k].tube[0] != NULL && keeps[k].tube[1] != NULL ? th : 0;
+    }
+    if (keeps[k].tube_h == 0) {
+        SDL_LockMutex(held);
+        keeps[k].state = K_FREE;
+        SDL_UnlockMutex(held);
+        return -1;
+    }
+    keeps[k].w = w, keeps[k].h = h;
+    return k;
 }
 
 /* The samples along a line: as many as the window has pixels in a picture height, as no more of them are seen, between
@@ -309,30 +363,36 @@ static int samples_along(int h) {
     return w < 512 ? 512 : w > 4096 ? 4096 : w;
 }
 
-/* scan.frag for the part of the crossing from..till (refresh scan.at's, or all of it at once: 0..1), into out_t, a
-   half at a time */
-static SDL_GPUTexture* scan_part(SDL_GPUCommandBuffer* cmd, float from, float till) {
-    const int was = tubed > 1 ? !keep : keep;   /* with none before it, as if it had been there already */
-    const int middle = (out_h + 1) / 2;
-    UNIFORMS u = sized(out_w, out_h);
+/* scan.frag for the part of the crossing from..till, of set now with set was before it, into scan_t, a half at a
+   time */
+static int scan_part(SDL_GPUCommandBuffer* cmd, int now, int was, float from, float till) {
+    const int w = keeps[now].w, h = keeps[now].h, middle = (h + 1) / 2;
+    UNIFORMS u = keeps[now].base;
     SDL_GPUTexture* tex[TEXTURES] = { NULL, NULL, NULL, NULL, NULL };
     int k;
+    if (scan_t == NULL || scan_w != w || scan_h != h || scan_hdr != keeps[now].hdr) {
+        release(&scan_t);
+        scan_t = make_target(keeps[now].hdr ? SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, w, h);
+        if (scan_t == NULL) {
+            return 0;
+        }
+        scan_w = w, scan_h = h, scan_hdr = keeps[now].hdr;
+    }
+    if (keeps[was].w != w || keeps[was].h != h) {
+        was = now;      /* the window's size is new: the light before was of the old */
+    }
+    u.f[0][0] = (float)w, u.f[0][1] = (float)h;
     u.f[5][0] = from;
     u.f[5][1] = till;
     for (k = 0; k < 2; k++) {
         u.f[3][0] = (float)(k + 1);
-        tex[3] = tube_t[was][k];
-        tex[4] = tube_t[keep][k];
-        if (!pass(cmd, scan.hdr ? P_SCAN_HDR : P_SCAN, &out_t, 1, out_w, out_h, tex, &u, k ? middle : 0,
-                  k ? out_h : middle)) {
-            return NULL;
+        tex[3] = keeps[was].tube[k];
+        tex[4] = keeps[now].tube[k];
+        if (!pass(cmd, keeps[now].hdr ? P_SCAN_HDR : P_SCAN, &scan_t, 1, w, h, tex, &u, k ? middle : 0, k ? h : middle)) {
+            return 0;
         }
     }
-    return out_t;
-}
-
-static SDL_GPUTexture* scan_pass(SDL_GPUCommandBuffer* cmd) {
-    return scan_part(cmd, (float)(scan.at - 1) / (float)scan.over, (float)scan.at / (float)scan.over);
+    return 1;
 }
 
 SDL_GPUTexture* rd_cathode_picture(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* frame, int frame_w, int frame_h,
@@ -347,9 +407,6 @@ SDL_GPUTexture* rd_cathode_picture(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* fr
     float seconds = c->seconds > 1.0f / 240.0f ? c->seconds : 1.0f / 240.0f;
     int k;
     if (dev == NULL || c->w < 1 || c->h < 1 || frame_h % l != 0 || !targets(w, l, d, c->w, c->h, c->hdr != 0)) {
-        return NULL;
-    }
-    if (beaming && !tube_targets()) {
         return NULL;
     }
     turn = now;
@@ -420,41 +477,105 @@ SDL_GPUTexture* rd_cathode_picture(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* fr
     kept = 1;
     memset(tex, 0, sizeof tex);
     tex[1] = beam_t[0], tex[2] = beam_t[1], tex[3] = phosphor_t[now][0], tex[4] = beam_t[2];
-    if (!beaming) {
-        /* screen.frag: the tube at the window's pixels */
-        tubed = 0;
-        scan.over = 0;
-        u = sized(c->w, c->h);
-        return pass(cmd, c->hdr ? P_SCREEN_HDR : P_SCREEN, &out_t, 1, c->w, c->h, tex, &u, 0, 0) ? out_t : NULL;
+    /* tube.frag: the light kept for the beam's crossing, in two halves, in a set of its own */
+    beamed = 0;
+    if (beaming && (k = keep_take(c->w, c->h)) >= 0) {
+        int j;
+        for (j = 0; j < 2; j++) {
+            u = sized(c->w, keeps[k].tube_h);
+            u.f[3][0] = (float)j;
+            if (!pass(cmd, P_TUBE, &keeps[k].tube[j], 1, c->w, keeps[k].tube_h, tex, &u, 0, 0)) {
+                break;
+            }
+        }
+        keeps[k].base = base;
+        keeps[k].hdr = c->hdr != 0;
+        keeps[k].refreshes = c->refreshes;
+        drawing = k;
+        beamed = 1;
     }
-    /* tube.frag: the same light kept, in two halves, for the refreshes of the crossing; then the first of them */
-    keep = !keep;
-    tubed++;
-    for (k = 0; k < 2; k++) {
-        u = sized(c->w, tube_h);
-        u.f[3][0] = (float)k;
-        if (!pass(cmd, P_TUBE, &tube_t[keep][k], 1, c->w, tube_h, tex, &u, 0, 0)) {
-            return NULL;
+    /* screen.frag: the tube at the window's pixels, all of its light at once: the picture shown without the beam, and
+       under a menu or a pause */
+    u = sized(c->w, c->h);
+    return pass(cmd, c->hdr ? P_SCREEN_HDR : P_SCREEN, &out_t, 1, c->w, c->h, tex, &u, 0, 0) ? out_t : NULL;
+}
+
+void rd_cathode_submitted(void) {
+    if (drawing < 0 || held == NULL) {
+        return;
+    }
+    SDL_LockMutex(held);
+    keeps[drawing].state = K_DRAWN;
+    keeps[drawing].no = ++drawn_no;
+    SDL_UnlockMutex(held);
+    drawing = -1;
+}
+
+int rd_cathode_beaming(void) {
+    return beamed;
+}
+
+int rd_cathode_scan(SDL_GPUCommandBuffer* cmd, int again, int* w, int* h, int* hdr) {
+    int i, newest = -1, f, t;
+    if (dev == NULL || held == NULL) {
+        return 0;
+    }
+    if (cross.now < 0 || cross.at >= cross.over) {
+        /* a crossing begins: with the newest picture drawn, or the one shown again */
+        SDL_LockMutex(held);
+        for (i = 0; i < KEEPS; i++) {
+            if (keeps[i].state == K_DRAWN && (cross.now < 0 || keeps[i].no > keeps[cross.now].no) &&
+                (newest < 0 || keeps[i].no > keeps[newest].no)) {
+                newest = i;
+            }
+        }
+        if (newest >= 0) {
+            if (cross.was >= 0 && cross.was != cross.now && cross.was != newest) {
+                keeps[cross.was].state = K_FREE;
+            }
+            cross.was = cross.now >= 0 ? cross.now : newest;
+            cross.now = newest;
+            keeps[newest].state = K_SHOWN;
+            for (i = 0; i < KEEPS; i++) {   /* one older, drawn and never shown, is past its time */
+                if (keeps[i].state == K_DRAWN && keeps[i].no < keeps[newest].no) {
+                    keeps[i].state = K_FREE;
+                }
+            }
+        }
+        SDL_UnlockMutex(held);
+        if (newest < 0 && (!again || cross.now < 0)) {
+            return 0;
+        }
+        if (newest < 0) {
+            cross.was = cross.now;      /* the same picture: what it left on the screen is its own */
+        }
+        cross.over = keeps[cross.now].refreshes >= 2 ? keeps[cross.now].refreshes : 2;
+        cross.at = 0;
+    }
+    cross.at++;
+    f = cross.at - 1, t = cross.at;
+    if (!scan_part(cmd, cross.now, cross.was, (float)f / (float)cross.over, (float)t / (float)cross.over)) {
+        return 0;
+    }
+    *w = scan_w, *h = scan_h, *hdr = scan_hdr;
+    return 1;
+}
+
+SDL_GPUTexture* rd_cathode_scan_texture(void) {
+    return scan_t;
+}
+
+void rd_cathode_scan_end(void) {
+    int i;
+    if (held == NULL) {
+        return;
+    }
+    SDL_LockMutex(held);
+    for (i = 0; i < KEEPS; i++) {
+        if (keeps[i].state == K_SHOWN) {
+            keeps[i].state = K_FREE;
         }
     }
-    scan.over = c->refreshes;
-    scan.at = 1;
-    scan.hdr = c->hdr != 0;
-    return scan_pass(cmd);
-}
-
-SDL_GPUTexture* rd_cathode_still(SDL_GPUCommandBuffer* cmd) {
-    if (dev == NULL || scan.over < 2 || out_t == NULL || tube_t[0][0] == NULL) {
-        return NULL;
-    }
-    scan.over = 0;      /* drawn once: the picture stays */
-    return scan_part(cmd, 0.0f, 1.0f);
-}
-
-SDL_GPUTexture* rd_cathode_refresh(SDL_GPUCommandBuffer* cmd) {
-    if (dev == NULL || scan.over < 2 || scan.at >= scan.over || out_t == NULL || tube_t[0][0] == NULL) {
-        return NULL;
-    }
-    scan.at++;
-    return scan_pass(cmd);
+    SDL_UnlockMutex(held);
+    cross.now = cross.was = -1, cross.over = cross.at = 0;
 }

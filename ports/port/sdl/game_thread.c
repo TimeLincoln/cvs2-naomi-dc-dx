@@ -22,7 +22,7 @@ static void (*main_fn)(void*);      /* the game thread's for the main thread, NU
 static void* main_arg;
 static int main_done;
 static int woken;
-static int (*serve)(void);
+static int (*serve)(int jobs_only);
 
 static int game_main(void* arg) {
     (void)arg;
@@ -102,7 +102,7 @@ int on_game_thread(void) {
     return thread != NULL && SDL_GetCurrentThreadID() == game_id;
 }
 
-void game_thread_serve(int (*fn)(void)) {
+void game_thread_serve(int (*fn)(int jobs_only)) {
     serve = fn;
 }
 
@@ -138,18 +138,28 @@ void game_call(void (*fn)(void*), void* arg) {
             SDL_BroadcastCondition(moved);
             continue;
         }
+        if (call_done) {
+            /* over: what it handed over and wasn't yet seen to, then back */
+            while (serve != NULL) {
+                int did;
+                SDL_UnlockMutex(lock);
+                did = serve(1);
+                SDL_LockMutex(lock);
+                if (did != 1) {
+                    break;
+                }
+            }
+            break;
+        }
         if (serve != NULL) {
             int did;
             woken = 0;
             SDL_UnlockMutex(lock);
-            did = serve();
+            did = serve(0);
             SDL_LockMutex(lock);
             if (did) {
                 continue;
             }
-        }
-        if (call_done) {
-            break;
         }
         if (!woken && main_fn == NULL) {
             /* a millisecond at most: the events are pumped meanwhile, for EARLY FRAME's look at them */
@@ -205,7 +215,7 @@ void main_call(void (*fn)(void*), void* arg) {
     fn(arg);
 }
 
-void game_thread_serve(int (*fn)(void)) {
+void game_thread_serve(int (*fn)(int jobs_only)) {
     (void)fn;
 }
 
