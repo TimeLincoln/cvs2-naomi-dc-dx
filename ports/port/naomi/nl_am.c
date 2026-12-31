@@ -190,6 +190,12 @@ static int load_file(const char* name, char* p, int size) {
     }
     f = fopen(name, "rb");
     if (f == NULL) {
+        /* a save cut off between the old file's removal and the new one's name (host_save_file) */
+        char tmp[256];
+        snprintf(tmp, sizeof tmp, "%s.tmp", name);
+        f = fopen(tmp, "rb");
+    }
+    if (f == NULL) {
         return 0;
     }
     ok = fread(p, 1, (size_t)size, f) == (size_t)size;

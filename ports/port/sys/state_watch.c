@@ -11,6 +11,7 @@
 
 #include "naomi_host.h"
 #include "naomi_state.h"
+#include "guest.h"
 
 #if !defined(__3DS__) && !defined(__PSP__)
 /* CVS2_STATE_FAULTS=2: faults in main RAM only, the rest compared, as on the 3DS */
@@ -25,7 +26,19 @@ static int faults_mode(void) {
 }
 #endif
 
-#if defined(_WIN32)
+#if defined(__wasm__)
+/* the host's faults, found outside the machine */
+static STATE_WATCH watch = { 4096, w64_protect }, compare = { 4096, NULL }, ram = { 4096, w64_protect, 0, 0, in_ram };
+
+__attribute__((export_name("w64_written"), visibility("default"))) int w64_written(void* at) {
+    return state_undo_written(at);
+}
+
+const STATE_WATCH* state_watch_host(void) {
+    watch.page = ram.page = w64_page();
+    return faults_mode() == 0 ? &compare : faults_mode() == 2 ? &ram : &watch;
+}
+#elif defined(_WIN32)
 #include <stdlib.h>
 #include <windows.h>
 

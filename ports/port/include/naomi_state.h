@@ -19,6 +19,7 @@ void state_add_kept(void* p, size_t n, const char* name);
 void board_state(STATE_ADD add);        /* naomi_board.c */
 void nla_state(STATE_ADD add);          /* nl_am.c */
 void nl_state(STATE_ADD add);           /* nl_xmtr.c: the library's own work */
+extern uint32_t nl_tex_changes;          /* textures loaded or let go so far: none of it is in a state */
 void nl_state_min(STATE_ADD add);       /* the part the game reads back, for replays without drawing */
 void nl_matrices(const void** p, size_t* n);    /* the game's matrix stack, given to nlInitMatrix */
 void dc_state(STATE_ADD add);           /* port/dc: Shinobi's and the disc's */
@@ -59,6 +60,7 @@ extern int board_flush;                 /* denormals flushed to zero: -1 as CVS2
    makes the same: its id from its module and name, its place in the span and its room */
 typedef struct {
     uint32_t id, bss, off, size;
+    uint32_t text_at, text_n;   /* the part of it that goes by the game's language (port/data/text_names_dc.txt) */
 } STATE_SYM;
 const STATE_SYM* state_syms(const HOST_PROGRAM* p, unsigned* n);   /* state_syms.c, the executable's programs' */
 
@@ -101,6 +103,7 @@ typedef struct {
 } STATE_UNDO_STATS;
 const STATE_WATCH* state_watch_host(void);  /* the host's, or NULL (port/sys/state_watch.c) */
 int state_undo_start(const STATE_WATCH* w, void* const* p, const size_t* n, int zones);   /* page-aligned zones */
+void state_undo_stop(void);             /* the log over: another can start */
 int state_undo_written(void* at);           /* the watch's report: 0 when the address isn't the log's */
 void state_undo_touch(void* p, size_t n);   /* before the kernel writes there */
 uint32_t state_undo_mark(void);             /* a save's token */
@@ -123,8 +126,8 @@ double state_ticks_ms(uint64_t t);
 typedef struct STATE STATE;
 
 int state_init(void);                   /* once the game runs: 0 if its state can't be kept */
-void state_close(void);                 /* a delay-based session over: its sums let go, so that the next state_init
-                                           starts again (on either program); an undo log stays for the run */
+void state_close(void);                 /* a session over: all of it let go, the undo log too, so that the next state_init
+                                           starts again (on either program) */
 STATE* state_new(void);
 void state_save(STATE* s);
 int state_load(const STATE* s);         /* 0, nothing changed, when it holds no sane state or the undo log no
@@ -133,6 +136,12 @@ void state_unsaved(STATE* s);           /* marks one as holding no state, which 
 int state_kept(const STATE* s);
 void state_tag(STATE* s, int tag);      /* the caller's own number for it (netplay's frame); -1 when made */
 int state_tag_of(const STATE* s);
+/* a copy of everything, what the undo log keeps too: made now, for going back however far. NULL: no room for it */
+STATE* state_whole(void);
+void state_whole_load(const STATE* s);
+/* the graphics library's settings, which no state has as the game never reads them: for a frame to be drawn right after
+   going far back. Their size; to or from NULL: not that way */
+size_t state_drawing(unsigned char* to, const unsigned char* from);
 size_t state_size(const STATE* s);
 /* a state's bytes for a file, and a state made from such bytes in a later run (NULL if they don't fit this build's
    regions): old_top is where the saving run's game stack ended */
@@ -153,6 +162,8 @@ extern const char state_dx_text[];        /* and this fork's own variables (stat
 void state_checksum_step(unsigned frame);
 void state_checksum_later_report(void);
 extern int state_sums_only;             /* set before state_init: no saves, only state_sum_rolling (delay-based play) */
+extern int state_text_apart;            /* set before state_init: the sides' languages differ, so no checksum has the
+                                           names' text parts, nor main RAM, where the files are loaded */
 uint32_t state_sum_rolling(unsigned frame, unsigned parts);     /* after each frame: a part of the state hashed */
 void state_image(uint32_t* lo, uint32_t* hi);       /* this host's executable's place, for the peer */
 void state_peer_image(uint32_t lo, uint32_t hi);    /* the peer's: a number in it may be a pointer there */

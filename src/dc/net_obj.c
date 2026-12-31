@@ -9,7 +9,7 @@
 extern void tk_eff_release( PLAYER_WORK *w ) ;
 extern void netInit_Cursor( PLAYER_WORK *w ) ;
 extern void tk_bright_sub( PLAYER_WORK *w ) ;
-extern void tk_kettei_sub( PLAYER_WORK *w ) ;
+extern Sint32 tk_kettei_sub( PLAYER_WORK *w ) ;
 extern void net_time_disp( void ) ;
 
 extern Sint16 rank_set_tbl[] ;	/* the works' pictures, by the network's mode */

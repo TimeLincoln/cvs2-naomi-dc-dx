@@ -10,7 +10,11 @@
 
 #define UPDATE_REPO "TimeLincoln/cvs2-naomi-dc-dx"     /* this fork's releases, not the original's */
 
-void update_start(void);            /* at the start: the check, in the background, unless update_check = off */
+void update_start(void);            /* at the start: update_ask, unless update_check = off */
+void update_ask(void);              /* a check, in the background; nothing while one is going */
+int update_can_ask(void);           /* 0 in a build without a version */
+enum { UPDATE_NOT_ASKED, UPDATE_ASKING, UPDATE_CHECKED, UPDATE_UNKNOWN };
+int update_asked(void);             /* how the last check went; UPDATE_UNKNOWN: it failed. The game's thread only */
 const char* update_newer(void);     /* a newer release's version once it's known, else NULL */
 const char* update_this(void);      /* this build's version, or "DEV" */
 void update_open(void);             /* the releases page in the browser */
@@ -29,6 +33,9 @@ void update_install(void);          /* the newer one downloaded, checked and ins
 enum { UPDATE_IDLE, UPDATE_GETTING, UPDATE_READY, UPDATE_FAILED };
 int update_status(int* percent, const char** why);  /* UPDATE_*; UPDATE_READY: in place, waiting for the restart */
 void update_stop(void);             /* the download stopped, or a failure put away */
+#ifdef __linux__
+const char* update_image(void);     /* the AppImage that's running, or NULL when it isn't one */
+#endif
 void update_relaunch(char** argv);  /* at the very end: the new one started, when it's ready */
 
 #endif

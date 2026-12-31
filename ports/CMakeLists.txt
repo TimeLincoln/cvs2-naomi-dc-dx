@@ -122,12 +122,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # canary there is the earlier run's own, and the checks on the stack's functions would fail
     add_compile_options(-fno-stack-protector)
 endif()
-# on x86 at Windows' address, its heap far below the RAM; on x86 and the MiSTer, 64-bit file offsets and inode
+# on x86 at Windows' address, its heap far below the RAM; on Linux, 64-bit file offsets and inode
 # numbers (a stat on btrfs or a network share, or a disc image past 2 GB)
 if(LINUX_X86)
     add_link_options(-Wl,-Ttext-segment=0x400000)
 endif()
-if(LINUX_X86 OR CVS2_MISTER)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_compile_definitions(_FILE_OFFSET_BITS=64)
 endif()
 # on the PSP no data through $gp (the game's sits at its link's addresses, past $gp's reach), and each division
@@ -401,7 +401,8 @@ else()
             ${PORT}/mister/mister_save.c ${PORT}/mister/mister_prof.c ${PORT}/mister/mister_input.c ${PORT}/sdl/start.c
             ${PORT}/render/rd_gl1.c ${PORT}/render/rd_gl1_tex.c ${PORT}/mister/mister_reader.c ${PORT}/mister/mister_log.c
             ${PORT}/mister/mister_watch.c ${PORT}/mister/mister_sys.c
-            ${PORT}/sdl/menu_font.c ${PORT}/sdl/hunt.c)
+            ${PORT}/sdl/menu_font.c ${PORT}/sdl/hunt.c ${PORT}/sdl/color_file.c ${PORT}/sdl/custom_color.c
+            ${PORT}/sdl/input_delay.c)
         if(CVS2_OSC)
             list(APPEND FRONT_SOURCES ${PORT}/sdl/osc.c)
         endif()
@@ -432,10 +433,11 @@ else()
                          -fprofile-use=${PORT}/mister/pgo -fprofile-correction -Wno-missing-profile -Wno-coverage-mismatch)
         endif()
     else()
-    set(FRONT_SOURCES ${PORT}/sdl/main_sdl.c ${PORT}/sdl/hunt.c ${PORT}/sdl/start.c ${PORT}/sdl/input_sdl.c ${PORT}/sdl/menu_sdl.c ${PORT}/sdl/savestate.c
-        ${PORT}/sdl/sdl_audio.c ${PORT}/sdl/sdl_save.c ${PORT}/sdl/menu_font.c ${PORT}/sdl/menu_look.c ${PORT}/sdl/front_art.c
-        ${PORT}/sdl/front_ground.c ${PORT}/sdl/diag.c ${PORT}/sdl/update_check.c ${PORT}/sdl/update_install.c
-        ${PORT}/sdl/post_filter.c)
+    set(FRONT_SOURCES ${PORT}/sdl/main_sdl.c ${PORT}/sdl/hunt.c ${PORT}/sdl/start.c ${PORT}/sdl/input_sdl.c ${PORT}/sdl/menu_sdl.c
+        ${PORT}/sdl/savestate.c ${PORT}/sdl/sdl_audio.c ${PORT}/sdl/sdl_save.c ${PORT}/sdl/menu_font.c ${PORT}/sdl/menu_look.c
+        ${PORT}/sdl/menu_words.c ${PORT}/sdl/front_art.c ${PORT}/sdl/front_ground.c ${PORT}/sdl/diag.c
+        ${PORT}/sdl/update_check.c ${PORT}/sdl/update_install.c ${PORT}/sdl/color_file.c ${PORT}/sdl/custom_color.c
+        ${PORT}/sdl/pad_fix.c ${PORT}/sdl/web_links.c ${PORT}/sdl/input_delay.c ${PORT}/sdl/post_filter.c)
     # the update check knows the build's version (a release's 0.9.8; dev, or a commit's, checks nothing)
     if(DEFINED CVS2_VERSION)
         set_property(SOURCE ${PORT}/sdl/update_check.c APPEND PROPERTY COMPILE_DEFINITIONS CVS2_VERSION_STR="${CVS2_VERSION}")
@@ -782,8 +784,9 @@ function(cvs2_program NAME)
     # its names, for the state checksum that every host makes the same (port/tools/state_syms.py)
     add_custom_command(OUTPUT ${OUT}/state_syms.c
         COMMAND Python3::Interpreter ${PORT}/tools/state_syms.py ${CMAKE_NM} ${OUT}/state_syms.c ${NAME}
+                ${PORT}/data/text_names_dc.txt
                 ${CMAKE_BINARY_DIR}/${NAME}.o ${OUT}/game_objects.rsp ${OUT}/gen_objects.rsp
-        DEPENDS ${CMAKE_BINARY_DIR}/${NAME}.o ${PORT}/tools/state_syms.py
+        DEPENDS ${CMAKE_BINARY_DIR}/${NAME}.o ${PORT}/tools/state_syms.py ${PORT}/data/text_names_dc.txt
         COMMENT "Listing the ${P_PROGRAM} program's names for the state checksum")
 endfunction()
 
@@ -813,7 +816,7 @@ add_custom_target(cvs2_game_id DEPENDS ${GEN}/game_id.h)
 # cache_inv; the Dreamcast controllers and memory cards the game's VMS setting asks for are none (maple.c). With
 # CVS2_US the US disc's game too, the same modules with TARGET_US (and so CVS2_REV2, not TARGET_DC): both discs' test
 # program is the same, and goes back to the game that started it (naomi_game). The PSP has the Dreamcast's alone.
-# the fight's state for the OSC output and netplay's auto delay (its round set-ups), from each game program
+# the fight's state for the OSC output, netplay's auto delay (its round set-ups) and finished games, from each program
 set(FIGHT_LOCAL)
 set(FIGHT)
 if(CVS2_OSC OR CVS2_NETPLAY)
@@ -876,7 +879,7 @@ endif()
 set(CHDR ${PORT}/ext/libchdr)
 file(GLOB CHDR_SOURCES ${CHDR}/src/*.c)
 add_library(cvs2_chdr STATIC ${CHDR_SOURCES} ${CHDR}/deps/lzma-26.02/src/LzmaDec.c ${CHDR}/deps/miniz-3.1.2/miniz.c
-            ${CHDR}/deps/zstd-1.5.7/zstddeclib.c)
+            ${CHDR}/deps/zstd-1.6.0/zstddeclib.c)
 target_compile_definitions(cvs2_chdr PRIVATE MINIZ_NO_ARCHIVE_APIS MINIZ_NO_DEFLATE_APIS MINIZ_NO_STDIO MINIZ_NO_TIME
                            WANT_RAW_DATA_SECTOR=0 WANT_SUBCODE=0 VERIFY_BLOCK_CRC=0 LOWRAM_TARGET=0)
 target_compile_options(cvs2_chdr PRIVATE -O2 -w ${HOST_ABI} ${HOST_FLOAT})
@@ -997,16 +1000,26 @@ function(cvs2_executable TARGET)
     endif()
     if(CVS2_NETPLAY)
         set(NET_SOURCES ${PORT}/net/net_play.c ${PORT}/net/net_udp.c ${PORT}/net/net_code.c ${PORT}/net/net_relay.c
+            ${PORT}/net/net_replay.c ${PORT}/net/lobby_relay.c ${PORT}/net/lobby_turn.c ${PORT}/net/net_turn.c
             ${PORT}/ext/monocypher/monocypher.c)
+        set(LOBBY_SOURCES ${PORT}/net/lobby.c ${PORT}/net/lobby_link.c ${PORT}/net/qr.c ${PORT}/net/net_opts.c
+            ${PORT}/net/net_stats.c ${PORT}/net/net_report.c ${PORT}/net/lobby_report.c ${PORT}/net/lobby_tv.c
+            ${PORT}/sdl/lobby_view.c)
+        if(CVS2_VERSION)
+            set_source_files_properties(${PORT}/net/lobby.c PROPERTIES COMPILE_DEFINITIONS CVS2_VERSION_STR="${CVS2_VERSION}")
+        endif()
         if(CVS2_MISTER)
-            target_sources(${TARGET} PRIVATE ${PORT}/mister/mister_net.c ${NET_SOURCES})
+            target_sources(${TARGET} PRIVATE ${PORT}/mister/mister_net.c ${NET_SOURCES} ${LOBBY_SOURCES}
+                ${PORT}/mister/mister_lobby.c ${PORT}/sdl/menu_look.c ${PORT}/sdl/menu_words.c)
         elseif(NINTENDO_3DS)
             target_sources(${TARGET} PRIVATE ${PORT}/ctr/ctr_net.c ${PORT}/ctr/ctr_netmenu.c ${NET_SOURCES})
         else()
-            target_sources(${TARGET} PRIVATE ${PORT}/sdl/netplay.c ${PORT}/sdl/netmenu_sdl.c ${NET_SOURCES})
+            target_sources(${TARGET} PRIVATE ${PORT}/sdl/netplay.c ${PORT}/sdl/netmenu_sdl.c ${NET_SOURCES}
+                ${LOBBY_SOURCES})
         endif()
         if(CVS2_NET_SAN)
-            set_source_files_properties(${NET_SOURCES} ${PORT}/sdl/netplay.c PROPERTIES COMPILE_OPTIONS "${NET_SAN}")
+            set_source_files_properties(${NET_SOURCES} ${PORT}/sdl/netplay.c ${PORT}/sdl/color_file.c
+                ${PORT}/sdl/custom_color.c PROPERTIES COMPILE_OPTIONS "${NET_SAN}")
             target_link_options(${TARGET} PRIVATE ${NET_SAN})
         endif()
         target_include_directories(${TARGET} PRIVATE ${PORT}/net ${PORT}/ext/monocypher ${GEN})

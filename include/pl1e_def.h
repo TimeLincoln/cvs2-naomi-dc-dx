@@ -27,6 +27,6 @@ typedef struct {
 	Sint8	win_ef_step ;	/* 3e1: in her third win pose, its effect's step (Mamahaha flies to it at 2) */
 	Sint8	em_team_no ;	/* 3e2: the opponent's first member, at the start */
 } PL1E_LOCAL ;
-#define	PL1E_LW( w )	( ( PL1E_LOCAL * )( w )->local_work )
+#define	PL1E_LW( w )	( ( PL1E_LOCAL * )&( w )->local_work[0] )
 
 #endif

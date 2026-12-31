@@ -9,7 +9,7 @@ extern void tk_eff_dummy( PLAYER_WORK *w ) ;
 extern void tk_eff_moji( PLAYER_WORK *w ) ;
 extern void tk_eff_mv6( PLAYER_WORK *w ) ;
 extern void net_time_disp( void ) ;
-extern void tk_lever_ck3( Uint8 *p, int a, int b ) ;	/* a choice moved by the keys */
+extern Sint32 tk_lever_ck3( Uint8 *p, Uint8 max, Uint8 mode ) ;	/* a choice moved by the keys */
 extern void tk_bg_set( void ) ;
 extern Sint16 tk_sw_OK_ck( void ) ;
 extern Sint16 tk_sw_CANCEL_ck( void ) ;

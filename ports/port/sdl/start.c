@@ -72,6 +72,8 @@ static const int built[MODES] = {
 #endif
 };
 
+static int mode = -1;
+
 #define CONFIG_KEYS 64
 static struct {
     char key[32];
@@ -211,6 +213,14 @@ static const struct {
     { "unlock", "earned", ON_PSP, NEEDS_ANY,
       "Shin Akuma, God Rugal, the hidden stages and the options' secrets in every game: all, or earned (as won).\n"
       "The memory card keeps only what you really won" },
+    { "match_type", "ratio", ON_PC | ON_HELD, NEEDS_ARC,
+      "The arcade's match type: ratio (teams that share 4 points), 3on3 (three each, all equal) or single (one each,\n"
+      "first to two rounds). In netplay the host's counts" },
+    { "boss_rush", "off", ON_ALL, NEEDS_ANY,
+      "One player's games are against the bosses, with no continues: on or off. On the Dreamcast, in arcade mode" },
+    { "input_delay", "0", ON_PC | ON_MISTER, NEEDS_ANY,
+      "Frames of delay added to the sticks and buttons in local play, 0 (none) to 4: the arcade board shows an input\n"
+      "later than this does. Netplay has its own, net_delay" },
     { "sound_limit", "on", ON_PC, NEEDS_ANY,
       "The sound kept within range where loud voices meet the music: on, or off for the board's own mix, which clips\n"
       "there (F1's SOUND LIMIT sets it too)" },
@@ -246,6 +256,8 @@ static const struct {
     { "rate", "dc", ON_PC | ON_MISTER, NEEDS_ANY,
       "The game's frames a second, the sound kept in time with them: dc (59.94, the default), arcade (59.79, the\n"
       "arcade board at 31 kHz), arcade15 (59.01, at 15 kHz) or a number from 57 to 61" },
+    { "dc_rate", "dc", ON_PC, NEEDS_DC,
+      "The Dreamcast version's own rate (F1's RATE sets it there). Unset, it plays at rate too" },
     { "vrr", "auto", ON_MISTER, NEEDS_ANY,
       "Variable refresh: on for a FreeSync TV on HDMI (each frame shown as it comes, the game paced by its own clock);\n"
       "auto and off: the TV's refresh at the game's rate (MiSTer.ini's vsync_adjust=1 or 2 makes HDMI follow it)" },
@@ -292,10 +304,36 @@ static const struct {
     { "log", "on", ON_PC, NEEDS_ANY,
       "The log of each run, cvs2.log, for a bug report: on or off. Off writes no log and no crash dump, and leaves the\n"
       "old ones as they are. Saves and settings are still saved" },
+    { "custom_colors", "all", ON_PC | ON_MISTER, NEEDS_ANY,
+      "Your own colours for the fighters, from indexed PNGs in the palettes folder beside this file: iori-hp.png is\n"
+      "Iori's picked with heavy punch (lp, mp, hp, lk, mk, hk, ppp or kkk), iori.png his for the other buttons.\n"
+      "all, mine (not the computer's fighters, or the other player's in netplay) or off. F4 changes it; on the MiSTer,\n"
+      "Palettes on the OSD's Game settings" },
     { "update_check", "on", ON_PC, NEEDS_ANY,
-      "Whether a newer release is out: on or off. At most once a day, at the start, it asks GitHub for the latest\n"
+      "Whether a newer release is out: on or off. At each start it asks GitHub for the latest\n"
       "release's version (GitHub sees your IP address). A newer one shows in F1 with UPDATE NOW. Nothing is downloaded\n"
       "unless you pick that; then the release's package is checked against its signature before it's used" },
+    { "menu_language", "auto", ON_PC | ON_MISTER, NEEDS_ANY,
+      "The menus' language: en, ja or auto (the computer's; the MiSTer's is English). F5, or Y on a pad, changes it\n"
+      "in the menus, and button 3 in the MiSTer's lobby. The game's own language isn't this one" },
+#ifdef CVS2_NETPLAY
+    { "net_lobby", "https://decomp-lobby.com", ON_PC | ON_MISTER, NEEDS_ANY,
+      "The online lobby's server (PLAY ONLINE on the netplay page). It's only contacted once you open the lobby" },
+    { "net_challenges", "on", ON_PC | ON_MISTER, NEEDS_ANY,
+      "In the lobby without hosting: other players can challenge you (on), or you show as busy (off)" },
+    { "net_direct", "off", ON_PC | ON_MISTER, NEEDS_ANY,
+      "The lobby's matches go through its relay, which keeps your IP address from the other player (off). On: straight\n"
+      "to the other player, when they have it on too. The ping can be lower, and you can see each other's IP address" },
+    { "net_watch", "on", ON_PC | ON_MISTER, NEEDS_ANY,
+      "Others can watch your lobby matches live, a few seconds late, and their replays after: on or off. Both\n"
+      "players have to allow it. Nobody who watches connects to you, and they only see your name if your account shows it" },
+    { "net_stats", "all", ON_PC | ON_MISTER, NEEDS_ANY,
+      "At the top of a match: off, names, ping (names and ping), or all: the frames rolled back (R) and the input delay\n"
+      "(D) too. F3 (the MiSTer's: its OSD) changes it in a match" },
+    { "replays", "off", ON_PC | ON_MISTER, NEEDS_ANY,
+      "Each netplay match kept as a small file in the replays folder beside the game, to watch again: on or off. To\n"
+      "watch one, drop it on the game, or start the game with --replay and its name" },
+#endif
     { "update_remind", "on", ON_PC, NEEDS_ANY,
       "The note at the start when a newer release is out (UPDATE NOW, LATER, DON'T REMIND ME): on or off. F1 shows a\n"
       "newer one either way (F1's REMIND ME sets it too)" },
@@ -409,7 +447,13 @@ static void config_template(void) {
                 fprintf(f, "# %.*s\n", (int)n, s);
                 s += n + (s[n] == '\n');
             }
-            fprintf(f, "# %s = %s\n", settings[i].key, settings[i].value);
+            if (!exists && strcmp(settings[i].key, "dc_rate") == 0) {
+                /* set in a new file; an older one's Dreamcast version stays at its rate */
+                fprintf(f, "%s = %s\n", settings[i].key, settings[i].value);
+                keep(settings[i].key, settings[i].value);
+            } else {
+                fprintf(f, "# %s = %s\n", settings[i].key, settings[i].value);
+            }
         }
     }
     fclose(f);
@@ -487,6 +531,28 @@ int host_country_parse(const char* s) {
     return -1;
 }
 
+/* the arcade's match types, cvs2.cfg's match_type words */
+const char* const host_match_names[HOST_MATCHES] = { "ratio", "3on3", "single" };
+
+/* CVS2_MATCH, or cvs2.cfg's match_type (not in a test run); -1 when it isn't set: the test menu's */
+int config_match_type(void) {
+    const char* v = getenv("CVS2_MATCH") != NULL ? getenv("CVS2_MATCH")
+                    : getenv("CVS2_FRAMES") == NULL ? config_get("match_type")
+                                                    : NULL;
+    int i;
+    for (i = 0; v != NULL && i < HOST_MATCHES; i++) {
+        if (word_is(v, host_match_names[i])) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+int config_boss_rush(void) {
+    return getenv("CVS2_BOSS") != NULL ? atoi(getenv("CVS2_BOSS")) != 0
+                                       : getenv("CVS2_FRAMES") == NULL && config_flag("boss_rush", "on", "off", 0);
+}
+
 /* for the menus' REGION */
 int config_country(void) {
     int c = host_country_parse(config_get("country"));
@@ -503,12 +569,22 @@ const char* config_get(const char* key) {
     return NULL;
 }
 
+/* the PC's Dreamcast version has a rate of its own, dc_rate; without one it plays at rate too */
+const char* config_rate_word(void) {
+    const char* dc = (ON_HERE & ON_PC) && mode == DC ? config_get("dc_rate") : NULL;
+    return dc != NULL ? dc : config_get("rate");
+}
+
+void config_rate_set(const char* value) {
+    config_set((ON_HERE & ON_PC) && mode == DC ? "dc_rate" : "rate", value);
+}
+
 /* rate: arcade (the board at 31 kHz, Kamui's JAMMA 31 kHz mode: 852 by 530 at 27 MHz), arcade15 (at 15 kHz: 852 by
    537 interlaced at 13.5 MHz, a frame each field), dc (the Dreamcast's VGA, 858 by 525 at 27 MHz, the default) or 57
    to 61; CVS2_FPS, for a test, any (0 as fast as it goes) */
 double config_rate(void) {
     const char* fps = getenv("CVS2_FPS");
-    const char* r = config_get("rate");
+    const char* r = config_rate_word();
     double hz;
     if (fps != NULL) {
         return atof(fps);
@@ -689,7 +765,6 @@ static int ask(const char* const path[MODES]) {
 #endif
 }
 
-static int mode = -1;
 static const char* path[MODES];
 #ifdef CVS2_ARCADE
 /* the arcade's folder as found: once a disc's image is found or made, path[ARCADE] is that image */
@@ -1125,11 +1200,6 @@ static void english(const char* dir) {
     int test = getenv("CVS2_FRAMES") != NULL;
     const char* lang = env != NULL ? env : test ? "ja" : config_get("language");
     const char* err;
-#ifdef CVS2_NETPLAY
-    if (net_game >= 0 && net_play()) {
-        lang = net_game == GAME_DC_EN ? "en" : "ja";
-    }
-#endif
     host_english = 0;
     dc_eng_unmount();
 #if !defined(__3DS__) && !defined(__PSP__) && !defined(CVS2_MISTER)
@@ -1138,6 +1208,11 @@ static void english(const char* dir) {
     if (lang != NULL && strcmp(lang, "en") != 0) {
         return;
     }
+#ifdef CVS2_NETPLAY
+    if (lang == NULL && net_play() && !dc_eng_ready(dir)) {
+        return;         /* not asked about while the other side waits */
+    }
+#endif
     if (!dc_eng_ready(dir)) {
         const char* dcp = dc_eng_find(dir);
         static char text[1500];
@@ -1334,19 +1409,29 @@ static int arcade_version(void) {
     return (game_discs() & 1) || game_discs() == 0 ? NAOMI_0007A : NAOMI_0008;
 }
 
+int game_english(void) {
+#ifdef CVS2_DC
+    const char* lang = getenv("CVS2_LANG") != NULL ? getenv("CVS2_LANG")
+                       : getenv("CVS2_FRAMES") != NULL ? "ja"
+                                                        : config_get("language");
+    if (built[DC] && found[DC]) {
+        return lang == NULL ? dc_eng_ready(path[DC])
+               : strcmp(lang, "en") == 0 && (dc_eng_ready(path[DC]) || dc_eng_find(path[DC]) != NULL);
+    }
+#endif
+    return 0;
+}
+
 int game_offer(void) {
 #ifdef CVS2_DC
     if (mode == DC) {
-        const char* lang = getenv("CVS2_LANG") != NULL ? getenv("CVS2_LANG")
-                           : getenv("CVS2_FRAMES") != NULL ? "ja"
-                                                            : config_get("language");
-        int en = lang == NULL ? dc_eng_ready(path[DC])
-                 : strcmp(lang, "en") == 0 && (dc_eng_ready(path[DC]) || dc_eng_find(path[DC]) != NULL);
-        return en ? GAME_DC_EN : GAME_DC;
+        return game_english() ? GAME_DC_EN : GAME_DC;
     }
 #endif
     return arcade_version() == NAOMI_0008 ? GAME_0008 : GAME_0007A;
 }
+
+static int own_mode = -1;   /* this side's, while it plays the other side's */
 
 int game_take(int game) {
     int m = game >= GAME_DC ? DC : ARCADE;
@@ -1361,17 +1446,22 @@ int game_take(int game) {
     if (m == ARCADE && (game_discs() & (1 << game)) == 0) {
         return 0;
     }
-#ifdef CVS2_DC
-    if (game == GAME_DC_EN && !dc_eng_ready(path[DC]) && dc_eng_find(path[DC]) == NULL) {
-        return 0;
-    }
-#endif
     if (m != mode) {
+        own_mode = own_mode < 0 ? mode : own_mode;
         mode = m;
         host_log("%s mode, from %s, as the other side plays", modes[mode].name, path[mode]);
     }
     net_game = game;
     return 1;
+}
+
+/* after the match: this side's own game again */
+void game_put_back(void) {
+    if (own_mode >= 0) {
+        mode = own_mode;
+        own_mode = -1;
+    }
+    net_game = -1;
 }
 
 static uint64_t fnv(uint64_t h, const unsigned char* p, size_t n) {
@@ -1382,7 +1472,8 @@ static uint64_t fnv(uint64_t h, const unsigned char* p, size_t n) {
     return h;
 }
 
-/* the running game's data: 64 pieces of the arcade's image, or the Dreamcast's 1ST_READ.BIN and its language */
+/* the running game's data: 64 pieces of the arcade's image, or the Dreamcast disc's own 1ST_READ.BIN,
+   whatever the language */
 uint64_t game_data_id(void) {
     static unsigned char buf[4096];
     uint64_t h = 1469598103934665603ull;
@@ -1402,8 +1493,11 @@ uint64_t game_data_id(void) {
 #ifdef CVS2_DC
     if (mode == DC) {
         long size = 0, at;
-        DC_FILE* f = dc_file_open(dc_gd_path("1ST_READ.BIN"), &size);
+        DC_FILE* f;
         (void)i;
+        dc_eng_hold(1);
+        f = dc_file_open(dc_gd_path("1ST_READ.BIN"), &size);
+        dc_eng_hold(0);
         if (f == NULL) {
             return 0;
         }
@@ -1411,7 +1505,7 @@ uint64_t game_data_id(void) {
             h = fnv(h, buf, dc_file_read(f, at, buf, sizeof buf));
         }
         dc_file_close(f);
-        return (h ^ (uint64_t)size) + (uint64_t)host_english;
+        return h ^ (uint64_t)size;
     }
 #endif
     (void)i;
@@ -1438,8 +1532,10 @@ int start_game(void) {
     } else {
         host_freeplay = getenv("CVS2_FRAMES") == NULL && config_flag("freeplay", "on", "off", 0);
     }
+    host_match_type = config_match_type();
+    host_boss_rush = config_boss_rush();
 #ifdef CVS2_NETPLAY
-    net_settings(&host_unlock, &host_freeplay, NULL);
+    net_settings(&host_unlock, &host_freeplay, NULL, &host_match_type, &host_boss_rush);
 #endif
     /* cheats: cvs2.cfg's cheat_vitality_p1, cheat_vitality_p2, cheat_gauge_p1, cheat_gauge_p2 and cheat_time = on, again at
        each start; none in a test run, and none in a netplay game, where one side's cheats would part the two */
@@ -1508,7 +1604,7 @@ int start_game(void) {
             host_arcade.version = NAOMI_AUTO;
         }
 #ifdef CVS2_NETPLAY
-        if (net_game >= 0 && net_play()) {
+        if (net_game >= 0 && net_on()) {
             host_arcade.version = net_game == GAME_0008 ? NAOMI_0008 : NAOMI_0007A;   /* the host's */
         }
 #endif
@@ -1526,7 +1622,7 @@ int start_game(void) {
             host_arcade.country = HOST_COUNTRY_AUTO;
         }
 #ifdef CVS2_NETPLAY
-        net_settings(NULL, NULL, &host_arcade.country);     /* the host's */
+        net_settings(NULL, NULL, &host_arcade.country, NULL, NULL);     /* the host's */
 #endif
         host_log("country: %s", host_arcade.country == HOST_COUNTRY_AUTO ? "auto, the disc's"
                                                                          : host_country_names[host_arcade.country]);

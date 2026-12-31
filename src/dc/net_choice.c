@@ -6,8 +6,8 @@
 extern void tk_eff_dummy( PLAYER_WORK *w ) ;
 extern void netInit_Cursor( PLAYER_WORK *w ) ;
 extern void tk_bright_sub( PLAYER_WORK *w ) ;
-extern void tk_kettei_sub( PLAYER_WORK *w ) ;
-extern void tk_lever_ck4( Uint8 *p, int a, int b, Uint8 *tbl ) ;	/* a choice moved by the keys, past those shut */
+extern Sint32 tk_kettei_sub( PLAYER_WORK *w ) ;
+extern Sint32 tk_lever_ck4( Uint8 *p, Uint8 max, Uint8 mode, Uint8 *shut ) ;	/* a choice moved by the keys, past those shut */
 extern void tk_bg_set( void ) ;
 extern Sint16 tk_sw_on_ck( int key ) ;
 extern void Sound_Heart_SYSTEM( int a, int b ) ;

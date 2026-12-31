@@ -86,10 +86,17 @@ unsigned int host_seed_salt;   /* the clock at the start, for the game's own dra
 int host_netplay;   /* a netplay match: both sides alike, so none of this player's own files */
 int host_cheats;    /* HOST_CHEAT_* bits, from cvs2.cfg and F1's CHEATS; never in netplay or a test run */
 int host_unlock;    /* the Dreamcast's bosses and hidden stages open for each game (o_sub1.c), never saved */
+int host_match_type = -1;   /* the arcade's match: 0 ratio, 1 3 on 3, 2 single; -1 the test menu's */
+int host_boss_rush;         /* one player's games against the bosses */
+int host_loads_now;
+int host_mixed_text;        /* netplay: the two sides' languages differ */
+int host_net_menu;
+int host_net_ask;           /* the Dreamcast's NETWORK MODE chosen */
 uint32_t host_tex_serials;
-/* the log's file and the crumb hook, set before the host is kept: here, a restart doesn't clear them */
+/* the log's file and the front end's hooks: here, a restart doesn't clear them */
 FILE* host_log_file;    /* a copy of the log, written as it goes (the PC's cvs2.log) */
 void (*host_crumb)(const char* what);
+void (*nl_palette_show)(uint16_t* lines);   /* the players' own colours (custom_color.c) */
 
 static const HOST_SPAN host_span = { host_span_data_begin, host_span_data_end, host_span_bss_begin, host_span_bss_end };
 

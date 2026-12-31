@@ -11,6 +11,6 @@ typedef struct {
 	Uint8	hebi_flag ;	/* 3c6: set as Hebi Tsukai is asked for during special move 4 */
 	Uint8	hebi_level ;	/* 3c7: its strength */
 } PL17_LOCAL ;
-#define	PL17_LW( w )	( ( PL17_LOCAL * )( w )->local_work )
+#define	PL17_LW( w )	( ( PL17_LOCAL * )&( w )->local_work[0] )
 
 #endif

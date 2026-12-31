@@ -18,6 +18,6 @@ typedef struct {
 	Uint8	unk_3cd ;
 	Uint8	otoshi_punch_flag ;	/* 3ce: set once a punch is in the Sakura Otoshi */
 } PL0B_LOCAL ;
-#define	PL0B_LW( w )	( ( PL0B_LOCAL * )( w )->local_work )
+#define	PL0B_LW( w )	( ( PL0B_LOCAL * )&( w )->local_work[0] )
 
 #endif

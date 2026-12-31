@@ -393,6 +393,12 @@ void cs_main_menu03( void )
 			menu_model_set01() ;
 			break ;
 		case HOME_NETWORK:
+#ifdef HOST_PORT
+			/* the host's own netplay in its place; refused where it has none */
+			host_net_ask = host_net_menu ;
+			CpSnd_cm_sd_Req( host_net_menu ? 0x92 : 0x94, 8 ) ;
+			break ;
+#endif
 			if( side & 2 ){
 				CpSnd_cm_sd_Req( 0x94, 8 ) ;
 				break ;

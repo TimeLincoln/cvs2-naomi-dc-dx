@@ -10,7 +10,7 @@ extern void *memset( void *s, int c, unsigned long n ) ;
 extern PLAYER_WORK *tk_eff_set2( Sint16 no, void ( *func )( PLAYER_WORK *w ) ) ;
 extern void tk_eff_dummy( PLAYER_WORK *w ) ;
 extern void tk_bright_sub( PLAYER_WORK *w ) ;
-extern void tk_kettei_sub( PLAYER_WORK *w ) ;
+extern Sint32 tk_kettei_sub( PLAYER_WORK *w ) ;
 extern Sint32 Task_bar_ck( void ) ;
 extern void net_time_disp( void ) ;
 extern void tk_bg_set( void ) ;

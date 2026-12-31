@@ -27,7 +27,7 @@ extern void modem_IO_sync_init( void ) ;
 extern Sint8 match_IO_sync( void ) ;
 
 /* the network game's other modules */
-extern void tk_lever_ck( Sint16 *p, int a, int b ) ;
+extern Sint32 tk_lever_ck( Sint16 *p, Uint8 max, Uint8 mode ) ;
 extern void tk_bg_set( void ) ;
 extern Sint16 tk_sw_on_ck( int key ) ;
 extern void Dcon_Work_Init( void ) ;

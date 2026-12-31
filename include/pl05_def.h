@@ -18,6 +18,6 @@ typedef struct {
 	Float	warp_alpha ;	/* 3cc: how solid he is drawn as he goes and comes */
 #endif
 } PL05_LOCAL ;
-#define	PL05_LW( w )	( ( PL05_LOCAL * )( w )->local_work )
+#define	PL05_LW( w )	( ( PL05_LOCAL * )&( w )->local_work[0] )
 
 #endif

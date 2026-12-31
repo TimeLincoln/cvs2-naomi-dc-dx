@@ -13,6 +13,6 @@ typedef struct {
 	Uint16	kick_btn ;	/* 3c8: the Hyakuretsu Kyaku's strength, by its kick's button bit */
 	Uint16	kick_on ;	/* 3ca: the kicks held */
 } PL02_LOCAL ;
-#define	PL02_LW( w )	( ( PL02_LOCAL * )( w )->local_work )
+#define	PL02_LW( w )	( ( PL02_LOCAL * )&( w )->local_work[0] )
 
 #endif

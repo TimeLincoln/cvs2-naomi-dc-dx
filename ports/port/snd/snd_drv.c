@@ -5,12 +5,15 @@
  * CPU's real speed; =2 and =4 run each FIQ (and pass) both ways from the same state and log any difference.
  */
 
+#ifndef __wasm__
 #include <setjmp.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "snd_drv.h"
+#include "guest.h"
 #include "aica.h"
 #include "arm7.h"
 #include "naomi_host.h"
@@ -70,7 +73,9 @@ static uint32_t rd8(uint32_t a) {
 /* while a command runs in C, what it changes is noted so the interpreter can have it instead: the RAM's old
    bytes, and its register writes held back to the end */
 static int noting;
+#ifndef __wasm__
 static jmp_buf not_c;               /* to give the command up */
+#endif
 static struct {
     uint32_t a;
     uint8_t v;
@@ -82,7 +87,11 @@ static struct {
 static int held_n;
 
 static void give_up(void) {
+#ifdef __wasm__
+    w64_throw();
+#else
     longjmp(not_c, 1);
+#endif
 }
 
 static void note_old(uint32_t a, int n) {
@@ -602,7 +611,9 @@ static void fiq_checked(void) {
 #define SH4_WAITS 0xED00u           /* the SH4 asking the driver to wait */
 #define MIDI_OUT 0x28A0u
 
+#ifndef __wasm__
 static jmp_buf not_here;
+#endif
 static uint32_t pass_sp;            /* the main loop's stack */
 static uint32_t missing;            /* the last routine a pass left to the interpreter */
 static int pass_arm;                /* this pass has left some to it */
@@ -623,7 +634,11 @@ static void hand_off(uint32_t site) {
     s.r[15] = site;
     arm7_set_regs(&s);
     missing = site;
+#ifdef __wasm__
+    w64_throw();
+#else
     longjmp(not_here, 1);
+#endif
 }
 
 /* a routine with no C yet run by the interpreter, called with r0 = arg and the stack at sp, as from the call
@@ -724,9 +739,17 @@ static void record_level(uint32_t cmd, int second);
 /* fn(arg) in C, its chip writes held to the end; or, if it gives up, all it did undone and -1 */
 static int journaled(int (*fn)(uint32_t), uint32_t arg) {
     int i, r;
+#ifdef __wasm__
+    int thrown;
+#endif
     noting = 1;
     old_n = held_n = 0;
+#ifdef __wasm__
+    r = w64_try(fn, arg, &thrown);
+    if (thrown) {
+#else
     if (setjmp(not_c) != 0) {
+#endif
         noting = 0;
         for (i = old_n; i-- > 0;) {
             aica_ram[old[i].a] = old[i].v;
@@ -735,7 +758,9 @@ static int journaled(int (*fn)(uint32_t), uint32_t arg) {
         held_n = 0;
         return -1;
     }
+#ifndef __wasm__
     r = fn(arg);
+#endif
     noting = 0;
     for (i = 0; i < held_n; i++) {
         if (held[i].size == 4) {
@@ -2986,13 +3011,29 @@ static int interpreted_pass(void) {
     return n;
 }
 
+#ifdef __wasm__
+static int pass_try(uint32_t arg) {
+    (void)arg;
+    main_pass();
+    return 0;
+}
+#endif
+
 /* a pass in C from the top; what it hands to the interpreter is left there */
 static void c_pass(void) {
+#ifdef __wasm__
+    int thrown;
+#endif
     pass_sp = arm7_sp();
     pass_arm = 0;
+#ifdef __wasm__
+    w64_try(pass_try, 0, &thrown);
+    if (thrown) {
+#else
     if (setjmp(not_here) == 0) {
         main_pass();
     } else {
+#endif
         note_missing();
         pass_arm = 2;
     }

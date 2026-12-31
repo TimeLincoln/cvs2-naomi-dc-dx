@@ -307,7 +307,7 @@ void lanSetCommState( MDS_DCB dcb )
 	}
 }
 
-void lanSetCommState2( long h, MDS_DCB dcb )
+void lanSetCommState2( register long h, MDS_DCB dcb )
 {
 	short imask;
 
@@ -355,8 +355,6 @@ void lanSetCommState2( long h, MDS_DCB dcb )
 		}else
 			lanDtr = 1;
 		lanSetSpeed( dcb.LineSpeed );
-		if( 0 )		/* the port has no RTS to set */
-			dcb.Rts;
 		set_imask( imask );
 	}
 }

@@ -25,6 +25,8 @@
 #include "naomi_input.h"
 #include "rd.h"
 #include "../nl/nl_port.h"
+#include "../sdl/custom_color.h"
+#include "../sdl/input_delay.h"
 #include "rd_gl1.h"
 #include "frame_log.h"
 #include "snd.h"
@@ -37,6 +39,9 @@
 #endif
 #ifdef CVS2_NETPLAY
 #include "net_play.h"
+#include "net_stats.h"
+#include "net_opts.h"
+#include "lobby.h"
 #endif
 
 int fl_timing;
@@ -147,8 +152,11 @@ static void pace(void);
 /* after a jump to or from the test program, the Test button ignored until it is let go: the board's reboot took
    longer than a press, and the test program takes a press as its own */
 static int test_release;
+/* what is held as the lobby closes, ignored until it is let go: the press that answered it isn't the game's */
+static uint32_t lobby_release[2];
 
 static void read_input(void) {
+    int i;
     if (hunting) {
         if (!test_run) {
             HOST_INPUT pads;
@@ -179,6 +187,10 @@ static void read_input(void) {
         test_release = input.test;
         input.test = 0;
     }
+    for (i = 0; i < 2; i++) {
+        lobby_release[i] &= input.player[i];
+        input.player[i] &= ~lobby_release[i];
+    }
 }
 
 static uint32_t frame[RD_WIDTH * RD_HEIGHT];
@@ -187,6 +199,7 @@ static uint32_t frame[RD_WIDTH * RD_HEIGHT];
    game frame runs and no sound is made until it ends. Not in netplay, while a replay or a test plays, or in the test
    program. */
 static int paused, pause_grab;
+static int lobby_up;        /* the stopped game has the online lobby over it, or will once it stops */
 static uint32_t frozen[RD_WIDTH * RD_HEIGHT];
 
 static unsigned pause_not_now(void) {
@@ -220,7 +233,7 @@ static void pause_poll(void) {
         if (no != 0) {
             host_log("pause: not now: %s", why[no]);
         } else if (paused) {
-            paused = 0;
+            paused = lobby_up = 0;
             host_log("pause: on again at frame %u", host_frame());
         } else {
             pause_grab = !pause_grab;
@@ -237,8 +250,25 @@ static void pause_frame(void) {
     mister_input_read(&in);
     memcpy(shown, frozen, sizeof shown);
     menu_paused(shown, RD_WIDTH, RD_HEIGHT);
+#ifdef CVS2_NETPLAY
+    {
+        int at, of;
+        if (net_watch_progress(&at, &of)) {
+            net_progress_draw(shown, RD_WIDTH, RD_HEIGHT, at, of);
+        }
+    }
+#endif
     mister_gl_show(shown);
     pace();
+}
+
+/* the game stopped with the lobby over it */
+static void lobby_show(void) {
+    if (!lobby_up) {
+        lobby_up = 1;
+        pause_grab = !paused;
+        mister_lobby_open();
+    }
 }
 
 /* The OSD's settings page: the arcade's settings as saved, set one at a time as the test menu saves them, crop=,
@@ -246,6 +276,14 @@ static void pause_frame(void) {
    program and the restart are off in netplay, while a replay or a test plays, or in the test program; crop and the
    volume can change any time, since they only change how the game is shown and heard. */
 static int restart_req, restart_fresh;
+static int leave_req;       /* the lobby's match to be left */
+
+#ifdef CVS2_NETPLAY
+/* the session is the lobby's: a match, or one watched */
+static int from_lobby(void) {
+    return lobby_meeting() || net_watch_code()[0] != 0;
+}
+#endif
 
 /* crop= as cvs2.cfg has it now */
 static int crop_saved(void) {
@@ -271,9 +309,20 @@ static void settings_poll(void) {
         snprintf(text, sizeof text, "%d", value < 0 ? 0 : value > RD_HEIGHT / 4 ? RD_HEIGHT / 4 : value);
         config_set("crop", text);
         host_log("settings: crop set to %s, taken at the next start", text);
+    } else if (asked && which == MISTER_SET_PALETTES && value >= 0 && value < 3) {
+        custom_color_turn(value - custom_color_shown());
+        host_log("settings: palettes set to %s", custom_color_word());
     } else if (asked && which == MISTER_SET_VOLUME) {
         snd_save_volume(value);
         host_log("settings: volume set to %d", snd_volume());
+#ifdef CVS2_NETPLAY
+    } else if (asked && which == MISTER_SET_NETSTATS && value >= 0 && value <= STATS_ALL) {
+        net_opt_stats_turn(value - net_opt_stats());
+    } else if (asked && which == MISTER_SET_LOBBY && value == 0) {
+        leave_req = from_lobby();
+    } else if (asked && which == MISTER_SET_LOBBY && state == 0) {
+        lobby_show();
+#endif
     } else if (asked && state != 0) {
         host_log("settings: not now");
     } else if (asked && which == MISTER_SET_UNLOCK) {
@@ -281,11 +330,18 @@ static void settings_poll(void) {
         host_unlock = value != 0;
         config_set("unlock", host_unlock ? "all" : "off");
         host_log("settings: unlock set to %s, from the next game on", host_unlock ? "all" : "off");
+    } else if (asked && which == MISTER_SET_BOSS) {
+        host_boss_rush = value != 0;
+        config_set("boss_rush", host_boss_rush ? "on" : "off");
+        host_log("settings: boss rush set to %s, from the next game on", host_boss_rush ? "on" : "off");
+    } else if (asked && which == MISTER_SET_DELAY) {
+        input_delay_set(value);
+        host_log("settings: input delay set to %d", input_delay());
     } else if (asked && which == MISTER_SET_REGION && !dc && value >= 0 && value < HOST_COUNTRIES) {
         config_set("country", host_country_names[value]);
         host_log("settings: country set to %s, taken at the next start", host_country_names[value]);
     } else if (asked && which == MISTER_SET_TEST && !dc) {
-        paused = pause_grab = 0;
+        paused = pause_grab = lobby_up = 0;
         test_req = 1;   /* the Test button, a frame's press */
         host_log("settings: the test program");
     } else if (asked && which == MISTER_SET_RESTART) {
@@ -310,8 +366,18 @@ static void settings_poll(void) {
     values[MISTER_SET_CROP] = (int8_t)(crop >= 0 ? crop_saved() : -1);
     values[MISTER_SET_VOLUME] = (int8_t)snd_volume();
     values[MISTER_SET_UNLOCK] = (int8_t)(host_unlock != 0);
+    values[MISTER_SET_BOSS] = (int8_t)(host_boss_rush != 0);
+    values[MISTER_SET_DELAY] = (int8_t)input_delay();
     values[MISTER_SET_REGION] = (int8_t)config_country();
-    state |= MISTER_SETS_VOLUME | MISTER_SETS_UNLOCK | (dc ? 0 : MISTER_SETS_TESTMENU | MISTER_SETS_REGION);
+    values[MISTER_SET_PALETTES] = (int8_t)custom_color_shown();
+#ifdef CVS2_NETPLAY
+    values[MISTER_SET_LOBBY] = (int8_t)from_lobby();
+    values[MISTER_SET_NETSTATS] = (int8_t)net_opt_stats();
+    state |= MISTER_SETS_LOBBY;
+#endif
+    state |= MISTER_SETS_VOLUME | MISTER_SETS_UNLOCK | MISTER_SETS_BOSS | MISTER_SETS_PALETTES |
+             MISTER_SETS_DELAY;
+    state |= dc ? 0 : MISTER_SETS_TESTMENU | MISTER_SETS_REGION;
     state |= crop >= 0 && crop_saved() != crop ? MISTER_SETS_WAITING : 0;
     state |= arcade && config_country() != host_arcade.country ? MISTER_SETS_WAITING : 0;
     mister_settings_state(state, values, (int)sizeof values);
@@ -389,6 +455,9 @@ static int64_t net_counted;         /* the frames run and held, against the vbla
 static unsigned net_held, net_held_last, net_extra, net_late;
 static int net_hide;                /* a frame run unshown: nothing drawn or swapped */
 static int net_waited;
+#ifdef CVS2_NETPLAY
+static int watch_stops;             /* a match watched stops after the frame to come: its picture kept */
+#endif
 
 static int64_t net_behind(void) {
     uint64_t now = mister_us();
@@ -411,6 +480,7 @@ static void net_hold(void) {
     if (net_held <= 200) {
         host_log("netplay: frame %u held", net_held_last);
     }
+    mister_gl_hold();
     while (mister_us() < until) {
         usleep(1000);
         net_poll();
@@ -1324,6 +1394,84 @@ static void fatal_install(void) {
     }
 }
 
+/* the game stopped, its layers as they were when the program started; what they hold outside them let go first */
+static void game_stop(void) {
+    mister_audio_idle();
+    mister_save_flush();
+    rd_soft_quit();     /* it draws the text screens */
+    host_restart();
+    malloc_trim(0);     /* what was let go, back to the system: tens of MB after a match */
+}
+
+#ifdef CVS2_NETPLAY
+/* the game started again: with the match just agreed, or alone as before. 0 when it can't go on */
+static int game_again(void) {
+    if (!start_game()) {
+        return 0;
+    }
+    test_settings_started();
+    rd_begin_frame();
+    frames_idle();
+    return 1;
+}
+
+/* the lobby's match over, left or never begun: the game alone, with the lobby over it */
+static int match_end(void) {
+    if (net_on()) {
+        host_log("netplay: %u frames held (the last at frame %u), %u run unshown to make up for late ones, %u more "
+                 "for the other side", net_held, net_held_last, net_late, net_extra);
+        net_report();
+    }
+    mister_input_stay();
+    leave_req = 0;
+    mister_net_end();
+    mister_lobby_stats();
+    game_stop();
+    if (!game_again()) {
+        return 0;
+    }
+    lobby_show();
+    return 1;
+}
+
+/* the match the lobby made, or the one to watch */
+static int match_begin(const char* watch) {
+    paused = pause_grab = lobby_up = 0;
+    game_stop();
+    net_debt = 0, net_t0 = 0, net_counted = 0, net_waited = 0, input_kept = 0;
+    net_held = net_held_last = net_extra = net_late = 0;
+    return (watch != NULL ? mister_net_watch(watch) : mister_net_match()) ? game_again() : match_end();
+}
+
+/* once a turn: what the others do, a player asking for a match, and the match to begin or end. 1: the game was started
+   again, -1: it couldn't be */
+static int lobby_poll(void) {
+    const char* watch = NULL;
+    int in_match = net_on() && from_lobby(), ok;
+    if (lobby_state() == LOBBY_OFF && !in_match) {
+        return 0;
+    }
+    lobby_tick((double)mister_us() / 1000.0);
+    if (in_match) {
+        if (!leave_req && !net_over() && (!mister_input_quit() || stop_req)) {
+            return 0;
+        }
+        ok = match_end();
+    } else if (!net_on() && (watch = lobby_watch_wanted()) != NULL) {
+        ok = match_begin(watch);
+    } else if (net_on() || lobby_state() != LOBBY_MATCHED) {
+        /* over the test program too: its question can't wait */
+        if (!net_on() && lobby_asked() != NULL && (pause_not_now() == 0 || pause_not_now() == MISTER_PAUSE_TEST)) {
+            lobby_show();
+        }
+        return 0;
+    } else {
+        ok = match_begin(NULL);
+    }
+    return ok ? 1 : -1;
+}
+#endif
+
 int main(int argc, char** argv) {
     long frames_left = getenv("CVS2_FRAMES") ? atol(getenv("CVS2_FRAMES")) : -1;
     uint64_t frame_start = 0;
@@ -1376,6 +1524,7 @@ int main(int argc, char** argv) {
     }
     pace_init();
     rd_quality(config_get("render"));
+    custom_color_start();
     fl_timing = getenv("CVS2_LOAD_TIMES") != NULL && atoi(getenv("CVS2_LOAD_TIMES")) != 0;
     if (getenv("CVS2_STALL_MS") != NULL) {
         stall_us = (uint64_t)atoi(getenv("CVS2_STALL_MS")) * 1000u;
@@ -1397,7 +1546,7 @@ int main(int argc, char** argv) {
 #ifdef CVS2_NETPLAY
     /* CVS2_NET_SOCK_THREAD=1 puts the socket on a thread on CPU1; off, as it waits there behind the driver's thread */
     setenv("CVS2_NET_SOCK_CPU", "1", 0);
-    if (!mister_net_start()) {
+    if (mister_net_start() <= 0) {
         return MISTER_NET_EXIT;
     }
 #endif
@@ -1430,16 +1579,27 @@ int main(int argc, char** argv) {
         }
         pause_poll();
         settings_poll();
+#ifdef CVS2_NETPLAY
+        {
+            int again = lobby_poll();
+            if (again < 0) {
+                return pick_why() != PICK_QUIT ? 10 + pick_why() : 1;
+            }
+            if (again) {
+                frame_start = 0;
+                gap.at = 0;
+                continue;
+            }
+        }
+#endif
         if (restart_req && restart_fresh) {
             host_log("settings: the program starts again");
             break;
         }
         if (restart_req) {
-            restart_req = paused = pause_grab = 0;
+            restart_req = paused = pause_grab = lobby_up = 0;
             host_log("settings: the game started again");
-            mister_audio_idle();
-            mister_save_flush();
-            host_restart();
+            game_stop();
             if (!start_game()) {
                 return pick_why() != PICK_QUIT ? 10 + pick_why() : 1;
             }
@@ -1448,8 +1608,28 @@ int main(int argc, char** argv) {
             frame_start = 0;
             frames_idle();
         }
+#ifdef CVS2_NETPLAY
+        host_net_menu = !net_on();
+        if (host_net_ask) {     /* the Dreamcast's NETWORK MODE */
+            host_net_ask = 0;
+            if (!net_on()) {
+                lobby_show();
+            }
+        }
+#endif
         if (paused) {
-            pause_frame();
+#ifdef CVS2_NETPLAY
+            if (lobby_up) {
+                if (!mister_lobby_frame(frozen, &coin_req)) {
+                    paused = lobby_up = 0;
+                    lobby_release[0] = lobby_release[1] = ~0u;
+                }
+                pace();
+            } else
+#endif
+            {
+                pause_frame();
+            }
             if (mister_input_quit() || stop_req) {
                 break;
             }
@@ -1476,6 +1656,7 @@ int main(int argc, char** argv) {
                 net_debt = step != 0 ? net_debt + step : 0;
             }
             net_waited = 0;
+            lobby_watch_tick();
             mister_net_frame();
             if (net_debt >= 1) {
                 net_debt -= 1;
@@ -1494,27 +1675,47 @@ int main(int argc, char** argv) {
                 net_late++;
                 net_unshown();
             }
+            watch_stops = net_watch_paused() == 2;
+            pause_grab |= watch_stops;
             if (!net_frame(&input, test_run)) {
+                gap.at = 0;     /* a pause or a wait, not a stall */
+                if (net_watch_paused() == 1) {
+                    pause_frame();
+                    frames_idle();
+                    net_t0 = 0;
+                    continue;
+                }
                 /* a wait on the other side: a held frame, or one the schedule makes up after */
                 if (net_wait_holds()) {
                     net_hold();
                 } else {
                     usleep(1000);
                     net_poll();
+                    if (net_watch_skipping() >= 0 && !mister_lobby_watching(0, net_watch_skipping())) {
+                        leave_req = 1;
+                    }
                     net_waited = 1;
                 }
-                if (net_over() || mister_input_quit() || stop_req) {
+                if (!from_lobby() && (net_over() || mister_input_quit())) {
+                    break;
+                }
+                if (stop_req) {
                     break;
                 }
                 continue;
             }
+            paused = paused && !watch_stops;    /* it's the match that stops: it goes on being brought */
             net_counted++;
             if (net_t0 == 0) {
                 net_behind();
             }
+            custom_color_net();
         } else
 #endif
         {
+            if (!hunting) {
+                input_delay_frame(&input);
+            }
             naomi_run_frame();
         }
         sounded = span_us();
@@ -1538,9 +1739,7 @@ int main(int argc, char** argv) {
             const HOST_PROGRAM* next = naomi_jump();
             test_settings_started();    /* the test menu may have saved others */
             host_log("frame %u: %s", presented, next->test ? "the test program" : "the game again");
-            mister_audio_idle();
-            mister_save_flush();
-            host_restart();
+            game_stop();
             rd_begin_frame();
             host_keep_program(next);
             if (!naomi_init(next, game_path())) {
@@ -1563,7 +1762,15 @@ int main(int argc, char** argv) {
         mister_prof_turn(span_us() - start);
         frame_log();
         stats_frame();
-        if ((frames_left > 0 && --frames_left == 0) || (hunt_done && test_run) || mister_input_quit() || stop_req) {
+        if ((frames_left > 0 && --frames_left == 0) || (hunt_done && test_run) || stop_req) {
+            break;
+        }
+#ifdef CVS2_NETPLAY
+        if (net_on() && from_lobby()) {
+            continue;       /* a match left or over is lobby_poll's */
+        }
+#endif
+        if (mister_input_quit()) {
             break;
         }
 #ifdef CVS2_NETPLAY
@@ -1577,6 +1784,7 @@ int main(int argc, char** argv) {
         tasks_snapshot("end");
     }
 #ifdef CVS2_NETPLAY
+    int netted = net_play();
     if (net_over()) {
         host_log("netplay: %s", net_over_text());
         mister_note(net_over_text());
@@ -1585,7 +1793,13 @@ int main(int argc, char** argv) {
     if (net_on()) {
         host_log("netplay: %u frames held (the last at frame %u), %u run unshown to make up for late ones, %u more "
                  "for the other side", net_held, net_held_last, net_late, net_extra);
-        net_report();
+        if (lobby_meeting()) {      /* closed in a match: first of all, as a new core may cut the rest short */
+            lobby_meet_cut();
+            net_close();
+            lobby_meet_end();
+        } else {
+            net_report();
+        }
     }
 #endif
     mister_watch_stop();
@@ -1606,7 +1820,7 @@ int main(int argc, char** argv) {
         return MISTER_RESTART_EXIT;
     }
 #ifdef CVS2_NETPLAY
-    if (net_play()) {
+    if (netted) {
         return MISTER_NET_EXIT;
     }
 #endif

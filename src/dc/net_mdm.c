@@ -111,7 +111,7 @@ extern Sint16 tk_sw_on_ck( int key ) ;
 extern void CpSnd_BGM_fade_out2( int a, int b ) ;
 extern void CpSnd_BGM_fade_in( int a, int b ) ;
 extern void Sound_Heart_SYSTEM( int a, int b ) ;
-extern void tk_lever_ck( Sint8 *p, int a, int b ) ;
+extern Sint32 tk_lever_ck( Sint8 *p, Uint8 max, Uint8 mode ) ;
 extern void result_char_set( void ) ;
 extern Sint32 replay_save_move( void ) ;
 
@@ -396,11 +396,10 @@ void modem_connect_20( void )
 				len = strlen( buf ) ;
 				p = buf ;
 				if( len ){
-					if( 0 ) len = 2 ;	/* left out of the build */
 					do {
 						n = mdm_write( net_hn, p, len ) ;
 						if( n == -1 || n == -2 ) atcom_reopen_check() ;
-						len -= n ;
+						len = len - n ;
 						p += n ;
 					} while( n != len ) ;
 				}

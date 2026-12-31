@@ -310,9 +310,8 @@ static void wipe_screen_mv( PLAYER_WORK *w )
 		case 0:
 			w->timer0 = 0 ;
 			w->timer1 = 0 ;
-			w->routine_0 ++ ;
+			w->routine_0 = w->routine_0 + 1 ;
 			w->in_screen = 1 ;
-			if( 0 ) w->in_screen = 1 ;	/* left out of the build */
 			w->draw_type |= OBJ_POS ;
 			w->obj_no = 0 ;
 			w->obj = fade_head->obj[0] ;
@@ -340,7 +339,7 @@ static void wipe_screen_mv( PLAYER_WORK *w )
 		case 0:
 			w->timer0 = 0 ;
 			w->timer1 = 0 ;
-			w->routine_0 ++ ;
+			w->routine_0 = w->routine_0 + 1 ;
 			w->in_screen = 1 ;
 			w->draw_type |= OBJ_POS ;
 			w->obj_no = 0 ;

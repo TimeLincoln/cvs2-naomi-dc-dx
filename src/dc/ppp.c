@@ -79,10 +79,10 @@ struct hostent {
 
 extern short AvepppInitialize( void ) ;
 extern void AvepppTerminate( void ) ;
-extern short AvepppOpen( AvepppOpenParam *prm ) ;
-extern short AvepppClose( Sint32 hn ) ;
-extern void AvepppSetDns( long myip, long hisip, long mydns1, long mydns2, long hisdns1, long hisdns2 ) ;
-extern void AvepppGetDns( Uint32 *myip, Uint32 *hisip, Uint32 *mydns1, Uint32 *mydns2, Uint32 *hisdns1, Uint32 *hisdns2 ) ;
+extern short AvepppOpen( AvepppOpenParam *param ) ;
+extern short AvepppClose( short hn ) ;
+extern void AvepppSetDns( unsigned long my_ip, unsigned long his_ip, unsigned long my_dns1, unsigned long my_dns2, unsigned long his_dns1, unsigned long his_dns2 ) ;
+extern void AvepppGetDns( Uint32 *my_ip, Uint32 *his_ip, Uint32 *my_dns1, Uint32 *my_dns2, Uint32 *his_dns1, Uint32 *his_dns2 ) ;
 extern void ADNS_Initialize( char *domain, Uint32 dns ) ;
 extern void ADNS_Finalize( void ) ;
 extern int socket( int domain, int type, int protocol ) ;
@@ -93,7 +93,7 @@ extern int sock_close( int s ) ;	/* the socket closed */
 extern void vsInitVSyncProc( Sint32 ( *func )( void ) ) ;	/* the routine the library runs while it waits */
 extern void vsFinishVSyncProc( void ) ;
 extern Sint32 AT_init( int a ) ;
-extern void AT_disp( int a ) ;
+extern short AT_disp( void *arg ) ;
 
 /* the network game's other modules */
 extern void tk_bg_set( void ) ;
@@ -448,7 +448,6 @@ Sint32 ppp_close( void )
 		net_line_close_step ++ ;
 		Vs_Cnt_0 = 100 ;
 		AvepppClose( ppp_hn ) ;
-		if( 0 ) ret = 0 ;	/* left out of the build */
 		break ;
 	case 1 :
 		if( -- Vs_Cnt_0 < 0 ) net_line_close_step ++ ;

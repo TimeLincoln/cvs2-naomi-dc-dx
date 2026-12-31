@@ -10,7 +10,7 @@ extern void tk_eff_change( PLAYER_WORK *w, Sint16 no ) ;	/* the model drawn */
 extern void tk_eff_release( PLAYER_WORK *w ) ;
 extern void netInit_Cursor( PLAYER_WORK *w ) ;
 extern void tk_bright_sub( PLAYER_WORK *w ) ;
-extern void tk_kettei_sub( PLAYER_WORK *w ) ;
+extern Sint32 tk_kettei_sub( PLAYER_WORK *w ) ;
 extern void tk_bg_set( void ) ;
 extern void net_time_disp( void ) ;
 extern void nwSetEff_ChatExplain( Uint8 flag ) ;

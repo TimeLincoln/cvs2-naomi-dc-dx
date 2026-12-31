@@ -73,7 +73,7 @@ namespace Gekko {
 
 		u8 sync_num;
 
-		u16 session_magic;
+		u32 session_magic;
 
 		NetStats stats;
 
@@ -82,6 +82,12 @@ namespace Gekko {
         std::map<Frame, u32> session_health;
 
 		InputCache input_cache;
+
+        // the newest ack for this player's inputs, and whether it still has to be sent
+        Frame ack_frame = -1;
+        i8 ack_advantage = 0;
+        bool ack_due = false;
+        u64 ack_since = 0;
 
 		u64 last_input_send_time = 0;
 
@@ -203,9 +209,9 @@ namespace Gekko {
 	private:
 		void SendSyncRequest(NetAddress* addr);
 
-		void SendSyncResponse(NetAddress* addr, u16 magic);
+		void SendSyncResponse(NetAddress* addr, u32 magic);
 
-		void SendDisconnect(NetAddress* addr, u16 magic);
+		void SendDisconnect(NetAddress* addr, u32 magic);
 
 		void SendPendingDisconnects();
 
@@ -221,7 +227,7 @@ namespace Gekko {
 
 		void HandleTooFarBehindActors(bool spectator = false);
 
-		void MarkActorDisconnected(Player* actor);
+		void MarkActorDisconnected(Player* actor, const char* reason);
 
 		void SendPendingClaims();
 
@@ -242,6 +248,12 @@ namespace Gekko {
         void OnInputs(NetAddress& addr, NetPacket& pkt);
 
         void OnInputAck(NetAddress& addr, NetPacket& pkt);
+
+        void TakeAck(NetAddress& addr, Frame ack_frame, i8 remote_advantage);
+
+        void SendPendingAcks(GekkoNetAdapter* host);
+
+        void SendAckedInputs(Player* peer, GekkoNetAdapter* host, PacketType type, const InputMsg& msg);
 
         void OnSessionHealth(NetAddress& addr, NetPacket& pkt);
 
@@ -269,7 +281,7 @@ namespace Gekko {
 
         bool _accept_spectator_state;
 
-		u16 _session_magic;
+		u32 _session_magic;
 
 		u64 _disconnect_timeout;
 
@@ -294,7 +306,7 @@ namespace Gekko {
 
         struct PendingDisconnect {
             NetAddress address;
-            u16 session_magic = 0;
+            u32 session_magic = 0;
             u8 messages_left = 0;
             u64 last_message_time = 0;
         };

@@ -4,6 +4,7 @@
 #include "system.h"
 #include "work.h"
 #include "pl_work.h"
+#include "fighter.h"
 
 extern char *strncpy( char *s1, const char *s2, unsigned long n ) ;
 extern unsigned long strlen( const char *s ) ;
@@ -144,6 +145,20 @@ void EndingNameSet( PLAYER_WORK *w, int no )
 
 #ifdef TARGET_DC
 	c = w->master_add->team_pl_type[no] ;
+#ifdef HOST_PORT
+	/* two players reading two languages: no letters for a name that isn't the same in both */
+	if( host_mixed_text ){
+		switch( c ){
+		case PL_VEGA :
+		case PL_BISON :
+		case PL_BALROG :
+		case PL_AKUMA :
+		case PL_SHIN_GOUKI :
+			w->in_screen = 0 ;
+			return ;
+		}
+	}
+#endif
 	if( w->master_add->pl_color > 7 ) code = PlayerName[c] ;
 	else code = pl_name_code[c] ;
 	len = no2code( code, name ) ;

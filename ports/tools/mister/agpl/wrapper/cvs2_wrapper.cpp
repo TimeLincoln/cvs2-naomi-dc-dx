@@ -480,6 +480,15 @@ void split_said(const char *s, char *first, char *second)
 	snprintf(second, 32, "%.27s", s + cut + (s[cut] == ' '));
 }
 
+int set_value(int which);
+void set_ask(int which, int value);
+
+// the online lobby is the game's own screen; its matches run in the same game, so g_net stays NET_NONE
+bool lobby_match() { return g_net == NET_NONE && g_joy && (g_joy->set_state & CVS2_SETS_LOBBY) && set_value(CVS2_SET_LOBBY); }
+
+enum { NROW_NONE, NROW_LOBBY, NROW_HOST, NROW_LAN, NROW_CODE, NROW_MODE, NROW_DELAY, NROW_STATS };
+int g_net_row[16];       // what each line of the page is: an NROW_*
+
 int net_rows(char (*line)[32], int max, menu_page_t *page)
 {
 	int n = 0;
@@ -499,21 +508,40 @@ int net_rows(char (*line)[32], int max, menu_page_t *page)
 		strcpy(line[n++], " A: join   B: back");
 		return n;
 	}
-	if (g_net == NET_NONE)
+	if (g_net == NET_NONE && !lobby_match())
 	{
-		page->pick = 1 << 0 | 1 << 1 | 1 << 2 | 1 << 5 | 1 << 6;
+		auto pick = [&](int what) { g_net_row[n] = what; page->pick |= 1u << n; };
+		static const char *const kStats[] = { "None", "Names", "Names, ping", "All" };
+		bool lobby = g_joy && (g_joy->set_state & CVS2_SETS_LOBBY);
+		memset(g_net_row, 0, sizeof(g_net_row));
+		if (lobby)
+		{
+			pick(NROW_LOBBY);
+			strcpy(line[n++], " Play online (the lobby)");
+		}
+		pick(NROW_HOST);
 		strcpy(line[n++], " Host a game");
+		pick(NROW_LAN);
 		strcpy(line[n++], " Join on this network");
+		pick(NROW_CODE);
 		strcpy(line[n++], " Join with a code");
 		snprintf(line[n++], 32, "    %s", g_net_code);
 		line[n++][0] = 0;
-		put_line(line[n++], "Mode:", g_net_delay_based ? "No rollback" : "Rollback");
+		if (lobby)
+		{
+			int v = set_value(CVS2_SET_NETSTATS);
+			pick(NROW_STATS);
+			put_line(line[n++], "On screen:", v >= 0 && v < 4 ? kStats[v] : "?");
+		}
+		pick(NROW_MODE);
+		put_line(line[n++], "Mode:", g_net_delay_based ? "Delay" : "Rollback");
+		pick(NROW_DELAY);
 		strcpy(line[n++], " Input delay:");
 		snprintf(line[n++], 32, "    %s", kDelayNames[g_net_delay]);
 		line[n++][0] = 0;
 		if (g_net_delay_based)
 		{
-			strcpy(line[n++], " No rollback: both play the");
+			strcpy(line[n++], " Delay: both play the");
 			strcpy(line[n++], " longer of the two delays.");
 		}
 		else if (g_net_delay == 0)
@@ -554,7 +582,7 @@ int net_rows(char (*line)[32], int max, menu_page_t *page)
 		line[n++][0] = 0;
 		snprintf(v, sizeof(v), ping != ~0u ? "%u ms" : "-", (unsigned)ping);
 		put_line(line[n++], "Ping:", v);
-		put_line(line[n++], "Mode:", st & 0x100 ? "No rollback" : "Rollback");
+		put_line(line[n++], "Mode:", st & 0x100 ? "Delay" : "Rollback");
 		snprintf(v, sizeof(v), st & 0x400 ? "%u (auto)" : "%u", (unsigned)(st >> 16 & 0xFF));
 		put_line(line[n++], "Input delay:", v);
 	}
@@ -603,9 +631,19 @@ int net_rows(char (*line)[32], int max, menu_page_t *page)
 		}
 	}
 	line[n++][0] = 0;
+	memset(g_net_row, 0, sizeof(g_net_row));
 	page->pick = 1u << n;
+	if (g_joy && (g_joy->set_state & CVS2_SETS_LOBBY) && (st & 0xFF) == CVS2_NET_PLAYING)
+	{
+		static const char *const kStats[] = { "None", "Names", "Names, ping", "All" };
+		int v = set_value(CVS2_SET_NETSTATS);
+		page->pick |= 1u << (n + 1);
+		g_net_row[n + 1] = NROW_STATS;
+		put_line(line[n + 1], "On screen:", v >= 0 && v < 4 ? kStats[v] : "?");
+	}
+	else line[n + 1][0] = 0;
 	strcpy(line[n++], (st & 0xFF) == CVS2_NET_PLAYING ? " Leave the game" : " Cancel");
-	return n;
+	return line[n][0] ? n + 1 : n;
 }
 
 int net_act(int row, int key)
@@ -628,18 +666,33 @@ int net_act(int row, int key)
 		}
 		return MENU_EXTRA_DRAW;
 	}
+	int what = row >= 0 && row < 16 ? g_net_row[row] : NROW_NONE;
+	if (what == NROW_STATS)
+	{
+		set_ask(CVS2_SET_NETSTATS, (set_value(CVS2_SET_NETSTATS) + (key == MENU_KEY_LEFT ? 3 : 1)) % 4);
+		return MENU_EXTRA_DRAW;
+	}
+	if (lobby_match())
+	{
+		if (key == MENU_KEY_SELECT) set_ask(CVS2_SET_LOBBY, 0);
+		return MENU_EXTRA_CLOSE;
+	}
 	if (g_net != NET_NONE)
 	{
 		net_restart(NET_NONE);
 		return MENU_EXTRA_DRAW;
 	}
-	switch (row)
+	switch (what)
 	{
-	case 0: if (key == MENU_KEY_SELECT) net_restart(NET_HOST); break;
-	case 1: if (key == MENU_KEY_SELECT) net_restart(NET_LAN); break;
-	case 2: if (key == MENU_KEY_SELECT) { g_net_editing = true; g_net_cursor = 0; } break;
-	case 5: g_net_delay_based = !g_net_delay_based; net_save(); break;
-	case 6:
+	case NROW_LOBBY:
+		if (key != MENU_KEY_SELECT) break;
+		set_ask(CVS2_SET_LOBBY, 1);
+		return MENU_EXTRA_CLOSE;
+	case NROW_HOST: if (key == MENU_KEY_SELECT) net_restart(NET_HOST); break;
+	case NROW_LAN: if (key == MENU_KEY_SELECT) net_restart(NET_LAN); break;
+	case NROW_CODE: if (key == MENU_KEY_SELECT) { g_net_editing = true; g_net_cursor = 0; } break;
+	case NROW_MODE: g_net_delay_based = !g_net_delay_based; net_save(); break;
+	case NROW_DELAY:
 		g_net_delay = (g_net_delay + (key == MENU_KEY_LEFT ? kDelayChoices - 1 : 1)) % kDelayChoices;
 		net_save();
 		break;
@@ -650,7 +703,17 @@ int net_act(int row, int key)
 // the page drawn again when the game's state or the ping moves
 int net_poll()
 {
-	if (g_net == NET_NONE || !g_joy) return MENU_EXTRA_STAY;
+	if (g_joy && (g_joy->set_state & CVS2_SETS_LOBBY))
+	{
+		static int was;
+		int now = lobby_match() * 16 + set_value(CVS2_SET_NETSTATS);
+		if (now != was)
+		{
+			was = now;
+			return MENU_EXTRA_DRAW;
+		}
+	}
+	if ((g_net == NET_NONE && !lobby_match()) || !g_joy) return MENU_EXTRA_STAY;
 	uint32_t st = g_joy->net_state, ping = g_joy->net_ping;
 	if (st == g_net_shown_state && ping == g_net_shown_ping && !strcmp((const char *)g_joy->net_code, g_net_shown_code))
 		return MENU_EXTRA_STAY;
@@ -706,9 +769,9 @@ int pause_act(int, int)
 
 // The arcade's settings, as its test menu keeps them, on two pages of their own: each saved as the test menu's SAVE &
 // EXIT saves it. The game takes most of them at its start, so those have a "*" and the pages have a restart; free
-// play changes at once. Off in netplay (both sides play the host's), a replay or the test menu. Battle type is there
-// once the test menu's password has opened it. Volume (cvs2.cfg's volume=, at once) and crop (crop=, lines cut at the
-// top and the bottom for HDMI) can change any time, and unlock (unlock=all: the hidden fighters, from the next game
+// play and the input delay (input_delay=, local play's) change at once, boss rush (boss_rush=) from the next game on. Off in netplay (both sides play the host's), a
+// replay or the test menu. Match type is cvs2.cfg's match_type=. Volume (cvs2.cfg's volume=, at once) and crop (crop=, lines cut at the
+// top and the bottom for HDMI) can change any time, and so can palettes (custom_colors=: whose colours are shown); unlock (unlock=all: the hidden fighters, from the next game
 // on) is there in both versions. Region is the arcade board's country (country=), from its next start.
 struct SetLine { const char *name; int max; const char *const *words; int plus; bool restart; };
 const char *const kOffOn[] = { "Off", "On" };
@@ -718,6 +781,8 @@ const char *const kDemo[] = { "Full", "Half" };
 const char *const kBattles[] = { "Ratio", "3 on 3", "Single" };
 const char *const kRegions[] = { "Auto", "USA", "Japan", "Export", "Korea", "Australia" };
 enum { REGIONS = 6 };
+const char *const kPalettes[] = { "All", "Mine", "Off" };
+enum { PALETTES = 3, DELAYS = 5 };
 const SetLine kSetLines[CVS2_SET_UNLOCK + 1] = {
 	{ "Difficulty", 7, nullptr, 1, true },
 	{ "Damage", 3, nullptr, 1, true },
@@ -729,17 +794,18 @@ const SetLine kSetLines[CVS2_SET_UNLOCK + 1] = {
 	{ "Sound", 1, kSounds, 0, true },
 	{ "Demo sound", 1, kDemo, 0, true },
 	{ "Free play", 1, kOffOn, 0, false },
-	{ "Battle", -1, kBattles, 0, true },   // its top is the password's: the game goes round
-	{ "Unlock all", 1, kOffOn, 0, false },
+	{ "Match type", 2, kBattles, 0, true },
+	{ "Unlock bosses", 1, kOffOn, 0, false },
 };
 
 // each page's lines: CVS2_SET_*s, gaps, and the line to the other page
 enum { SET_GAP = -1, SET_OTHER = -3 };      // apart from MENU_ROW_BACK
-const int kSetPage1[] = { CVS2_SET_DIFFICULTY, CVS2_SET_DAMAGE, CVS2_SET_TIMER, CVS2_SET_SPEED, CVS2_SET_BATTLE, SET_GAP,
+const int kSetPage1[] = { CVS2_SET_DIFFICULTY, CVS2_SET_DAMAGE, CVS2_SET_TIMER, CVS2_SET_SPEED, CVS2_SET_BATTLE, CVS2_SET_BOSS, SET_GAP,
 	CVS2_SET_FREEPLAY, CVS2_SET_CONTINUE, CVS2_SET_JOIN, CVS2_SET_EVENT, SET_GAP, SET_OTHER };
-const int kSetPage2[] = { CVS2_SET_SOUND, CVS2_SET_DEMO, CVS2_SET_VOLUME, SET_GAP, CVS2_SET_UNLOCK, CVS2_SET_CROP,
-	CVS2_SET_REGION, SET_GAP, CVS2_SET_TEST, CVS2_SET_DEFAULTS, SET_GAP, SET_OTHER };
-const int kSetPageDC[] = { CVS2_SET_VOLUME, CVS2_SET_UNLOCK, CVS2_SET_CROP };
+const int kSetPage2[] = { CVS2_SET_SOUND, CVS2_SET_DEMO, CVS2_SET_VOLUME, SET_GAP, CVS2_SET_DELAY, CVS2_SET_PALETTES,
+	CVS2_SET_UNLOCK, CVS2_SET_CROP,
+	CVS2_SET_REGION, CVS2_SET_TEST, CVS2_SET_DEFAULTS, SET_GAP, SET_OTHER };
+const int kSetPageDC[] = { CVS2_SET_VOLUME, CVS2_SET_DELAY, CVS2_SET_PALETTES, CVS2_SET_UNLOCK, CVS2_SET_BOSS, CVS2_SET_CROP };
 
 uint32_t g_set_serial;
 int g_set_pending = -1, g_set_pending_value;
@@ -777,11 +843,17 @@ bool set_line(char *line, int which, uint32_t st)
 		(which <= CVS2_SET_UNLOCK && kSetLines[which].restart);
 	if (which == CVS2_SET_VOLUME) snprintf(name, sizeof(name), "Volume");
 	else if (which == CVS2_SET_CROP) snprintf(name, sizeof(name), "Crop*");
+	else if (which == CVS2_SET_BOSS) snprintf(name, sizeof(name), "Boss rush");
 	else if (which == CVS2_SET_REGION) snprintf(name, sizeof(name), "Region*");
+	else if (which == CVS2_SET_PALETTES) snprintf(name, sizeof(name), "Palettes");
+	else if (which == CVS2_SET_DELAY) snprintf(name, sizeof(name), "Input delay");
 	else snprintf(name, sizeof(name), "%s%s", kSetLines[which].name, restart ? "*" : "");
 	if (which == CVS2_SET_VOLUME) snprintf(w, sizeof(w), v ? "%d" : "Off", v);
 	else if (which == CVS2_SET_CROP) snprintf(w, sizeof(w), v ? "%d lines" : "Off", v);
+	else if (which == CVS2_SET_BOSS) snprintf(w, sizeof(w), "%s", kOffOn[v != 0]);
 	else if (which == CVS2_SET_REGION) snprintf(w, sizeof(w), "%s", v >= 0 && v < REGIONS ? kRegions[v] : "?");
+	else if (which == CVS2_SET_PALETTES) snprintf(w, sizeof(w), "%s", v >= 0 && v < PALETTES ? kPalettes[v] : "?");
+	else if (which == CVS2_SET_DELAY) snprintf(w, sizeof(w), v == 0 ? "Off" : v == 1 ? "%d frame" : "%d frames", v);
 	else if (kSetLines[which].words)
 	{
 		int top = kSetLines[which].max >= 0 ? kSetLines[which].max : 2;
@@ -843,17 +915,20 @@ int set_rows(char (*line)[32], int max, menu_page_t *page)
 			g_set_row[n++] = SET_OTHER;
 			continue;
 		}
-		if (which < CVS2_SETS && set_value(which) < 0) continue;	// battle type, before the password
+		if (which < CVS2_SETS && set_value(which) < 0) continue;
 		if (which == CVS2_SET_VOLUME && !(st & CVS2_SETS_VOLUME)) continue;
 		if (which == CVS2_SET_CROP && crop < 0) continue;
 		if (which == CVS2_SET_UNLOCK && !(st & CVS2_SETS_UNLOCK)) continue;
+		if (which == CVS2_SET_BOSS && !(st & CVS2_SETS_BOSS)) continue;
 		if (which == CVS2_SET_REGION && !(st & CVS2_SETS_REGION)) continue;
 		if (which == CVS2_SET_TEST && !(st & CVS2_SETS_TESTMENU)) continue;
+		if (which == CVS2_SET_DELAY && !(st & CVS2_SETS_DELAY)) continue;
+		if (which == CVS2_SET_PALETTES && !(st & CVS2_SETS_PALETTES)) continue;
 		if (which == CVS2_SET_TEST) strcpy(line[n], " Test menu");
 		else if (which == CVS2_SET_DEFAULTS) strcpy(line[n], " Default settings");
 		else star |= set_line(line[n], which, st);
-		// volume and crop only change how the game is shown and heard
-		if (which == CVS2_SET_VOLUME || which == CVS2_SET_CROP) can = true;
+		// volume, palettes and crop only change how the game is shown and heard
+		if (which == CVS2_SET_VOLUME || which == CVS2_SET_PALETTES || which == CVS2_SET_CROP) can = true;
 		if (can) page->pick |= 1u << n;
 		else page->dim |= 1u << n;
 		g_set_row[n++] = which;
@@ -911,10 +986,21 @@ int set_act(int row, int key)
 		v = key == MENU_KEY_LEFT ? (v == 0 ? 120 : (v - 1) / 8 * 8) : (v >= 120 ? 0 : v / 8 * 8 + 8);
 		set_ask(which, v);
 	}
+	else if (which == CVS2_SET_BOSS) set_ask(which, !set_value(which));
 	else if (which == CVS2_SET_REGION)
 	{
 		int v = set_value(which);
 		set_ask(which, key == MENU_KEY_LEFT ? (v + REGIONS - 1) % REGIONS : (v + 1) % REGIONS);
+	}
+	else if (which == CVS2_SET_PALETTES)
+	{
+		int v = set_value(which);
+		set_ask(which, key == MENU_KEY_LEFT ? (v + PALETTES - 1) % PALETTES : (v + 1) % PALETTES);
+	}
+	else if (which == CVS2_SET_DELAY)
+	{
+		int v = set_value(which);
+		set_ask(which, key == MENU_KEY_LEFT ? (v + DELAYS - 1) % DELAYS : (v + 1) % DELAYS);
 	}
 	else if (which == CVS2_SET_DEFAULTS) set_ask(CVS2_SET_DEFAULTS, 0);
 	else if (which == CVS2_SET_TEST)

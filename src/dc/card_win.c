@@ -4,7 +4,7 @@
 
 extern void netInit_Cursor( PLAYER_WORK *w ) ;
 extern void tk_bright_sub( PLAYER_WORK *w ) ;
-extern void tk_kettei_sub( PLAYER_WORK *w ) ;
+extern Sint32 tk_kettei_sub( PLAYER_WORK *w ) ;
 
 /* the cursor on the entries */
 void tk_eff_mv3( PLAYER_WORK *w )

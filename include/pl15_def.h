@@ -13,6 +13,6 @@ typedef struct {
 	Uint8	haki_level ;	/* 3c8: the Haki Kyaku's strength, kept */
 	Uint8	miss_timer ;	/* 3c9: set to 30 as the Houou Kyaku misses */
 } PL15_LOCAL ;
-#define	PL15_LW( w )	( ( PL15_LOCAL * )( w )->local_work )
+#define	PL15_LW( w )	( ( PL15_LOCAL * )&( w )->local_work[0] )
 
 #endif

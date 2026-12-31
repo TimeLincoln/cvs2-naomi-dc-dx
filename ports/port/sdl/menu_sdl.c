@@ -20,15 +20,21 @@
 #include "savestate.h"
 #include "menu_font.h"
 #include "menu_look.h"
+#include "menu_words.h"
 #include "snd.h"
+#include "test_settings.h"
 #include "update_check.h"
+#include "custom_color.h"
+#include "input_delay.h"
 #ifdef CVS2_NETPLAY
 #include "netplay.h"
 #include "netmenu_sdl.h"
 #include "net_play.h"
+#include "lobby_view.h"
 #endif
 
-enum { SCALE = 2, CW = 6 * SCALE, CH = 18, LEFT = 32, TOP = 16 };     /* lines of up to 18, closer when more */
+/* lines of up to CH (TALL in Japanese), closer when more */
+enum { SCALE = 2, CW = 6 * SCALE, CH = 18, TALL = 22, LEFT = 32, TOP = 16 };
 
 static uint32_t* dst;
 static int dst_w, dst_h, line_h = CH;
@@ -38,11 +44,10 @@ static int testing;         /* CONTROLS' BUTTON TEST is up */
 static int nudge(int line);
 
 static void draw_text(int col, int line, const char* s, uint32_t color) {
+    char buf[200];
     int x = LEFT + col * CW;
-    for (; *s != 0 && x + CW <= dst_w - LEFT / 2; s++, x += CW) {
-        char c[2] = { *s, 0 };
-        menu_text(dst, dst_w, dst_h, x, TOP + line * line_h + nudge(line), c, color, SCALE);
-    }
+    snprintf(buf, sizeof buf, "%.*s", menu_clip(s, dst_w - LEFT / 2 - x, SCALE), s);
+    menu_text(dst, dst_w, dst_h, x, TOP + line * line_h + nudge(line), buf, color, SCALE);
 }
 
 static const char* const labels[ACTIONS] = {
@@ -50,10 +55,10 @@ static const char* const labels[ACTIONS] = {
     "LIGHT KICK", "MEDIUM KICK", "HEAVY KICK", "START", "COIN",
 };
 
-/* CONTROLS has the keys and ROW_DEFAULTS, DISPLAY the picture's rows and the pacing's, SETTINGS the rest; NETPLAY is
-   netmenu_sdl.c's */
+/* CONTROLS has the keys and ROW_DEFAULTS, DISPLAY the picture's rows and the pacing's, SOUND its own, SETTINGS the
+   rest; NETPLAY is netmenu_sdl.c's */
 enum {
-    PAGE_CONTROLS, PAGE_SETTINGS, PAGE_DISPLAY,
+    PAGE_CONTROLS, PAGE_SETTINGS, PAGE_DISPLAY, PAGE_SOUND,
 #ifdef CVS2_NETPLAY
     PAGE_NETPLAY,
 #endif
@@ -66,10 +71,12 @@ enum {
 /* the cheats are SETTINGS' rows: each a bit of host_cheats (s_play.c's cheat_apply) and its key in cvs2.cfg */
 enum { CHEATS = 5 };
 enum {
-    ROW_BUTTONS = ACTIONS, ROW_DEFAULTS, ROW_RENDERER, ROW_PICTURE, ROW_SPRITES, ROW_HUD, ROW_SCALE, ROW_FULL, ROW_RATE, ROW_VSYNC,
-    ROW_VRR, ROW_EARLY, ROW_SCALER, ROW_SCANLINES, ROW_SCANSIZE, ROW_MASK, ROW_CURVE, ROW_HITBOXES, ROW_FRAMEDATA,
-    ROW_INPUTS, ROW_SOUND, ROW_OUTPUT, ROW_MODE, ROW_VOLUME, ROW_FREEPLAY, ROW_UNLOCK, ROW_GAME,
+    ROW_BUTTONS = ACTIONS, ROW_DEFAULTS, ROW_RENDERER, ROW_PICTURE, ROW_SPRITES, ROW_HUD, ROW_COLORS, ROW_SCALE, ROW_FULL,
+    ROW_RATE, ROW_VSYNC, ROW_VRR, ROW_DELAY, ROW_EARLY, ROW_SCALER, ROW_SCANLINES, ROW_SCANSIZE, ROW_MASK, ROW_CURVE,
+    ROW_HITBOXES, ROW_FRAMEDATA, ROW_INPUTS, ROW_SOUND, ROW_OUTPUT, ROW_MODE, ROW_VOLUME, ROW_WORDS, ROW_FREEPLAY,
+    ROW_UNLOCK, ROW_BOSS, ROW_GAME,
 #ifdef CVS2_ARCADE
+    ROW_MATCH,
     ROW_REGION,
 #endif
 #ifdef CVS2_DC
@@ -79,7 +86,7 @@ enum {
     ROW_DISC,
 #endif
     ROW_TEST, ROW_RESTART, ROW_CHEAT_FIRST,
-    ROW_UPDATE = ROW_CHEAT_FIRST + CHEATS, ROW_DONE, ROW_EXIT, ROWS
+    ROW_UPDATE = ROW_CHEAT_FIRST + CHEATS, ROW_CHECK, ROW_DONE, ROW_EXIT, ROWS
 };
 static const struct {
     const char* name;
@@ -122,8 +129,12 @@ static void change_scale(int way) {
     scale_set(scales[now].mode);
 }
 
-/* a row left out: the sound's mode but on Windows; the Dreamcast's language with no English patch there */
+/* a row left out: the sound's mode but on Windows; the Dreamcast's language with no English patch there; the
+   update's check in a build without a version */
 static int row_hidden(int a) {
+    if (a == ROW_CHECK) {
+        return !update_can_ask();
+    }
 #ifdef CVS2_DC
     return (a == ROW_MODE && sdl_audio_mode() < 0) || (a == ROW_LANGUAGE && !host_english_found) ||
            (a == ROW_GAME && !game_choice());
@@ -139,19 +150,19 @@ static int arcade(void) {
 
 /* the rows with a value to turn, between its arrows: the rest are done, not set */
 static int has_value(int a) {
-    return a != ROW_TEST && a != ROW_RESTART && a != ROW_DONE && a != ROW_EXIT;
+    return a != ROW_TEST && a != ROW_RESTART && a != ROW_CHECK && a != ROW_DONE && a != ROW_EXIT;
 }
 
 /* each tab's rows: from its first to the next tab's first */
 static int page_first(int p) {
-    return p == PAGE_CONTROLS ? ROW_PLAYER : p == PAGE_DISPLAY ? ROW_RENDERER : ROW_SOUND;
+    return p == PAGE_CONTROLS ? ROW_PLAYER : p == PAGE_DISPLAY ? ROW_RENDERER : p == PAGE_SOUND ? ROW_SOUND : ROW_WORDS;
 }
 
 static int page_end(int p) {
-    return p == PAGE_CONTROLS ? ROW_DEFAULTS + 1 : p == PAGE_DISPLAY ? ROW_SOUND : ROWS;
+    return p == PAGE_CONTROLS ? ROW_DEFAULTS + 1 : p == PAGE_DISPLAY ? ROW_SOUND : p == PAGE_SOUND ? ROW_WORDS : ROWS;
 }
 
-/* the rate: netplay's own while it plays */
+/* the rate and the input delay: netplay's own while it plays */
 static int netting(void) {
 #ifdef CVS2_NETPLAY
     return net_on();
@@ -160,28 +171,34 @@ static int netting(void) {
 #endif
 }
 
+/* a newer release, not in netplay */
+static int news_shown(void) {
+    return update_newer() != NULL && !netting();
+}
+
 static int row_off(int a) {
-    if (a == ROW_RATE) {
+    if (a == ROW_RATE || a == ROW_DELAY) {
         return netting();
     }
     if (a == ROW_EARLY) {     /* a frame waits for its refresh with vsync, and netplay's frames keep their times */
         return netting() || vsync_now() == 1;
     }
 #ifdef CVS2_ARCADE
-    if (a == ROW_REGION) {
+    if (a == ROW_REGION || a == ROW_MATCH) {
         return !arcade();
     }
 #endif
     return (a == ROW_FREEPLAY || a == ROW_TEST) && !arcade();
 }
 
-/* DISPLAY's and SETTINGS' groups: the name over each group's first row ("" for a gap alone), or NULL */
+/* the setting tabs' groups: the name over each group's first row ("" for a gap alone), or NULL */
 static const char* group(int a) {
     return a == ROW_RENDERER       ? "SCREEN"
            : a == ROW_RATE         ? "TIMING"
            : a == ROW_SCALER       ? "RETRO FILTERS"
            : a == ROW_HITBOXES     ? "OVERLAY"
            : a == ROW_SOUND        ? "SOUND"
+           : a == ROW_WORDS        ? ""      /* the menus' language, not the game's */
            : a == ROW_FREEPLAY     ? "GAME"
            : a == ROW_CHEAT_FIRST  ? "CHEATS (OFF IN NETPLAY)"
            : a == ROW_UPDATE       ? "UPDATES"
@@ -193,7 +210,7 @@ static const char* group(int a) {
    between two boxes */
 enum { GAP = 8 };
 
-/* the line each row is on: CONTROLS' keys, then DEFAULT CONTROLS; DISPLAY's and SETTINGS' rows in groups, each after a
+/* the line each row is on: CONTROLS' keys, then DEFAULT CONTROLS; the setting tabs' rows in groups, each after a
    gap and its name. A hidden row takes no line. ROWS: the gap after SETTINGS' last */
 static int row_line(int a) {
     int i, line = 1;
@@ -209,7 +226,7 @@ static int row_line(int a) {
     if (a == ROW_DEFAULTS) {
         return 9 + ACTIONS;
     }
-    for (i = a >= ROW_SOUND ? ROW_SOUND : ROW_RENDERER; i <= a && i < ROWS; i++) {
+    for (i = a >= ROW_WORDS ? ROW_WORDS : a >= ROW_SOUND ? ROW_SOUND : ROW_RENDERER; i <= a && i < ROWS; i++) {
         line += group(i) == NULL ? 0 : group(i)[0] != 0 ? 2 : 1;
         line += i < a && !row_hidden(i);
     }
@@ -381,6 +398,11 @@ static void change_video(int a, int way) {
 #endif
 }
 
+/* one player's games against the bosses, from the next game on */
+static void change_boss(void) {
+    host_boss_rush = !host_boss_rush;
+    config_set("boss_rush", host_boss_rush ? "on" : "off");
+}
 /* the sound's limiter (aica.c), at once, kept in cvs2.cfg as sound_limit; on by default, off the board's mix exactly */
 static void change_sound(void) {
     aica_set_limit(!aica_limit());
@@ -474,7 +496,7 @@ static int row_star(int a) {
         return 1;
     }
 #ifdef CVS2_ARCADE
-    if (a == ROW_REGION) {
+    if (a == ROW_REGION || a == ROW_MATCH) {
         return 1;
     }
 #endif
@@ -499,6 +521,9 @@ static int row_new(int a) {
 #ifdef CVS2_ARCADE
     if (a == ROW_REGION) {
         return region_waiting();
+    }
+    if (a == ROW_MATCH) {
+        return arcade() && test_match_waiting();
     }
 #endif
 #ifdef CVS2_DC
@@ -547,8 +572,7 @@ static void change_renderer(int dir) {
 static const char* const three[] = { "auto", "on", "off" };
 static const char* const rates[] = { "dc", "arcade", "arcade15" };
 
-static const char* word(const char* key, const char* const* words, int n) {
-    const char* v = config_get(key);
+static const char* word_of(const char* v, const char* const* words, int n) {
     int i;
     for (i = 0; i < n; i++) {
         if (v != NULL && strcmp(v, words[i]) == 0) {
@@ -558,62 +582,82 @@ static const char* word(const char* key, const char* const* words, int n) {
     return words[0];
 }
 
-/* the next word (way 1) or the one before, kept in cvs2.cfg; from one not in the list, the first */
-static void turn_word(const char* key, const char* const* words, int n, int way) {
-    const char* v = config_get(key);
+static const char* word(const char* key, const char* const* words, int n) {
+    return word_of(config_get(key), words, n);
+}
+
+/* the word after v (way 1) or the one before; from one not in the list, the first */
+static const char* next_word(const char* v, const char* const* words, int n, int way) {
     int i;
     for (i = 0; i < n && (v == NULL || strcmp(v, words[i]) != 0); i++) {
     }
-    config_set(key, words[v == NULL ? (n + way) % n : i == n ? 0 : (i + n + way) % n]);
+    return words[v == NULL ? (n + way) % n : i == n ? 0 : (i + n + way) % n];
+}
+
+static void turn_word(const char* key, const char* const* words, int n, int way) {
+    config_set(key, next_word(config_get(key), words, n, way));
 }
 
 /* the rate's name and its frames a second; a number of cvs2.cfg's own as it is */
 static const char* rate_name(void) {
-    static char text[32];
-    const char* v = config_get("rate");
-    const char* w = word("rate", rates, 3);
+    static char text[48];
+    const char* v = config_rate_word();
+    const char* w = word_of(v, rates, 3);
     if (v != NULL && strcmp(v, w) != 0 && config_rate() != 27000000.0 / (858.0 * 525.0)) {
         snprintf(text, sizeof text, "%.2f", config_rate());
     } else {
-        snprintf(text, sizeof text, "%s %.2f", w, config_rate());
+        snprintf(text, sizeof text, "%s %.2f", tr(w), config_rate());
     }
     return text;
 }
 
+static int page;           /* the tab shown (declared with the menu's state below) */
+#define VALUE (page == PAGE_DISPLAY ? 17 : 15)      /* the values' column: DISPLAY's names run longer */
+
 static const char* setting(int a, char* buf, size_t size) {
+    static const char* const digits[INPUT_DELAY_MOST + 1] = { "0", "1", "2", "3", "4" };
     size_t i;
     if (a == ROW_RENDERER) {
         static const char* const kinds[] = { "SOFT", "GL", "GPU" };
         snprintf(buf, size, "%s%s%s", kinds[renderer_kind()], renderer_note != NULL ? "  " : "",
-                 renderer_note != NULL ? renderer_note : "");
+                 renderer_note != NULL ? tr(renderer_note) : "");
     } else if (a == ROW_SPRITES) {
-        snprintf(buf, size, "%s%s", sprite_modes[sprites()], renderer_gpu() ? "" : "  (GPU ONLY)");
+        snprintf(buf, size, "%s%s", tr(sprite_modes[sprites()]), renderer_gpu() ? "" : tr("  (GPU ONLY)"));
     } else if (a == ROW_HUD) {
-        snprintf(buf, size, "%s%s", hud(), renderer_gpu() ? "" : "  (GPU ONLY)");
+        snprintf(buf, size, "%s%s", tr(hud()), renderer_gpu() ? "" : tr("  (GPU ONLY)"));
     } else if (a == ROW_SCALE) {
-        snprintf(buf, size, "%s", scales[scale_now()].name);
+        snprintf(buf, size, "%s", tr(scales[scale_now()].name));
     } else if (a == ROW_FULL) {
         static const char* const kinds[] = { "OFF", "DESKTOP", "EXCLUSIVE" };
-        snprintf(buf, size, "%s", kinds[fullscreen_kind()]);
+        snprintf(buf, size, "%s", tr(kinds[fullscreen_kind()]));
     } else if (a == ROW_RATE) {
         snprintf(buf, size, "%s", rate_name());
     } else if (a == ROW_VSYNC) {
         /* auto: as it went */
-        snprintf(buf, size, "%s%s", word("vsync", three, 3), word("vsync", three, 3) != three[0] ? ""
-                                  : vsync_now() == 1 ? " (ON)" : vsync_now() == 0 ? " (OFF)" : "");
+        snprintf(buf, size, "%s%s", tr(word("vsync", three, 3)), word("vsync", three, 3) != three[0] ? ""
+                                  : vsync_now() == 1 ? tr(" (ON)") : vsync_now() == 0 ? tr(" (OFF)") : "");
     } else if (a == ROW_VRR) {
         /* auto: as the pacing found it; only exclusive full screen's */
-        snprintf(buf, size, "%s%s%s", word("vrr", three, 3), word("vrr", three, 3) != three[0] ? ""
-                 : vrr_now() == 1 ? " (ON)" : vrr_now() == 0 ? " (OFF)" : "",
-                 fullscreen_kind() == FULL_EXCLUSIVE ? "" : "  (EXCLUSIVE ONLY)");
+        snprintf(buf, size, "%s%s%s", tr(word("vrr", three, 3)), word("vrr", three, 3) != three[0] ? ""
+                 : vrr_now() == 1 ? tr(" (ON)") : vrr_now() == 0 ? tr(" (OFF)") : "",
+                 fullscreen_kind() == FULL_EXCLUSIVE ? "" : tr("  (EXCLUSIVE ONLY)"));
     } else if (a == ROW_EARLY) {
-        snprintf(buf, size, "%s", config_on("early") == 1 ? "ON" : "OFF");
+        snprintf(buf, size, "%s", tr(config_on("early") == 1 ? "ON" : "OFF"));
+    } else if (a == ROW_DELAY) {
+        int n = input_delay();
+        snprintf(buf, size, n == 0 ? "%s" : tr(n == 1 ? "%s FRAME" : "%s FRAMES"), n == 0 ? tr("OFF") : digits[n]);
+    } else if (a == ROW_WORDS) {
+        snprintf(buf, size, "%s", words_japanese() ? "日本語" : "ENGLISH");
+    } else if (a == ROW_COLORS) {
+        snprintf(buf, size, "%s", tr(custom_color_word()));
     } else if (a == ROW_FREEPLAY) {
-        snprintf(buf, size, "%s", host_freeplay ? "ON" : "OFF");
+        snprintf(buf, size, "%s", tr(host_freeplay ? "ON" : "OFF"));
     } else if (a == ROW_GAME) {
-        snprintf(buf, size, "%s", game_next() == 0 ? "ARCADE" : "DREAMCAST");
+        snprintf(buf, size, "%s", tr(game_next() == 0 ? "ARCADE" : "DREAMCAST"));
     } else if (a == ROW_UNLOCK) {
-        snprintf(buf, size, "%s", host_unlock ? "ON" : "OFF");
+        snprintf(buf, size, "%s", tr(host_unlock ? "ON" : "OFF"));
+    } else if (a == ROW_BOSS) {
+        snprintf(buf, size, "%s", tr(host_boss_rush ? "ON" : "OFF"));
     } else if (a == ROW_SCALER) {
         static const char* const names[PF_SCALERS] = { "OFF", "SHARP BILINEAR", "2XSAI", "XBR" };
         snprintf(buf, size, "%s", names[filter_get()->scaler]);
@@ -624,46 +668,54 @@ static const char* setting(int a, char* buf, size_t size) {
         if (v > 0) {
             snprintf(buf, size, "%d%%", v);
         } else {
-            snprintf(buf, size, "OFF");
+            snprintf(buf, size, "%s", tr("OFF"));
         }
     } else if (a == ROW_HITBOXES) {
-        snprintf(buf, size, "%s", host_hitboxes ? "ON" : "OFF");
+        snprintf(buf, size, "%s", host_hitboxes ? tr("ON") : tr("OFF"));
     } else if (a == ROW_FRAMEDATA) {
-        snprintf(buf, size, "%s", host_framedata ? "ON" : "OFF");
+        snprintf(buf, size, "%s", host_framedata ? tr("ON") : tr("OFF"));
     } else if (a == ROW_INPUTS) {
-        snprintf(buf, size, "%s", host_inputs ? "ON" : "OFF");
+        snprintf(buf, size, "%s", host_inputs ? tr("ON") : tr("OFF"));
     } else if (a >= ROW_CHEAT_FIRST && a < ROW_UPDATE) {
-        snprintf(buf, size, "%s", host_cheats & cheats[a - ROW_CHEAT_FIRST].bit ? "ON" : "OFF");
+        snprintf(buf, size, "%s", host_cheats & cheats[a - ROW_CHEAT_FIRST].bit ? tr("ON") : tr("OFF"));
     } else if (a == ROW_UPDATE) {
-        snprintf(buf, size, "%s", update_remind() ? "ON" : "OFF");
+        snprintf(buf, size, "%s", tr(update_remind() ? "ON" : "OFF"));
     } else if (a == ROW_SOUND) {
-        snprintf(buf, size, "%s", aica_limit() ? "ON" : "OFF");
+        snprintf(buf, size, "%s", tr(aica_limit() ? "ON" : "OFF"));
     } else if (a == ROW_OUTPUT) {
         /* N/A: not there or didn't open, the default playing; cut to the screen's width */
-        size_t fit = (size_t)((dst_w - LEFT - LEFT / 2) / CW - 14 - 4);
-        snprintf(buf, size, "%s%s", sdl_audio_on_default() ? "N/A: " : "", output());
-        if (fit >= 3 && fit < size && strlen(buf) > fit) {
-            strcpy(buf + fit - 2, "..");
+        int fit = dst_w - LEFT - LEFT / 2 - (VALUE + 4) * CW, cut;
+        char name[200];
+        snprintf(name, sizeof name, "%s%s", sdl_audio_on_default() ? tr("N/A: ") : "", tr(output()));
+        cut = menu_clip(name, fit, SCALE);
+        if (name[cut] == 0 && (size_t)cut < size) {
+            snprintf(buf, size, "%.*s", cut, name);
+        } else {
+            name[size - 3] = 0;
+            snprintf(buf, size, "%.*s..", menu_clip(name, fit - 2 * CW, SCALE), name);
         }
     } else if (a == ROW_MODE) {
         static const char* const modes[] = { "SHARED", "EXCLUSIVE", "SHARED (exclusive refused)" };
-        snprintf(buf, size, "%s", modes[sdl_audio_mode()]);
+        snprintf(buf, size, "%s", tr(modes[sdl_audio_mode()]));
     } else if (a == ROW_VOLUME) {
         snprintf(buf, size, "%3d", snd_volume());     /* three wide, so the meter after it stays put */
 #ifdef CVS2_ARCADE
+    } else if (a == ROW_MATCH) {
+        static const char* const kinds[HOST_MATCHES] = { "RATIO", "3 ON 3", "SINGLE" };
+        snprintf(buf, size, "%s", tr(kinds[test_setting(TS_BATTLE)]));
     } else if (a == ROW_REGION && config_country() == HOST_COUNTRY_AUTO && arcade()) {
         /* auto: the disc's, GDL-0008 the USA's, GDL-0007A Japan's */
-        snprintf(buf, size, "auto (%s)", naomi_rom_version() == NAOMI_0008 ? "usa" : "japan");
+        snprintf(buf, size, "%s", tr(naomi_rom_version() == NAOMI_0008 ? "auto (usa)" : "auto (japan)"));
     } else if (a == ROW_REGION) {
-        snprintf(buf, size, "%s", host_country_names[config_country()]);
+        snprintf(buf, size, "%s", tr(host_country_names[config_country()]));
 #endif
 #ifdef CVS2_DC
     } else if (a == ROW_LANGUAGE) {
-        snprintf(buf, size, "%s", english_set() ? "ENGLISH" : "JAPANESE");
+        snprintf(buf, size, "%s", tr(english_set() ? "ENGLISH" : "JAPANESE"));
 #endif
 #ifdef CVS2_US
     } else if (a == ROW_DISC) {
-        snprintf(buf, size, "%s", disc() == NAOMI_AUTO ? "AUTO" : naomi_version_name(disc()));
+        snprintf(buf, size, "%s", disc() == NAOMI_AUTO ? tr("AUTO") : naomi_version_name(disc()));
 #endif
     } else if (renderer_kind() != RENDERER_SOFT) {
         /* OpenGL: the resolution, not the aa */
@@ -676,16 +728,18 @@ static const char* setting(int a, char* buf, size_t size) {
         if (i >= 0 && strcmp(gpu_pictures[i].resolution, "1") == 0) {
             w = RD_WIDTH, h = RD_HEIGHT;
         }
-        snprintf(buf, size, "%s: %d by %d%s", i >= 0 ? gpu_pictures[i].name : "cvs2.cfg's", w, h,
-                 aa_off ? "  (AA GPU ONLY)" : "");
+        snprintf(buf, size, tr("%s: %d by %d%s"), tr(i >= 0 ? gpu_pictures[i].name : "cvs2.cfg's"), w, h,
+                 aa_off ? tr("  (AA GPU ONLY)") : "");
     } else {
-        snprintf(buf, size, "%s", picture());
+        snprintf(buf, size, "%s", tr(picture()));
     }
     for (i = 0; buf[i] != 0; i++) {
         buf[i] = buf[i] >= 'a' && buf[i] <= 'z' ? buf[i] - 'a' + 'A' : buf[i];
     }
     return buf;
 }
+
+static void close_menu(void);
 
 static int open_, page, player, row, waiting;   /* waiting: each control set in turn, from row down */
 static int axis_held = -1;  /* a stick or trigger just set: the next waits for it to come back */
@@ -704,10 +758,43 @@ int menu_active(void) {
     return open_;
 }
 
+/* a tab of rows with settings */
+static int page_rows(void) {
+    return page == PAGE_SETTINGS || page == PAGE_DISPLAY || page == PAGE_SOUND;
+}
+
 #ifdef CVS2_NETPLAY
 void menu_open_join(const char* code) {
     open_ = 1, page = PAGE_NETPLAY, player = 0, row = 0, waiting = 0, news_on = 0;
     netmenu_open_code(code);
+}
+
+void menu_open_net(void) {
+    open_ = 1, page = PAGE_NETPLAY, player = 0, row = 0, waiting = 0, news_on = 0;
+    netmenu_open();
+}
+
+/* a player's question can come up: not over a control being set, a code being typed or the update's box */
+int menu_lobby_ready(void) {
+    return !open_ || (!netmenu_in_lobby() && !waiting && box == BOX_NONE &&
+                      !(page == PAGE_NETPLAY && netmenu_editing()));
+}
+
+void menu_open_lobby(void) {
+    if (open_) {        /* over the F1 menu, which comes back as it was */
+        netmenu_open_lobby(LOBBY_FROM_MENU);
+        return;
+    }
+    open_ = 1, page = PAGE_NETPLAY, player = 0, row = 0, waiting = 0, news_on = 0;
+    netmenu_open();
+    netmenu_open_lobby(LOBBY_FROM_GAME);
+}
+
+void menu_shut(void) {
+    netmenu_close();
+    if (open_) {
+        close_menu();
+    }
 }
 #endif
 
@@ -763,14 +850,19 @@ static const char* row_name(int a) {
     case ROW_VSYNC: return "VSYNC";
     case ROW_VRR: return "VRR";
     case ROW_EARLY: return "EARLY FRAME";
+    case ROW_DELAY: return "INPUT DELAY";
     case ROW_SOUND: return "LIMIT";
     case ROW_OUTPUT: return "OUTPUT";
-    case ROW_MODE: return "MODE";
+    case ROW_MODE: return tr_in("sound", "MODE");
     case ROW_VOLUME: return "VOLUME";
+    case ROW_WORDS: return "LANGUAGE/言語";      /* the same in both, so either player finds it */
+    case ROW_COLORS: return "PALETTES";
     case ROW_FREEPLAY: return "FREE PLAY";
-    case ROW_UNLOCK: return "UNLOCK ALL";
+    case ROW_UNLOCK: return "UNLOCK BOSSES";
+    case ROW_BOSS: return "BOSS RUSH";
     case ROW_GAME: return "VERSION*";
 #ifdef CVS2_ARCADE
+    case ROW_MATCH: return "MATCH TYPE*";
     case ROW_REGION: return "REGION*";
 #endif
 #ifdef CVS2_DC
@@ -782,7 +874,8 @@ static const char* row_name(int a) {
     case ROW_TEST: return "TEST MENU";
     case ROW_RESTART: return changes_waiting() ? "RESTART TO TAKE THE CHANGES" : "RESTART THE GAME";
     case ROW_UPDATE: return "REMIND ME";
-    case ROW_DONE: return "DONE";
+    case ROW_CHECK: return news_shown() ? tr_in("settings", "UPDATE NOW") : "CHECK NOW";
+    case ROW_DONE: return tr_in("settings", "DONE");
     default: return "EXIT THE GAME";
     }
 }
@@ -791,17 +884,16 @@ static const char* row_name(int a) {
    holds the box above's bottom line. The mouse finds the rows by the same lines ---- */
 
 enum { BOX_LEFT = LEFT - 10 };
-#define VALUE (page == PAGE_DISPLAY ? 17 : 14)      /* the values' column: DISPLAY's names run longer */
 
 static const char* const page_names[PAGES] = {
-    "CONTROLS", "SETTINGS", "DISPLAY",
+    "CONTROLS", "SETTINGS", "DISPLAY", "SOUND",
 #ifdef CVS2_NETPLAY
     "NETPLAY",
 #endif
     "STATES",
 };
 static const uint32_t page_accents[PAGES] = {
-    LOOK_CONTROLS, LOOK_SOUND, LOOK_SCREEN,
+    LOOK_CONTROLS, LOOK_GAME, LOOK_SCREEN, LOOK_SOUND,
 #ifdef CVS2_NETPLAY
     LOOK_NETPLAY,
 #endif
@@ -835,7 +927,7 @@ static uint32_t group_accent(int a) {
            : a < ROW_SCALER      ? LOOK_TIMING
            : a < ROW_HITBOXES    ? LOOK_SCREEN
            : a < ROW_SOUND       ? LOOK_NETPLAY
-           : a < ROW_FREEPLAY    ? LOOK_SOUND
+           : a < ROW_WORDS    ? LOOK_SOUND
            : a < ROW_CHEAT_FIRST ? LOOK_GAME
            : a < ROW_UPDATE      ? LOOK_STATES
                                  : LOOK_UPDATE;
@@ -897,33 +989,29 @@ static void row_bar(int line, uint32_t accent) {
 
 /* a value between its arrows, the chosen row's in LOOK_PICK; the column past it */
 static int draw_value(int line, const char* v, int chosen) {
-    int col = VALUE + 3 + (int)strlen(v);
+    int col = VALUE + 3 + (menu_width(v, SCALE) + CW - 1) / CW;
     draw_text(VALUE, line, "<", LOOK_ARROW);
     draw_text(VALUE + 2, line, v, chosen ? LOOK_PICK : LOOK_VALUE);
     draw_text(col, line, ">", LOOK_ARROW);
     return col + 1;
 }
 
-/* a newer release, not in netplay */
-static int news_shown(void) {
-    return update_newer() != NULL && !netting();
-}
-
-/* this build's version, small and dim at the top right; a newer release's under it with UPDATE NOW, in a pill that
-   up from a tab's top row (or the mouse) chooses, white when chosen */
+/* this build's version, small and dim at the top right; under it the way to the other language, and a newer
+   release's with UPDATE NOW, in a pill that up from a tab's top row (or the mouse) chooses, white when chosen */
 static void draw_news(void) {
-    char text[40];
+    char text[64];
     const char* mine = update_this();
     int left, top = line_y(1) - 2, bottom = line_y(1) + 15;
     menu_text(dst, dst_w, dst_h, dst_w - 12 - (int)strlen(mine) * 6, TOP + 4, mine, LOOK_ARROW, 1);
+    left = look_language(dst, dst_w, dst_h, dst_w - 14, line_y(1) + 1);
     news_left = -1;
     if (!news_shown()) {
         news_on = 0;
         return;
     }
-    snprintf(text, sizeof text, "%s: UPDATE NOW", update_newer());
-    left = dst_w - 16 - (int)strlen(text) * CW;
-    news_left = left - 6, news_right = dst_w - 10;
+    snprintf(text, sizeof text, tr("%s: UPDATE NOW"), update_newer());
+    left -= 18 + menu_width(text, SCALE);
+    news_left = left - 6, news_right = left + menu_width(text, SCALE) + 4;
     look_fill(dst, dst_w, dst_h, news_left, top, news_right, bottom, (news_on ? LOOK_VALUE : LOOK_PICK) & 0xFFFFFFu, 255);
     menu_text(dst, dst_w, dst_h, left, line_y(1), text, LOOK_TINT, SCALE);
 }
@@ -951,15 +1039,10 @@ static void upper(char* s) {
 
 /* text wrapped at spaces to the box's width from line y on; the line after it */
 static int box_text(int y, const char* s, uint32_t color) {
-    char one[64];
-    int most = (dst_w - 2 * BOX_X0 - 40) / CW, n;
+    char one[200];
+    int n;
     while (*s != 0) {
-        n = (int)strlen(s);
-        if (n > most) {
-            for (n = most; n > 0 && s[n] != ' '; n--) {
-            }
-            n = n > 0 ? n : most;
-        }
+        n = menu_fit(s, dst_w - 2 * BOX_X0 - 40, SCALE);
         snprintf(one, sizeof one, "%.*s", n, s);
         menu_text(dst, dst_w, dst_h, BOX_X0 + 20, y, one, color, SCALE);
         s += n;
@@ -972,19 +1055,19 @@ static int box_text(int y, const char* s, uint32_t color) {
 static void box_buttons(int n, const char* const* names) {
     int i, x, width = 0;
     for (i = 0; i < n; i++) {
-        width += (int)strlen(names[i]) * CW + 12 + (i > 0 ? 16 : 0);
+        width += menu_width(tr(names[i]), SCALE) + 12 + (i > 0 ? 16 : 0);
     }
     buttons = n;
     button_y = BOX_Y1 - 40;
     box_pick = box_pick < n ? box_pick : 0;
     for (i = 0, x = (dst_w - width) / 2; i < n; i++) {
-        int right = x + (int)strlen(names[i]) * CW + 12;
+        int right = x + menu_width(tr(names[i]), SCALE) + 12;
         if (i == box_pick) {
             look_fill(dst, dst_w, dst_h, x, button_y - 4, right, button_y + 17, LOOK_UPDATE & 0xFFFFFFu, 255);
         } else {
             look_fill(dst, dst_w, dst_h, x, button_y - 4, right, button_y + 17, LOOK_UPDATE & 0xFFFFFFu, 48);
         }
-        menu_text(dst, dst_w, dst_h, x + 6, button_y, names[i], i == box_pick ? LOOK_TINT : LOOK_LABEL, SCALE);
+        menu_text(dst, dst_w, dst_h, x + 6, button_y, tr(names[i]), i == box_pick ? LOOK_TINT : LOOK_LABEL, SCALE);
         button_left[i] = x, button_right[i] = right;
         x = right + 16;
     }
@@ -994,47 +1077,45 @@ static void draw_box(void) {
     static const char* const ask[] = { "UPDATE NOW", "LATER", "DON'T REMIND ME" };
     static const char* const failed[] = { "OPEN THE PAGE", "CLOSE" };
     static const char* const getting[] = { "STOP" };
-    char text[200];
+    char text[400];
     const char* why;
     const char* v = update_newer() != NULL ? update_newer() : "";
     int pct, st = update_status(&pct, &why), y = BOX_Y0 + 26, x1 = dst_w - BOX_X0;
     look_fill(dst, dst_w, dst_h, BOX_X0, BOX_Y0, x1, BOX_Y1, LOOK_TINT & 0xFFFFFFu, 255);
     look_box(dst, dst_w, dst_h, BOX_X0, BOX_Y0, x1, BOX_Y1, LOOK_UPDATE, "UPDATE");
     if (box == BOX_ASK) {
-        snprintf(text, sizeof text, "%s IS OUT. YOU HAVE %s.", v, update_this());
+        snprintf(text, sizeof text, tr("%s IS OUT. YOU HAVE %s."), v, update_this());
         y = box_text(y, text, LOOK_VALUE) + 8;
-        box_text(y, update_can_install() ? "UPDATE NOW DOWNLOADS AND INSTALLS IT, THEN RESTARTS THE GAME."
-                                         : "UPDATE NOW OPENS THE DOWNLOAD PAGE.", LOOK_WORD);
+        box_text(y, tr(update_can_install() ? "UPDATE NOW DOWNLOADS AND INSTALLS IT, THEN RESTARTS THE GAME."
+                                         : "UPDATE NOW OPENS THE DOWNLOAD PAGE."), LOOK_WORD);
         box_buttons(3, ask);
     } else if (!update_can_install()) {
-        snprintf(text, sizeof text, "THIS COPY CAN'T UPDATE ITSELF: %s.", update_cannot());
+        snprintf(text, sizeof text, tr("THIS COPY CAN'T UPDATE ITSELF: %s."), tr_said(update_cannot()));
         upper(text);
         y = box_text(y, text, LOOK_VALUE) + 8;
-        box_text(y, "GET IT FROM THE RELEASES PAGE.", LOOK_WORD);
+        box_text(y, tr("GET IT FROM THE RELEASES PAGE."), LOOK_WORD);
         box_buttons(2, failed);
     } else if (st == UPDATE_FAILED) {
-        snprintf(text, sizeof text, "%s WASN'T INSTALLED: %s.", v, why);
+        snprintf(text, sizeof text, tr("%s WASN'T INSTALLED: %s."), v, tr_said(why));
         upper(text);
         y = box_text(y, text, LOOK_WARN) + 8;
-        box_text(y, "NOTHING WAS CHANGED.", LOOK_WORD);
+        box_text(y, tr("NOTHING WAS CHANGED."), LOOK_WORD);
         box_buttons(2, failed);
     } else if (st == UPDATE_READY) {
-        snprintf(text, sizeof text, "%s IS INSTALLED. RESTARTING...", v);
+        snprintf(text, sizeof text, tr("%s IS INSTALLED. RESTARTING..."), v);
         box_text(y, text, LOOK_VALUE);
         buttons = 0;
     } else {
         int bar0 = BOX_X0 + 20, bar1 = x1 - 20, by = y + 26;
-        snprintf(text, sizeof text, "DOWNLOADING %s", v);
+        snprintf(text, sizeof text, tr("DOWNLOADING %s"), v);
         box_text(y, text, LOOK_VALUE);
         look_fill(dst, dst_w, dst_h, bar0, by, bar1, by + 18, LOOK_UPDATE & 0xFFFFFFu, 48);
         look_fill(dst, dst_w, dst_h, bar0, by, bar0 + (bar1 - bar0) * pct / 100, by + 18, LOOK_UPDATE & 0xFFFFFFu, 255);
-        snprintf(text, sizeof text, "%d OF 100", pct);
-        menu_text(dst, dst_w, dst_h, (dst_w - (int)strlen(text) * CW) / 2, by + 30, text, LOOK_LABEL, SCALE);
+        snprintf(text, sizeof text, tr("%d OF 100"), pct);
+        menu_text(dst, dst_w, dst_h, (dst_w - menu_width(text, SCALE)) / 2, by + 30, text, LOOK_LABEL, SCALE);
         box_buttons(1, getting);
     }
 }
-
-static void close_menu(void);
 
 static void box_close(void) {
     box = BOX_NONE;
@@ -1087,7 +1168,7 @@ void menu_open_update(int now) {
 
 /* the line a row is drawn on: its own, less what a tall tab has scrolled off */
 static int screen_line(int a) {
-    return page == PAGE_SETTINGS || page == PAGE_DISPLAY ? row_line(a) - scroll : row_line(a);
+    return page_rows() ? row_line(a) - scroll : row_line(a);
 }
 
 /* the last line a row can be on, of n: the box's bottom and the footnote are under it */
@@ -1109,8 +1190,21 @@ static void group_box(int first, int last_line, int n) {
     }
 }
 
+/* beside CHECK NOW: how the check went */
+static const char* check_said(char* buf, size_t size) {
+    int st = update_asked();
+    if (st == UPDATE_ASKING) {
+        return tr("CHECKING...");
+    }
+    if (update_newer() != NULL) {
+        snprintf(buf, size, tr("%s IS OUT"), update_newer());
+        return buf;
+    }
+    return st == UPDATE_CHECKED ? tr("YOU HAVE THE LATEST") : st == UPDATE_UNKNOWN ? tr("COULDN'T CHECK") : "";
+}
+
 static void draw_settings(int n) {
-    char one[60];
+    char one[120];
     int a, star = 0, first = -1, last = -1;
     int most = row_line(page_end(page) - 1) - last_shown(n), mid = row_line(row);
     if (scroll_page != page) {
@@ -1139,25 +1233,27 @@ static void draw_settings(int n) {
         if (a == row && !news_on) {
             row_bar(last, group(first)[0] != 0 ? group_accent(first) : LOOK_PICK);
         }
-        draw_text(1, last, row_name(a), row_off(a) ? LOOK_OFF : a == row && !news_on ? LOOK_VALUE : LOOK_LABEL);
+        draw_text(1, last, tr(row_name(a)), row_off(a) ? LOOK_OFF : a == row && !news_on ? LOOK_VALUE : LOOK_LABEL);
         if (a == ROW_TEST) {
-            draw_text(VALUE, last, row_off(a) ? "F2  (ARCADE ONLY)" : "F2", row_off(a) ? LOOK_OFF : LOOK_ARROW);
-        } else if (row_off(a)) {     /* free play and the region; the rate in netplay */
-            draw_text(VALUE, last, a == ROW_RATE || (a == ROW_EARLY && netting()) ? "NETPLAY'S"
-                                   : a == ROW_EARLY ? "OFF WITH VSYNC" : "ARCADE ONLY", LOOK_OFF);
+            draw_text(VALUE, last, tr(row_off(a) ? "F2  (ARCADE ONLY)" : "F2"), row_off(a) ? LOOK_OFF : LOOK_ARROW);
+        } else if (a == ROW_CHECK) {
+            draw_text(VALUE, last, check_said(one, sizeof one), LOOK_WORD);
+        } else if (row_off(a)) {     /* free play and the region; the rate and the delay in netplay */
+            draw_text(VALUE, last, tr(a == ROW_RATE || a == ROW_DELAY || (a == ROW_EARLY && netting()) ? "NETPLAY'S"
+                                      : a == ROW_EARLY ? "OFF WITH VSYNC" : "ARCADE ONLY"), LOOK_OFF);
         } else if (has_value(a)) {
             int col = draw_value(last, setting(a, one, sizeof one), a == row && !news_on);
             if (row_new(a)) {
-                draw_text(col + 1, last, "(NEW)", LOOK_PICK);
+                draw_text(col + 1, last, tr("(NEW)"), LOOK_PICK);
             }
             if (a == ROW_VOLUME) {
                 look_meter(dst, dst_w, dst_h, LEFT + (col + 1) * CW, line_y(last) + 1, 20, snd_volume());
                 if (snd_volume() == 0) {
-                    draw_text(col + 14, last, "OFF", LOOK_WORD);
+                    draw_text(col + 14, last, tr("OFF"), LOOK_WORD);
                 }
             }
             if (a == ROW_UPDATE) {
-                draw_text(col + 1, last, "WHEN THERE'S A NEW VERSION", LOOK_WORD);
+                draw_text(col + 1, last, tr("WHEN THERE'S A NEW VERSION"), LOOK_WORD);
             }
         }
     }
@@ -1170,7 +1266,7 @@ static void draw_settings(int n) {
         draw_text((dst_w - LEFT - LEFT / 2) / CW - 1, last_shown(n), "~", LOOK_VALUE);
     }
     if (star) {
-        draw_text(0, n - 2, "* NEEDS A RESTART", LOOK_WORD);
+        draw_text(0, n - 2, tr("* NEEDS A RESTART"), LOOK_WORD);
     }
     look_hint(dst, dst_w, dst_h, LEFT, line_y(n - 1), "UP/DOWN CHOOSE  LEFT/RIGHT CHANGE  TAB/LB/RB PAGE", SCALE);
     look_hint(dst, dst_w, dst_h, LEFT, line_y(n), "ENTER/A SELECT   ESC/B DONE", SCALE);
@@ -1179,14 +1275,15 @@ static void draw_settings(int n) {
 static void draw_controls(int n) {
     char line[200], one[60];
     SDL_Gamepad* pad = input_pad(player);
-    int i, a, k;
+    int i, a, k, n0;
     snprintf(line, sizeof line, "PLAYER %d", player + 1);
     if (row == ROW_PLAYER && !news_on) {
         row_bar(2, LOOK_CONTROLS);
     }
+    n0 = 5 + menu_width(tr(line), SCALE) / CW;
     draw_text(0, 2, "<", LOOK_ARROW);
-    draw_text(2, 2, line, LOOK_VALUE);
-    draw_text(11, 2, ">", LOOK_ARROW);
+    draw_text(2, 2, tr(line), LOOK_VALUE);
+    draw_text(n0 - 2, 2, ">", LOOK_ARROW);
     look_box(dst, dst_w, dst_h, BOX_LEFT, line_mid(3), box_right(), line_mid(5), LOOK_TIMING, "CONTROLLER");
     if (row == ROW_PAD && !news_on) {
         row_bar(4, LOOK_TIMING);
@@ -1204,19 +1301,19 @@ static void draw_controls(int n) {
             row_bar(l, LOOK_CONTROLS);
         }
         if (a == ROW_DEFAULTS) {
-            draw_text(1, l, "DEFAULT CONTROLS", a == row && !news_on ? LOOK_PICK : LOOK_LABEL);
+            draw_text(1, l, tr("DEFAULT CONTROLS"), a == row && !news_on ? LOOK_PICK : LOOK_LABEL);
             continue;
         }
         if (a == ROW_BUTTONS) {
-            draw_text(1, l, "BUTTON TEST", a == row && !news_on ? LOOK_PICK : LOOK_LABEL);
+            draw_text(1, l, tr("BUTTON TEST"), a == row && !news_on ? LOOK_PICK : LOOK_LABEL);
             continue;
         }
-        draw_text(1, l, labels[a], a == row && !news_on ? LOOK_VALUE : LOOK_LABEL);
+        draw_text(1, l, tr(labels[a]), a == row && !news_on ? LOOK_VALUE : LOOK_LABEL);
         if (waiting && a == row) {
             int holding = held >= 0 && SDL_GetTicks() - held_at >= HOLD_MS;
-            draw_text(VALUE, l, holding && held == SDL_GAMEPAD_BUTTON_START  ? "FINISH"
+            draw_text(VALUE, l, tr(holding && held == SDL_GAMEPAD_BUTTON_START  ? "FINISH"
                                 : holding && held == SDL_GAMEPAD_BUTTON_BACK ? "SKIP"
-                                                                             : "PRESS A KEY OR BUTTON", LOOK_PICK);
+                                                                             : "PRESS A KEY OR BUTTON"), LOOK_PICK);
             continue;
         }
         k = 0;
@@ -1356,20 +1453,29 @@ static void draw_tabs(uint32_t* frame, int w, int h) {
 }
 
 void menu_draw(uint32_t* frame, int w, int h) {
-    int n, fit;
+    int n, fit, p;
+#ifdef CVS2_NETPLAY
+    if (netmenu_in_lobby()) {
+        lobby_view_draw(frame, w, h, (double)SDL_GetTicks());
+        return;
+    }
+#endif
     dst = frame, dst_w = w, dst_h = h;
-    /* the last line, the help's second: the same on every tab. A tab with more rows than fit scrolls */
+    /* the last line, the help's second: the same on every tab. A tab with more rows than fit scrolls; lines of up to
+       CH, TALL in Japanese */
+    p = words_japanese() ? TALL : CH;
     n = row_line(ROWS) > row_line(ROW_SOUND - 1) ? row_line(ROWS) + 3 : row_line(ROW_SOUND - 1) + 3;
-    fit = (h - TOP - 7 * SCALE) / CH;
+    fit = (h - TOP - 7 * SCALE) / p;
     fit = fit > ACTIONS + 12 ? fit : ACTIONS + 12;      /* CONTROLS doesn't scroll: the lines close up instead */
     n = n < fit ? n : fit;
-    line_h = (h - TOP - 7 * SCALE) / n < CH ? (h - TOP - 7 * SCALE) / n : CH;
+    line_h = (h - TOP - 7 * SCALE) / n < p ? (h - TOP - 7 * SCALE) / n : p;
     look_back(frame, w, h);     /* so the menu reads over anything */
     if (testing) {
         draw_test();
         return;
     }
     if (box != BOX_NONE) {
+        look_language(frame, w, h, w - 14, TOP);
         draw_box();
         return;
     }
@@ -1385,7 +1491,7 @@ void menu_draw(uint32_t* frame, int w, int h) {
         states_draw(n);
         return;
     }
-    if (page == PAGE_SETTINGS || page == PAGE_DISPLAY) {
+    if (page_rows()) {
         draw_settings(n);
     } else {
         draw_controls(n);
@@ -1435,7 +1541,7 @@ static void button_up(int button) {
 static void turn_page(int way) {
     page = (page + way + PAGES) % PAGES;
     news_on = 0;
-    row = page == PAGE_SETTINGS || page == PAGE_DISPLAY ? page_first(page) : 0;
+    row = page_rows() ? page_first(page) : 0;
 #ifdef CVS2_NETPLAY
     if (page == PAGE_NETPLAY) {
         netmenu_open();
@@ -1560,12 +1666,18 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
         }
     } else if ((left || right || enter) && row == ROW_GAME && !row_off(row)) {
         change_game();
+    } else if ((left || right || enter) && row == ROW_WORDS) {
+        words_turn();
+    } else if ((left || right || enter) && row == ROW_COLORS) {
+        custom_color_turn(left ? -1 : 1);
     } else if ((left || right || enter) && row == ROW_UNLOCK) {
         change_unlock();
     } else if ((left || right || enter) && row >= ROW_SCALER && row <= ROW_INPUTS) {
         change_video(row, left ? -1 : 1);
     } else if ((left || right || enter) && row >= ROW_CHEAT_FIRST && row < ROW_UPDATE) {
         change_cheat(cheats[row - ROW_CHEAT_FIRST].bit, cheats[row - ROW_CHEAT_FIRST].key);
+    } else if ((left || right || enter) && row == ROW_BOSS) {
+        change_boss();
     } else if (enter && row == ROW_TEST) {
         close_menu();
         ask = MENU_ASK_TEST;
@@ -1583,13 +1695,15 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
     } else if ((left || right || enter) && row == ROW_FULL) {
         fullscreen_set((fullscreen_kind() + (left ? 2 : 1)) % 3);     /* off, desktop, exclusive */
     } else if ((left || right || enter) && row == ROW_RATE && !row_off(row)) {
-        turn_word("rate", rates, 3, left ? -1 : 1);
+        config_rate_set(next_word(config_rate_word(), rates, 3, left ? -1 : 1));
         pacing_changed();
     } else if ((left || right || enter) && (row == ROW_VSYNC || row == ROW_VRR)) {
         turn_word(row == ROW_VSYNC ? "vsync" : "vrr", three, 3, left ? -1 : 1);
         pacing_changed();
     } else if ((left || right || enter) && row == ROW_EARLY && !row_off(row)) {
         config_set("early", config_on("early") == 1 ? "off" : "on");
+    } else if ((left || right || enter) && row == ROW_DELAY && !row_off(row)) {
+        input_delay_set((input_delay() + (left ? INPUT_DELAY_MOST : 1)) % (INPUT_DELAY_MOST + 1));
     } else if ((left || right || enter) && row == ROW_FREEPLAY) {
         change_freeplay();
     } else if ((left || right || enter) && row == ROW_SOUND) {
@@ -1605,6 +1719,8 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
             change_volume(left ? -1 : 1);
         }
 #ifdef CVS2_ARCADE
+    } else if ((left || right || enter) && row == ROW_MATCH && !row_off(row)) {
+        test_setting_set(TS_BATTLE, test_setting(TS_BATTLE) + (left ? -1 : 1));
     } else if ((left || right || enter) && row == ROW_REGION && !row_off(row)) {
         change_region(left ? -1 : 1);
 #endif
@@ -1622,6 +1738,12 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
         change_picture(1);
     } else if ((left || right || enter) && row == ROW_UPDATE) {
         update_remind_set(!update_remind());
+    } else if (enter && row == ROW_CHECK) {
+        if (news_shown()) {
+            update_now(1);
+        } else {
+            update_ask();
+        }
     } else if (enter && row == ROW_DONE) {
         close_menu();
     } else if (enter && row == ROW_EXIT) {
@@ -1656,11 +1778,12 @@ static int row_at(int line) {
 
 /* a row with a value between arrows; the column past its ">" */
 static int value_end(int a) {
-    char one[60];
+    char one[120];
     if (page == PAGE_CONTROLS || !has_value(a)) {
         return -1;
     }
-    return VALUE + 3 + (int)strlen(setting(a, one, sizeof one)) + 1;
+    setting(a, one, sizeof one);
+    return VALUE + 4 + menu_width(one, SCALE) / CW;
 }
 
 static void mouse(SDL_Event* e) {
@@ -1668,7 +1791,7 @@ static void mouse(SDL_Event* e) {
     int x, y, line, a, p, col, end, click;
     menu_mouse_event(e);
     if (e->type == SDL_EVENT_MOUSE_WHEEL) {
-        if ((page == PAGE_SETTINGS || page == PAGE_DISPLAY) && e->wheel.y != 0 && row_at(screen_line(row)) == row &&
+        if (page_rows() && e->wheel.y != 0 && row_at(screen_line(row)) == row &&
             box == BOX_NONE && !news_on) {
             act(0, 0, e->wheel.y < 0, e->wheel.y > 0, 0, 0, 0);
         }
@@ -1700,6 +1823,10 @@ static void mouse(SDL_Event* e) {
                 }
             }
         }
+        return;
+    }
+    if (click == SDL_BUTTON_LEFT && look_language_at(x, y)) {
+        words_turn();
         return;
     }
     if (news_left >= 0 && x >= news_left && x <= news_right && line == 1) {
@@ -1772,6 +1899,21 @@ static int mouse_event(const SDL_Event* e) {
     return e->type == SDL_EVENT_MOUSE_MOTION || e->type == SDL_EVENT_MOUSE_BUTTON_DOWN || e->type == SDL_EVENT_MOUSE_WHEEL;
 }
 
+/* F5, or Y on a pad: the other language, but where those are being typed or set */
+static int language_event(const SDL_Event* e) {
+    if (waiting) {
+        return 0;
+    }
+#ifdef CVS2_NETPLAY
+    if (e->type != SDL_EVENT_KEY_DOWN &&
+        (netmenu_in_lobby() ? lobby_view_moves() : page == PAGE_NETPLAY && netmenu_editing())) {
+        return 0;
+    }
+#endif
+    return (e->type == SDL_EVENT_KEY_DOWN && key_scancode(e) == SDL_SCANCODE_F5 && !e->key.repeat) ||
+           (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e->gbutton.button == SDL_GAMEPAD_BUTTON_NORTH);
+}
+
 /* 1 when it took the event */
 int menu_event(const SDL_Event* e) {
     if (!open_) {
@@ -1794,6 +1936,33 @@ int menu_event(const SDL_Event* e) {
         }
         return 1;
     }
+    if (language_event(e)) {
+        words_turn();
+        return 1;
+    }
+#ifdef CVS2_NETPLAY
+    if (netmenu_in_lobby()) {
+        SDL_Event m = *e;
+        if (mouse_event(e)) {
+            menu_mouse_event(&m);
+            if (m.type != SDL_EVENT_MOUSE_WHEEL) {
+                static int at_x = -1, at_y = -1;
+                int down = m.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+                int x = (int)(down ? m.button.x : m.motion.x), y = (int)(down ? m.button.y : m.motion.y);
+                if (down || x != at_x || y != at_y) {   /* one that stays put mustn't take back a key's choice */
+                    netmenu_lobby_mouse(down ? m.button.button : 0, x, y);
+                }
+                at_x = x, at_y = y;
+            }
+        } else {
+            netmenu_event(e);
+        }
+        if (netmenu_left()) {
+            close_menu();
+        }
+        return e->type != SDL_EVENT_QUIT;
+    }
+#endif
     if (mouse_event(e)) {
         SDL_Event m = *e;
         mouse(&m);
