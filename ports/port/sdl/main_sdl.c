@@ -27,6 +27,7 @@
 #include "rd_gl1.h"
 #endif
 #include "input_sdl.h"
+#include "game_thread.h"
 #include "menu_sdl.h"
 #include "savestate.h"
 #include "front_art.h"
@@ -723,7 +724,9 @@ static int early_input(void) {
 #ifdef CVS2_SDL3
     SDL_Event e[32];
     int i, n;
-    SDL_PumpEvents();
+    if (!on_game_thread()) {
+        SDL_PumpEvents();   /* (the main thread pumps them while the game thread waits: game_thread.c) */
+    }
     n = SDL_PeepEvents(e, 32, SDL_PEEKEVENT, SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP);
     for (i = 0; i < n; i++) {
         if (!e[i].key.repeat) {
@@ -767,6 +770,23 @@ static int pf_percent(const char* key) {
     return n < 0 ? 0 : n > 100 ? 100 : n;
 }
 
+/* Cathode (render/rd_cathode.c), from cvs2.cfg: crt = off, tv (a television's 240 lines) or arcade (the arcade
+   monitor's 480). The GPU renderer's alone; while it is on the retro filters are off */
+static int crt_lines;
+static int crt_light;   /* the renderer was made with its output as light (scRGB), for Cathode's HDR */
+
+int crt_get(void) {
+    return crt_lines;
+}
+
+int crt_ok(void) {
+#ifdef CVS2_SDL3
+    return gpu != NULL && rd_gpu_cathode_ok();
+#else
+    return 0;
+#endif
+}
+
 void filter_load(void) {
     const char* f = config_get("filter");
     int i;
@@ -781,6 +801,12 @@ void filter_load(void) {
     pf_now.size = pf_now.size < 1 ? 1 : pf_now.size > 3 ? 3 : pf_now.size;
     pf_now.mask = pf_percent("mask");
     pf_now.curve = pf_percent("curve");
+    crt_lines = config_get("crt") == NULL ? 0 : strcmp(config_get("crt"), "tv") == 0 ? 240
+              : strcmp(config_get("crt"), "arcade") == 0 ? 480 : 0;
+    if (crt_lines > 0 && crt_ok()) {
+        memset(&pf_now, 0, sizeof pf_now);      /* Cathode in their place */
+        host_log("crt: Cathode, %d lines", crt_lines);
+    }
     if (pf_active(&pf_now) || pf_now.scaler != PF_SCALER_OFF) {
         host_log("filter: %s, scanlines %d%%, mask %d%%, curve %d%%", filter_names[pf_now.scaler], pf_now.scanlines, pf_now.mask,
                  pf_now.curve);
@@ -877,7 +903,7 @@ static SDL_Texture* filter_frame(SDL_Texture* t) {
 
 #ifdef CVS2_SDL3
 static SDL_GPUTexture* gpu_wrapped;     /* gpu_screen's */
-static int gpu_wrapped_w, gpu_wrapped_h;
+static int gpu_wrapped_w, gpu_wrapped_h, gpu_wrapped_light;
 
 /* the GPU's picture settings from cvs2.cfg: resolution (auto or 1 to 12), aa (1 to 4), sprites and hud; a name it
    doesn't know is the default */
@@ -1055,54 +1081,155 @@ static void filter_check(void) {
              w * h, worst);
 }
 
-static SDL_Texture* gpu_frame(void) {
-    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu);
-    SDL_GPUTexture* t;
-    RD_RETRO retro;
-    int w, h;
-    if (cmd == NULL) {
-        return gpu_screen;
+/* Cathode's beam (rr_scan.h): the display's refreshes a frame's crossing takes, 3% over its time so that it is never
+   short, each presented after the frame's own with vsync timing it to its refresh. Not with vsync off, the frames
+   locked to the refreshes (each present timed before its own), in netplay, a test run or a pause, at under twice the
+   game's rate, nor with cvs2.cfg's beam = off: 0. CVS2_BEAM=n: n for a test run, whatever the display */
+static int crt_refreshes(void) {
+    const SDL_DisplayMode* m;
+    int n;
+    if (getenv("CVS2_BEAM") != NULL) {
+        n = atoi(getenv("CVS2_BEAM"));
+        return n >= 2 ? n : 0;
     }
-    view_size(&w, &h);
-    /* the filters' picture is the size the renderer would draw at (the resolution's), 1280 by 960 at least, as the CPU's */
-    retro_ask(&retro, h);
-    rd_gpu_retro(&retro);
-    rd_gpu_view(drawn_res(), drawn_aa(), w, h, view_sprites);
-    rd_gpu_hud(view_hud);
-    t = rd_gpu_end_frame(cmd);
-    rd_gpu_submit(cmd);
-    gpu_retro_shown = rd_gpu_retro_shown();
-    rd_gpu_frame_size(&w, &h);
-    if (gpu_screen != NULL && (t != gpu_wrapped || w != gpu_wrapped_w || h != gpu_wrapped_h)) {
-        SDL_DestroyTexture(gpu_screen);
-        gpu_screen = NULL;
+    if (frame_rate <= 0 || vsync_on != 1 || sync_mode == SYNC_LOCKED || netting() || paused || menu_active() ||
+        window == NULL || config_on("beam") == 0) {
+        return 0;
     }
-    if (gpu_screen == NULL && t != NULL) {
+    m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+    n = m != NULL ? (int)(1.03 * m->refresh_rate / frame_rate) : 0;
+    return n >= 2 ? n : 0;
+}
+
+/* Cathode for a picture w by h in the window, when it is on: the game's time between pictures, and as light when the
+   renderer's output is (crt_light) and the display has HDR on */
+static void crt_ask(int w, int h) {
+    RD_CATHODE c;
+    memset(&c, 0, sizeof c);
+    if (crt_lines > 0 && crt_ok()) {
+        SDL_PropertiesID p = SDL_GetRendererProperties(renderer);
+        c.lines = crt_lines;
+        c.w = w, c.h = h;
+        c.seconds = frame_rate > 0 ? (float)(1.0 / frame_rate) : 1.0f / 60.0f;
+        c.hdr = crt_light && SDL_GetBooleanProperty(p, SDL_PROP_RENDERER_HDR_ENABLED_BOOLEAN, false);
+        c.above = c.hdr ? SDL_GetFloatProperty(p, SDL_PROP_RENDERER_HDR_HEADROOM_FLOAT, 1.0f) : 1.0f;
+        c.refreshes = crt_refreshes();
+    }
+    rd_gpu_cathode(&c);
+}
+
+/* a GPU texture as SDL's, made again when it or its size changes; light: RGBA16F as scRGB light (Cathode's HDR) */
+static SDL_Texture* gpu_wrap(SDL_Texture** tex, SDL_GPUTexture** was, int* ww, int* wh, int* wl, SDL_GPUTexture* t, int w,
+                             int h, int light) {
+    if (*tex != NULL && (t != *was || w != *ww || h != *wh || light != *wl)) {
+        SDL_DestroyTexture(*tex);
+        *tex = NULL;
+    }
+    if (*tex == NULL && t != NULL) {
         SDL_PropertiesID props = SDL_CreateProperties();
-        SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_ABGR8888);
+        SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, light ? SDL_PIXELFORMAT_RGBA64_FLOAT : SDL_PIXELFORMAT_ABGR8888);
+        if (light) {
+            SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_COLORSPACE_NUMBER, SDL_COLORSPACE_SRGB_LINEAR);
+        }
         SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, SDL_TEXTUREACCESS_STATIC);
         SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, w);
         SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, h);
         SDL_SetPointerProperty(props, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, t);
-        gpu_screen = SDL_CreateTextureWithProperties(renderer, props);
+        *tex = SDL_CreateTextureWithProperties(renderer, props);
         SDL_DestroyProperties(props);
-        if (gpu_screen != NULL) {
-            SDL_SetTextureScaleMode(gpu_screen, SDL_SCALEMODE_NEAREST);
-            SDL_SetTextureBlendMode(gpu_screen, SDL_BLENDMODE_NONE);    /* the frame's alpha isn't shown */
+        if (*tex != NULL) {
+            SDL_SetTextureScaleMode(*tex, SDL_SCALEMODE_NEAREST);
+            SDL_SetTextureBlendMode(*tex, SDL_BLENDMODE_NONE);    /* the frame's alpha isn't shown */
         }
-        gpu_wrapped = t, gpu_wrapped_w = w, gpu_wrapped_h = h;
+        *was = t, *ww = w, *wh = h, *wl = light;
     }
-    return gpu_screen;
+    return *tex;
+}
+
+/* the frame's settings for the GPU renderer, from the window: by the main thread, before the frame (game_thread.h) */
+static void gpu_prepare(void) {
+    RD_RETRO retro;
+    int w, h;
+    view_size(&w, &h);
+    /* the filters' picture is the size the renderer would draw at (the resolution's), 1280 by 960 at least, as the CPU's */
+    retro_ask(&retro, h);
+    rd_gpu_retro(&retro);
+    crt_ask(w, h);
+    rd_gpu_view(drawn_res(), drawn_aa(), w, h, view_sprites);
+    rd_gpu_hud(view_hud);
+}
+
+/* the frame drawn by the GPU renderer (on either thread): what came of it, for gpu_drawn_show */
+typedef struct {
+    SDL_GPUTexture* t;
+    int w, h, light, retro, beam;
+} GPU_DRAWN;
+static GPU_DRAWN drawn;
+
+static void gpu_draw(void) {
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu);
+    if (cmd == NULL) {
+        drawn.t = NULL;
+        return;
+    }
+    drawn.t = rd_gpu_end_frame(cmd);
+    rd_gpu_submit(cmd);
+    drawn.retro = rd_gpu_retro_shown();
+    rd_gpu_frame_size(&drawn.w, &drawn.h);
+    drawn.light = rd_gpu_cathode_shown() == 2;
+    drawn.beam = rd_gpu_cathode_beaming();
+}
+
+static SDL_Texture* gpu_scan;           /* Cathode's beam's picture, a refresh's (rd_cathode_scan) */
+static SDL_GPUTexture* scan_wrapped;
+static int scan_wrapped_w, scan_wrapped_h, scan_wrapped_light;
+static int beam_on;                     /* the last frame's light is kept for the beam: it crosses the screen */
+
+/* by the main thread: the frame drawn as SDL's texture (gpu_screen, all of its light), and the beam on or off */
+static SDL_Texture* gpu_drawn_show(void) {
+    gpu_retro_shown = drawn.retro;
+    if (beam_on && !drawn.beam) {
+        rd_gpu_cathode_scan_end();
+    }
+    beam_on = drawn.beam;
+    if (drawn.t == NULL) {
+        return gpu_screen;
+    }
+    return gpu_wrap(&gpu_screen, &gpu_wrapped, &gpu_wrapped_w, &gpu_wrapped_h, &gpu_wrapped_light, drawn.t, drawn.w,
+                    drawn.h, drawn.light);
+}
+
+static SDL_Texture* gpu_frame(void) {
+    gpu_prepare();
+    gpu_draw();
+    return gpu_drawn_show();
+}
+
+/* the beam's next refresh as SDL's texture: the crossing's next part, or (again) the same picture crossed once more
+   when none newer is drawn; NULL when there is none */
+static SDL_Texture* beam_next(int again) {
+    int w, h, hdr;
+    SDL_GPUTexture* t;
+    if (!gpu || !beam_on || (t = rd_gpu_cathode_scan(again, &w, &h, &hdr)) == NULL) {
+        return NULL;
+    }
+    return gpu_wrap(&gpu_scan, &scan_wrapped, &scan_wrapped_w, &scan_wrapped_h, &scan_wrapped_light, t, w, h, hdr);
 }
 
 /* the frame's debug text (nlPrintf: the test program's screens) over the GPU's picture, as rd_soft's frame has it */
 static SDL_Texture* print_tex;
 
-static void print_update(void) {
-    uint32_t* text = print_text;
+/* the frame's debug text into print_text (on either thread), then shown (print_upload, the main thread's) */
+static void print_prepare(void) {
     print_on = nl_print_chars() > 0;
+    if (print_on) {
+        memset(print_text, 0, sizeof print_text);
+    }
+    nl_print_draw(print_text, RD_WIDTH);
+}
+
+static void print_upload(void) {
     if (!print_on) {
-        nl_print_draw(text, RD_WIDTH);
         return;
     }
     if (print_tex == NULL) {
@@ -1114,9 +1241,12 @@ static void print_update(void) {
         SDL_SetTextureBlendMode(print_tex, SDL_BLENDMODE_BLEND);
         SDL_SetTextureScaleMode(print_tex, SDL_SCALEMODE_NEAREST);
     }
-    memset(text, 0, sizeof print_text);
-    nl_print_draw(text, RD_WIDTH);
-    SDL_UpdateTexture(print_tex, NULL, text, RD_WIDTH * 4);
+    SDL_UpdateTexture(print_tex, NULL, print_text, RD_WIDTH * 4);
+}
+
+static void print_update(void) {
+    print_prepare();
+    print_upload();
 }
 #endif
 
@@ -1383,15 +1513,19 @@ static int shown_now(int late) {
     return 0;
 }
 
-/* t, and over (a 640 by 480 layer, or NULL) on top of it in the same place */
-static void show_over(SDL_Texture* t, SDL_Texture* over) {
-#ifdef CVS2_SDL3
-    SDL_FRect r = { 0, 0, 0, 0 };
-#endif
+/* t, and over (a 640 by 480 layer, or NULL) on top of it in the same place, drawn and not yet presented; r: the
+   picture's place */
+static void compose(SDL_Texture* t, SDL_Texture* over, SDL_FRect* r) {
+    if (on_game_thread()) {     /* the window is the main thread's (game_thread.h): a caller not routed through main_call */
+        static int told;
+        if (!told++) {
+            host_log("game thread: drawn off the main thread (a bug: the window is the main thread's)");
+        }
+    }
     SDL_RenderClear(renderer);
 #ifdef CVS2_SDL3
-    SDL_GetRenderLogicalPresentationRect(renderer, &r);
-    draw_borders(&r);
+    SDL_GetRenderLogicalPresentationRect(renderer, r);
+    draw_borders(r);
     SDL_RenderTexture(renderer, t, NULL, NULL);
     if ((gpu || glr) && t != screen && print_on && print_tex != NULL) {     /* screen has the text in it */
         SDL_RenderTexture(renderer, print_tex, NULL, NULL);
@@ -1400,7 +1534,7 @@ static void show_over(SDL_Texture* t, SDL_Texture* over) {
         SDL_RenderTexture(renderer, over, NULL, NULL);
     }
 #else
-    (void)over;
+    (void)over, (void)r;
     SDL_RenderTexture(renderer, t, NULL, NULL);
 #endif
 #ifdef CVS2_NETPLAY
@@ -1410,6 +1544,19 @@ static void show_over(SDL_Texture* t, SDL_Texture* over) {
         render_at(renderer, times_tex, 4, 4, TIMES_W, TIMES_H);
     }
     toast_show();
+}
+
+static void show_over(SDL_Texture* t, SDL_Texture* over) {
+    SDL_FRect r = { 0, 0, 0, 0 };
+#ifdef CVS2_SDL3
+    /* Cathode's beam, the game on this thread: its crossing a present a refresh (vsync holds each), from its first */
+    int beam = gpu && t == gpu_screen && over == NULL && beam_on;
+    SDL_Texture* s;
+    if (beam && (s = beam_next(0)) != NULL) {
+        t = s;
+    }
+#endif
+    compose(t, over, &r);
 #ifdef CVS2_SDL3
     if (window_shot[0] != 0) {
         shot_window(&r);
@@ -1418,6 +1565,12 @@ static void show_over(SDL_Texture* t, SDL_Texture* over) {
 #endif
     if (shown_now(pace())) {
         SDL_RenderPresent(renderer);
+#ifdef CVS2_SDL3
+        while (beam && (s = beam_next(0)) != NULL) {
+            compose(s, over, &r);
+            SDL_RenderPresent(renderer);
+        }
+#endif
     }
 #ifdef CVS2_SDL3
     watch_vsync();
@@ -1487,7 +1640,149 @@ static void frames_report(void) {
     }
 }
 
+static void present_body(void);
+
+static void present_call(void* arg) {
+    (void)arg;
+    present_body();
+}
+
+static void frame_hash(void) {
+    if (getenv("CVS2_FRAMELOG")) {
+        uint32_t h = 2166136261u;
+        int i;
+        for (i = 0; i < RD_WIDTH * RD_HEIGHT; i += 7) {
+            h = (h ^ frame[i]) * 16777619u;
+        }
+        fl_hash = h;
+    }
+}
+
+#ifdef CVS2_SDL3
+/* The GPU renderer with the game on its own thread (game_thread.h): the game thread draws its frame and waits for its
+   time, and hands the main thread the picture (gpu_job) to show at once; the main thread meanwhile shows Cathode's
+   beam a refresh at a time (gpu_serve), never waiting for the game. Not for the filters made on the CPU from the frame
+   read back (filter_frame), nor a test's comparison of the two (CVS2_FILTER_CHECK): those show by the main thread */
+static SDL_Mutex* job_lock;
+static struct {
+    int ready, late;
+    GPU_DRAWN drawn;
+} gpu_job;
+
+static int gpu_apart(void) {
+    return gpu && job_lock != NULL && rd_gpu_retro_ok() && getenv("CVS2_FILTER_CHECK") == NULL;
+}
+
+static void present_apart(void) {
+    Uint64 start = SDL_GetPerformanceCounter();
+    int late;
+    diag_at(DIAG_PRESENT);
+    frames_mark(start);
+    gpu_draw();
+    frame_read = 0;
+    print_prepare();
+    rd_begin_frame();
+    presented++;
+    screenshot();
+    frame_hash();
+    draw_ticks += SDL_GetPerformanceCounter() - start;
+    fl_draw = SDL_GetPerformanceCounter() - start;
+    run.draw += fl_draw;
+    times_frames++;
+    late = pace();      /* its time, by the game's timer: the beam goes on meanwhile */
+    SDL_LockMutex(job_lock);
+    gpu_job.drawn = drawn;
+    gpu_job.late = late;
+    gpu_job.ready = 1;
+    SDL_UnlockMutex(job_lock);
+    game_thread_wake();
+    present_ticks += SDL_GetPerformanceCounter() - start;
+    diag_at(DIAG_GAME);
+}
+
+/* the main thread's while a call runs: the picture handed over (1), else the beam's next refresh (2), else nothing */
+static int gpu_serve(int jobs_only) {
+    SDL_FRect r = { 0, 0, 0, 0 };
+    SDL_Texture* t;
+    int late, ready;
+    if (job_lock == NULL) {
+        return 0;
+    }
+    SDL_LockMutex(job_lock);
+    ready = gpu_job.ready;
+    if (ready) {
+        drawn = gpu_job.drawn;
+        late = gpu_job.late;
+        gpu_job.ready = 0;
+    }
+    SDL_UnlockMutex(job_lock);
+    if (ready) {
+        t = gpu_drawn_show();
+        print_upload();
+        if (gpu_retro_shown) {
+            SDL_SetTextureScaleMode(t, FILTER_SMOOTH(pf_now.scaler));
+            gpu_retro_modes = 1;
+        } else if (gpu_retro_modes && t == gpu_screen && gpu_screen != NULL) {
+            SDL_SetTextureScaleMode(t, SDL_SCALEMODE_NEAREST);
+            gpu_retro_modes = 0;
+        } else if (pf_sharp_only(&pf_now)) {
+            SDL_SetTextureScaleMode(t, FILTER_SMOOTH(PF_SCALER_SHARP));
+        }
+        if (times_on) {
+            times_update();
+        }
+        if (!beam_on && t != NULL) {    /* (with the beam, its next crossing shows it) */
+            compose(t, NULL, &r);
+            if (window_shot[0] != 0) {
+                shot_window(&r);
+                window_shot[0] = 0;
+            }
+            if (shown_now(late)) {
+                SDL_RenderPresent(renderer);
+            }
+        }
+        watch_vsync();
+        return 1;
+    }
+    if (!jobs_only && (t = beam_next(1)) != NULL) {
+        /* a refresh's time at least between them, should a present not wait for its refresh (a hidden window) */
+        static Uint64 last;
+        const SDL_DisplayMode* m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+        Uint64 now, period = SDL_NS_PER_SECOND / (Uint64)(m != NULL && m->refresh_rate > 0 ? m->refresh_rate : 120.0f);
+        compose(t, NULL, &r);
+        if (window_shot[0] != 0) {
+            shot_window(&r);
+            window_shot[0] = 0;
+        }
+        SDL_RenderPresent(renderer);
+        now = SDL_GetTicksNS();
+        if (last != 0 && now - last < period / 2) {
+            SDL_DelayPrecise(period - (now - last));
+            now = SDL_GetTicksNS();
+        }
+        last = now;
+        return 2;
+    }
+    return 0;
+}
+#endif
+
+/* the game's frame shown (nlWaitVSync): by the main thread, which has the window (game_thread.h) */
 void host_present(void) {
+    if (on_game_thread()) {
+#ifdef CVS2_SDL3
+        if (gpu_apart()) {
+            present_apart();
+            return;
+        }
+#endif
+        main_call(present_call, NULL);
+        return;
+    }
+    present_body();
+}
+
+static void present_body(void) {
     SDL_Texture* t = screen;
     Uint64 start = SDL_GetPerformanceCounter();
     diag_at(DIAG_PRESENT);
@@ -1538,14 +1833,7 @@ void host_present(void) {
     } else if (pf_sharp_only(&pf_now)) {
         SDL_SetTextureScaleMode(t, FILTER_SMOOTH(PF_SCALER_SHARP));
     }
-    if (getenv("CVS2_FRAMELOG")) {
-        uint32_t h = 2166136261u;
-        int i;
-        for (i = 0; i < RD_WIDTH * RD_HEIGHT; i += 7) {
-            h = (h ^ frame[i]) * 16777619u;
-        }
-        fl_hash = h;
-    }
+    frame_hash();
     draw_ticks += SDL_GetPerformanceCounter() - start;
     fl_draw = SDL_GetPerformanceCounter() - start;
     run.draw += fl_draw;
@@ -1619,6 +1907,29 @@ static void first_size(int* w, int* h) {
 }
 
 #ifdef CVS2_SDL3
+/* For Cathode's HDR: SDL_GPU's renderer with its output as light (scRGB), when the crt is on and the window has HDR
+   on; NULL otherwise. Other pictures are shown as before in it, SDL putting their white at the window's */
+static SDL_Renderer* crt_renderer(void) {
+    SDL_Renderer* r;
+    SDL_PropertiesID p;
+    const char* v = config_get("crt");
+    crt_light = 0;
+    if (v == NULL || (strcmp(v, "tv") != 0 && strcmp(v, "arcade") != 0) || config_on("hdr") == 0 ||
+        !SDL_GetBooleanProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false)) {
+        return NULL;
+    }
+    p = SDL_CreateProperties();
+    SDL_SetStringProperty(p, SDL_PROP_RENDERER_CREATE_NAME_STRING, "gpu");
+    SDL_SetPointerProperty(p, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER, window);
+    SDL_SetPointerProperty(p, SDL_PROP_RENDERER_CREATE_GPU_DEVICE_POINTER, gpu);
+    SDL_SetNumberProperty(p, SDL_PROP_RENDERER_CREATE_OUTPUT_COLORSPACE_NUMBER, SDL_COLORSPACE_SRGB_LINEAR);
+    r = SDL_CreateRendererWithProperties(p);
+    SDL_DestroyProperties(p);
+    crt_light = r != NULL;
+    host_log("crt: HDR output %s%s", r != NULL ? "on" : "not made: ", r != NULL ? "" : SDL_GetError());
+    return r;
+}
+
 /* SDL_GPU's renderer; when a step fails, nothing is kept */
 static int open_gpu(void) {
     /* Vulkan first: Direct3D 12 makes each new texture and buffer on its own, and a hyper combo's can stall a
@@ -1635,7 +1946,10 @@ static int open_gpu(void) {
                                       SDL_GPU_SHADERFORMAT_MSL, false, drivers[i]);
         if (gpu != NULL) {
             if (rd_gpu_init(gpu)) {
-                renderer = SDL_CreateGPURenderer(gpu, window);
+                renderer = crt_renderer();
+                if (renderer == NULL) {
+                    renderer = SDL_CreateGPURenderer(gpu, window);
+                }
                 if (renderer != NULL) {
                     host_log("renderer: gpu (%s, %s)", SDL_GetGPUDeviceDriver(gpu), SDL_GetCurrentVideoDriver());
                     return 1;
@@ -1719,7 +2033,20 @@ static int make_renderer(int want) {
     }
 #endif
     set_scaling();
+    filter_load();      /* Cathode or the retro filters, as this renderer can */
     return screen != NULL;
+}
+
+/* 1 when the crt's setting asks for another renderer: HDR output on a window with HDR on, or none */
+int crt_light_differs(void) {
+#ifdef CVS2_SDL3
+    const char* v = config_get("crt");
+    int want = gpu != NULL && v != NULL && (strcmp(v, "tv") == 0 || strcmp(v, "arcade") == 0) && config_on("hdr") != 0 &&
+               SDL_GetBooleanProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
+    return gpu != NULL && want != crt_light;
+#else
+    return 0;
+#endif
 }
 
 int renderer_gpu(void) {
@@ -1753,6 +2080,7 @@ static void close_renderer(void) {
     }
     SDL_DestroyRenderer(renderer);
     renderer = NULL;
+    crt_light = 0;
     if (gpu != NULL) {
         rd_gpu_quit();
         SDL_DestroyGPUDevice(gpu);
@@ -1776,6 +2104,19 @@ int renderer_set(int want) {
 #else
     (void)want;
     return RENDERER_SOFT;
+#endif
+}
+
+/* the same renderer again, made anew: Cathode's HDR output follows the crt's setting when one is made */
+void renderer_again(void) {
+#ifdef CVS2_SDL3
+    int want = renderer_kind();
+    read_frame();
+    close_renderer();
+    if (!make_renderer(want)) {
+        host_log("no renderer: %s", SDL_GetError());
+    }
+    frame_read = 1;
 #endif
 }
 
@@ -2399,7 +2740,15 @@ int sdl_ask_english(const char* text) {
 
 /* why the game stops, in the window until a key, a button or a click; with no window, only on stderr. A test run,
    or a call from another thread, says it on stderr alone */
+static void stop_call(void* arg) {
+    sdl_stop((const char*)arg);
+}
+
 void sdl_stop(const char* text) {
+    if (on_game_thread()) {    /* said in the window, by the thread that has it */
+        main_call(stop_call, (void*)text);
+        return;
+    }
     host_log("%s", text);
     if (test_run || thread_id() != main_thread) {
         return;
@@ -2427,7 +2776,15 @@ void sdl_stop(const char* text) {
 }
 
 /* a front end's own screen (netplay's), at the game's size */
+static void page_call(void* arg) {
+    page_show((const uint32_t*)arg);
+}
+
 void page_show(const uint32_t* pixels) {
+    if (on_game_thread()) {
+        main_call(page_call, (void*)pixels);
+        return;
+    }
     SDL_UpdateTexture(screen, NULL, pixels, RD_WIDTH * 4);
     page_now = 1;
     show(screen);
@@ -2495,10 +2852,13 @@ static void layers_stop(void) {
     sdl_save_flush();
 }
 
-/* the game stopped, its layers as they were when the program started */
+static void restart_call(void* arg);
+static int game_switch(int switching);
+
+/* the game stopped, its layers as they were when the program started (the game's part on its thread) */
 static void game_stop(void) {
     layers_stop();
-    host_restart();
+    game_call(restart_call, NULL);
 }
 
 /* and started again, or the other version; 0 when it couldn't, the player told */
@@ -2508,7 +2868,7 @@ static int game_again(int switching) {
     netplay = net_on();
 #endif
     ss_reset();
-    if (switching ? !switch_game() : !start_game()) {
+    if (!game_switch(switching)) {
         not_started();
         return 0;
     }
@@ -2578,6 +2938,83 @@ void host_out_of_memory(const char* what, size_t bytes) {
 static void SDLCALL sdl_said(void* data, int category, SDL_LogPriority priority, const char* text) {
     (void)data, (void)category, (void)priority;
     host_log("SDL: %s", text);
+}
+
+/* the game's own calls, on its thread (game_thread.h) */
+static int call_ret;
+
+static void start_call(void* arg) {
+    (void)arg;
+    call_ret = start_game();
+}
+
+static int game_start(void) {
+    game_call(start_call, NULL);
+    return call_ret;
+}
+
+static void switch_call(void* arg) {
+    call_ret = *(int*)arg ? switch_game() : start_game();
+}
+
+static int game_switch(int switching) {
+    game_call(switch_call, &switching);
+    return call_ret;
+}
+
+static void restart_call(void* arg) {
+    (void)arg;
+    host_restart();
+}
+
+static void init_call(void* arg) {
+    call_ret = naomi_init((const HOST_PROGRAM*)arg, game_path());
+}
+
+/* a frame on the game thread; the GPU renderer's settings for it from the window first, by the main thread */
+static void game_frame(void (*fn)(void*)) {
+#ifdef CVS2_SDL3
+    if (game_thread_on() && gpu_apart()) {
+        gpu_prepare();
+    }
+#endif
+    game_call(fn, NULL);
+}
+
+static void frame_call(void* arg) {
+    (void)arg;
+    state_test_before(&input, hunt_poked);
+    hunt_poked = 0;
+    diag_at(DIAG_GAME);
+    naomi_run_frame();
+#ifdef CVS2_OSC
+    osc_update();
+#endif
+    diag_at(DIAG_SOUND);
+    sdl_audio_frame();
+    state_test_after(&input);
+}
+
+#ifdef CVS2_NETPLAY
+static void net_call(void* arg) {
+    (void)arg;
+    call_ret = net_frame(&input, test_run);
+}
+
+static int game_net_frame(void) {
+    game_frame(net_call);
+    return call_ret;
+}
+#endif
+
+/* the game on a thread of its own: the PC's (CVS2_GAME_THREAD), unless cvs2.cfg's game_thread = off */
+static void game_thread_begin(void) {
+#ifdef CVS2_GAME_THREAD
+    if (config_on("game_thread") != 0 && game_thread_start()) {
+        job_lock = SDL_CreateMutex();
+        game_thread_serve(gpu_serve);
+    }
+#endif
 }
 
 /* the computer's first language is Japanese */
@@ -2689,6 +3126,7 @@ int main(int argc, char** argv) {
     update_tidy();
     custom_color_start();
     update_start();
+    game_thread_begin();    /* before any of the game's calls, netplay's given-up restart too */
 #ifdef CVS2_NETPLAY
     if (!net_connect(window, net_ui)) {
         if (!net_ui || net_quit_asked()) {
@@ -2705,7 +3143,7 @@ int main(int argc, char** argv) {
 #endif
     {
         ss_prepare();
-        if (!start_game()) {
+        if (!game_start()) {
             not_started();
             return 1;
         }
@@ -2897,7 +3335,7 @@ int main(int argc, char** argv) {
                 net_debt += 1;
                 net_extra++;
                 pace_skip = 1;  /* and one more run, not shown */
-                if (net_frame(&input, test_run)) {
+                if (game_net_frame()) {
                     sdl_audio_frame();
                 }
                 pace_skip = 0;
@@ -2912,7 +3350,7 @@ int main(int argc, char** argv) {
             lobby_watch_tick();
             {
                 Uint64 t0 = SDL_GetPerformanceCounter(), presenting = present_ticks;
-                shown = net_frame(&input, test_run);
+                shown = game_net_frame();
                 custom_color_net();
                 run.game += SDL_GetPerformanceCounter() - t0 - (present_ticks - presenting);
             }
@@ -2971,16 +3409,7 @@ int main(int argc, char** argv) {
             if (!hunting) {
                 input_delay_frame(&input);
             }
-            state_test_before(&input, hunt_poked);
-            hunt_poked = 0;
-            diag_at(DIAG_GAME);
-            naomi_run_frame();
-#ifdef CVS2_OSC
-            osc_update();
-#endif
-            diag_at(DIAG_SOUND);
-            sdl_audio_frame();
-            state_test_after(&input);
+            game_frame(frame_call);
             /* the arcade's test program, or the game again after it: the host's layers and the programs as they
                started */
             if (naomi_jump() != NULL) {
@@ -2992,7 +3421,8 @@ int main(int argc, char** argv) {
                 rd_quality(config_get("render"));
                 rd_begin_frame();
                 host_keep_program(next);
-                if (!naomi_init(next, game_path())) {
+                game_call(init_call, (void*)next);
+                if (!call_ret) {
                     not_started();
                     quit = 1;
                     continue;
@@ -3047,6 +3477,7 @@ int main(int argc, char** argv) {
     diag_stop();
     state_test_report();
     sdl_save_flush();
+    game_thread_stop();
     snd_close();
     sdl_audio_close();
     host_stub_report();

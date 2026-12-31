@@ -34,6 +34,10 @@ void fullscreen_set(int kind);              /* exclusive where it can be (not on
 #include "post_filter.h"
 void filter_load(void);                     /* the retro filters from cvs2.cfg (main_sdl.c) */
 const PF_SETTINGS* filter_get(void);        /* what they are now */
+int crt_get(void);                          /* Cathode's lines, 240 or 480; 0 off (main_sdl.c) */
+int crt_ok(void);                           /* the renderer can show it */
+int crt_light_differs(void);                /* its setting wants the renderer made again (HDR's output, or none) */
+void renderer_again(void);                  /* the same renderer made again */
 void pacing_changed(void);                  /* cvs2.cfg's rate, vsync and vrr, at once */
 int vsync_now(void);                        /* vsync as it is: 1 on, 0 off, -1 not set */
 int vrr_now(void);                          /* the pacing's VRR: 1 on, 0 off (locked), -1 not known or not used */

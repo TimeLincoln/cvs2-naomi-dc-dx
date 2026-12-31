@@ -9,6 +9,7 @@
 
 #include <SDL3/SDL_gpu.h>
 
+#include "rd_cathode.h"
 #include "rd_retro.h"
 
 /* for SDL_CreateGPUDevice: DXBC for Direct3D 12, SPIR-V for Vulkan, MSL for Metal */
@@ -46,6 +47,16 @@ bool rd_gpu_read_view(uint32_t* argb);
 bool rd_gpu_retro_ok(void);
 void rd_gpu_retro(const RD_RETRO* r);       /* from the next frame */
 bool rd_gpu_retro_shown(void);              /* the last frame came out of it */
+/* Cathode (rd_cathode.c), in place of the retro filters when c->lines isn't 0: false when the GPU can't run it. While
+   it is on the frame is drawn at a whole multiple of the game's 640 by 480 */
+bool rd_gpu_cathode_ok(void);
+void rd_gpu_cathode(const RD_CATHODE* c);   /* from the next frame */
+int rd_gpu_cathode_shown(void);             /* the last frame came out of it: 1, 2 as light (c->hdr) */
+int rd_gpu_cathode_beaming(void);           /* the last frame's light was kept for the beam as well */
+/* the beam's next refresh (rd_cathode_scan), drawn and submitted, by the thread that shows the pictures: its texture,
+   w by h (*hdr light in halves), or NULL when there is none */
+SDL_GPUTexture* rd_gpu_cathode_scan(int again, int* w, int* h, int* hdr);
+void rd_gpu_cathode_scan_end(void);         /* the beam stopped */
 void rd_gpu_quit(void);
 
 #endif

@@ -331,6 +331,21 @@ void diag_start(void) {
     }
 }
 
+/* the game moved to a thread of its own (game_thread.c): from it, the thread the watchdog looks into */
+void diag_game_thread(void) {
+#ifdef _WIN32
+    HANDLE was = game_thread;
+    DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &game_thread,
+                    THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, 0);
+    if (was != NULL) {
+        CloseHandle(was);
+    }
+#endif
+#if !defined(_WIN32) && defined(__GLIBC__)
+    game_thread = pthread_self();
+#endif
+}
+
 void diag_stop(void) {
     if (watching) {
         watching = 0;
